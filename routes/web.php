@@ -107,6 +107,7 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
     Route::prefix('panel')->name('panel.')->controller(\App\Http\Controllers\Admin\PanelController::class)->group(function () {
         Route::get('profile', 'profile')->name('profile');
         Route::post('profile', 'profileSave')->name('profile.save');
+        Route::get('duties', 'duties')->name('duties');
         Route::get('password', 'password')->name('password');
         Route::post('password', 'passwordSave')->name('password.save')->middleware('throttle:10,1');
         Route::middleware('role:super-admin,admin')->group(function () {
@@ -357,6 +358,8 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
     //route theme color change
     Route::get('/publish/theme-color/ajax',[AjaxController::class,'maanPublishThemeColor'])->name('publish.theme-color.ajax');
 });
+Route::post('/engage/{news}/beat',[\App\Http\Controllers\Nahau\EngageController::class,'beat'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.beat');
+Route::post('/engage/{news}/review',[\App\Http\Controllers\Nahau\EngageController::class,'review'])->whereNumber('news')->middleware(['auth:maanuser','throttle:20,1'])->name('engage.review');
 //route maan user
 // Old template reader pages now lead to the new reader area
 Route::prefix('maanuser')->name('maanuser.')->group(function (){

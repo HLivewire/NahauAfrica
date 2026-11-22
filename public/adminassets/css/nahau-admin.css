@@ -86,7 +86,8 @@ h1,h2,h3,h4{margin:0;font-weight:800;color:var(--tx)}
 
 /* ---------- sidebar ---------- */
 .side{position:fixed;top:60px;bottom:0;left:0;width:var(--sw);background:var(--card);border-right:1px solid var(--bd);display:flex;flex-direction:column;z-index:60;transition:width .3s var(--ease),transform .3s var(--ease),background .3s,box-shadow .3s}
-.sb{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 8px 16px;scrollbar-width:thin}
+.sb{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 8px 16px;scrollbar-width:none;-ms-overflow-style:none}
+.sb::-webkit-scrollbar{display:none;width:0;height:0}
 .sl{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut2);padding:16px 14px 6px;white-space:nowrap;overflow:hidden;transition:opacity .2s,padding .3s var(--ease),max-height .3s var(--ease);max-height:44px}
 .ni{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;height:34px;padding:0 10px 0 28px;border-radius:6px;color:var(--mut);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,padding .3s var(--ease)}
 .ni:hover{background:var(--hov);color:var(--tx)}
@@ -319,7 +320,7 @@ a.ib.lang b{font-size:11px;font-weight:800;letter-spacing:.04em}
 /* loading spinner inside buttons */
 .is-loading{position:relative;pointer-events:none;cursor:progress;color:transparent !important}
 .is-loading>*:not(.nx-spin){opacity:0}
-.nx-spin{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2.5px solid rgba(127,127,127,.35);border-top-color:currentColor;border-radius:50%;animation:nxSpin .7s linear infinite;opacity:1 !important}
+.nx-spin{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:nxSpin .7s linear infinite;opacity:1 !important}
 @keyframes nxSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nx-spin{animation-duration:1.6s}}
 
@@ -396,3 +397,5 @@ a.nrow2{text-decoration:none}a.nrow2:hover b{color:var(--pri)}
 .swatches .sw:has(input:checked){border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
 .swatches .sw:has(input:focus-visible){outline:2px solid var(--pri)}
 .seg2 .rd{white-space:nowrap}
+
+.sec.is-loading .nx-spin,.soft.is-loading .nx-spin,.ghost.is-loading .nx-spin,.ib.is-loading .nx-spin{border-color:rgba(15,23,42,.25);border-top-color:#0f172a}

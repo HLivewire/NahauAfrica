@@ -337,3 +337,17 @@
   });
   window.addEventListener('pageshow', function () { offAll(); var o = document.querySelector('.nx-busy'); if (o) o.classList.remove('on'); });
 })();
+
+/* mark the header link of the page (or section) the reader is on */
+(function () {
+  var path = location.pathname.replace(/\/+$/, '') || '/', best = null, bestLen = 0;
+  document.querySelectorAll('.maan-main-manu li > a[href]').forEach(function (a) {
+    var u; try { u = new URL(a.href, location.origin); } catch (e) { return; }
+    if (u.origin !== location.origin) return;
+    var h = u.pathname.replace(/\/+$/, '') || '/';
+    if (h === '/' || /^\/(sw|en)$/.test(h)) return;                       // Home has no menu entry
+    if ((path === h || path.indexOf(h + '/') === 0) && h.length > bestLen) { best = a; bestLen = h.length; }
+  });
+  if (best) { best.classList.add('nx-on'); best.setAttribute('aria-current', 'page'); }
+})();
+

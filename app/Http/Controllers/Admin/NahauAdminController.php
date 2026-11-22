@@ -35,9 +35,8 @@ class NahauAdminController extends Controller
                 ['title', 'Title (English)', 'text', 'required|max:160'], ['title_sw', 'Title (Kiswahili)', 'text', 'nullable|max:160'], ['slug', 'Slug (auto if empty)', 'text', 'nullable|alpha_dash'],
                 ['description', 'Description', 'textarea', 'nullable'], ['cover', 'Cover image', 'image', 'nullable|image|max:4096'], ['author_id', 'Author', 'select', 'nullable', $authors],
                 ['rhythm', 'Publishing rhythm', 'text', 'nullable|max:160'], ['featured', 'Featured on Home', 'checkbox', 'nullable'], ['next_chapter_date', 'Next chapter date', 'date', 'nullable|date']]],
-            'carousel' => ['title' => 'Home carousel', 'model' => \App\Models\NahauSlide::class, 'orderBy' => 'slot', 'cols' => ['slot', 'kind', 'title', 'days_left', 'active'], 'fields' => [
-                ['slot', 'Slot (order on Home)', 'select', 'required|integer|between:1,4', fn () => [1 => 'Slot 1', 2 => 'Slot 2', 3 => 'Slot 3', 4 => 'Slot 4']],
-                ['kind', 'What is this slide?', 'select', 'required|in:hero,book', fn () => ['hero' => 'Hero', 'book' => 'Book'], 'Up to 2 heroes and 2 books in the carousel.'],
+            'carousel' => ['title' => 'Home carousel', 'model' => \App\Models\NahauSlide::class, 'orderBy' => 'slot', 'cols' => ['kind', 'title', 'days_left', 'active'], 'fields' => [
+                ['kind', 'What is this slide?', 'select', 'required|in:hero,book', fn () => ['hero' => 'Hero', 'book' => 'Book'], 'Only 4 slides can be active on Home at once. Others wait as Inactive.'],
                 ['hero_id', 'Hero', 'select', 'nullable|exists:nahau_heroes,id', fn () => \App\Models\NahauHero::orderBy('name')->get()->mapWithKeys(fn ($h) => [$h->id => $h->name.($h->active ? '' : ' (inactive)')])->all(), 'Every hero from Hero profiles is listed. Add new ones under Carousel > Hero profiles.', 'kind=hero'],
                 ['news_id', 'Book (fiction story)', 'select', 'nullable|integer', fn () => $newsIn(['fiction']), null, 'kind=book'],
                 ['kicker', 'Small label above the title (e.g. New book)', 'text', 'nullable|max:60', null, null, 'kind=book'],
@@ -78,6 +77,7 @@ class NahauAdminController extends Controller
                 ['status', 'Status', 'select', 'required', fn () => ['new' => 'New', 'answered' => 'Answered', 'closed' => 'Closed']]], 'show' => ['name', 'email', 'reason', 'page_url', 'message']],
             'opportunity-submissions' => ['title' => 'Opportunity submissions', 'model' => \App\Models\NahauOpportunitySubmission::class, 'create' => false, 'cols' => ['organisation', 'title', 'type', 'closing_date', 'status'], 'fields' => [
                 ['status', 'Status', 'select', 'required', fn () => ['new' => 'New', 'verifying' => 'Verifying', 'listed' => 'Listed', 'declined' => 'Declined']]], 'show' => ['organisation', 'contact_person', 'email', 'phone', 'website', 'title', 'type', 'location', 'terms', 'description', 'apply_link', 'closing_date']],
+            'reviews' => ['title' => 'Reader reviews', 'model' => \App\Models\NahauReview::class, 'create' => false, 'edit' => false, 'moderate' => true, 'cols' => ['story', 'reader', 'stars_label', 'body', 'visible'], 'fields' => []],
             'subscribers' => ['title' => 'Newsletter subscribers', 'model' => \App\Models\NahauSubscriber::class, 'create' => false, 'edit' => false, 'cols' => ['email', 'language', 'confirmed_at', 'unsubscribed_at'], 'fields' => []],
             'pages' => ['title' => 'Policy pages', 'model' => \App\Models\NahauPage::class, 'cols' => ['slug', 'title_en', 'title_sw'], 'fields' => [
                 ['slug', 'Slug', 'text', 'required|alpha_dash'], ['title_en', 'Title (English)', 'text', 'required'], ['title_sw', 'Title (Kiswahili)', 'text', 'nullable'],
@@ -186,20 +186,10 @@ class NahauAdminController extends Controller
             $rules[$f[0]] = $f[3];
         }
         if ($res === 'carousel') {
-            $rules['slot'] = ['required', 'integer', 'between:1,4', \Illuminate\Validation\Rule::unique('nahau_carousel', 'slot')->ignore($row->id)];
             $rules['hero_id'] = 'required_if:kind,hero|nullable|exists:nahau_heroes,id';
             $rules['news_id'] = 'required_if:kind,book|nullable|integer';
         }
-        $data = $r->validate($rules, $res === 'carousel' ? ['slot.unique' => 'This slot is already used. Pick another slot or edit that one.', 'days.min' => 'A slide must stay at least 4 days.', 'hero_id.required_if' => 'Choose the hero.', 'news_id.required_if' => 'Choose the book.'] : []);
-        if ($res === 'carousel') {
-            $same = \App\Models\NahauSlide::where('kind', $data['kind'])->where('id', '!=', $row->id ?? 0)->count();
-            if ($same >= 2) {
-                $msg = 'The carousel already has 2 '.($data['kind'] === 'hero' ? 'heroes' : 'books').'. Remove one first.';
-
-                return $r->expectsJson() ? response()->json(['message' => $msg, 'errors' => ['kind' => [$msg]]], 422) : back()->withInput()->withErrors(['kind' => $msg]);
-            }
-        }
-
+        $data = $r->validate($rules, $res === 'carousel' ? ['days.min' => 'A slide must stay at least 4 days.', 'hero_id.required_if' => 'Choose the hero.', 'news_id.required_if' => 'Choose the book.'] : []);
         foreach ($d['fields'] as $f) {
             [$name, , $type] = $f;
             if ($type === 'file') {
@@ -253,7 +243,11 @@ class NahauAdminController extends Controller
         if ($res === 'carousel') {
             $data[$data['kind'] === 'hero' ? 'news_id' : 'hero_id'] = null;
             $data['color'] = $data['color'] ?? 'dark';
-            $data['active'] = $row->exists ? $row->active : 1;   // switched on/off from the table, not the form
+            // switched on/off from the table, not the form; a new slide waits as Inactive when 4 are already live
+            $data['active'] = $row->exists ? $row->active : (\App\Models\NahauSlide::live()->count() < \App\Models\NahauSlide::MAX_ACTIVE ? 1 : 0);
+            if (! $row->exists) {
+                $data['slot'] = (int) \App\Models\NahauSlide::max('slot') + 1;
+            }
             $start = $row->starts_at ?: now();
             $data['starts_at'] = $start;
             $data['ends_at'] = $start->copy()->addDays((int) $data['days']);
@@ -286,10 +280,14 @@ class NahauAdminController extends Controller
     public function toggle(Request $r, string $res, int $id, string $field)
     {
         $d = $this->def($res);
-        abort_unless(in_array($field, ['show_in_spotlight', 'show_on_home', 'featured', 'active'], true) && ($d['edit'] ?? true) !== false, 404);
+        abort_unless(in_array($field, ['show_in_spotlight', 'show_on_home', 'featured', 'active', 'visible'], true) && (($d['edit'] ?? true) !== false || ! empty($d['moderate'])), 404);
         abort_unless(in_array($field, $d['cols'], true), 404);
         $row = $d['model']::findOrFail($id);
         $row->{$field} = $r->boolean('value') ? 1 : 0;
+        if ($res === 'carousel' && $field === 'active' && $row->active && ! $row->expired()
+            && \App\Models\NahauSlide::live()->where('id', '!=', $row->id)->count() >= \App\Models\NahauSlide::MAX_ACTIVE) {
+            return response()->json(['message' => 'The carousel already has 4 active slides. Switch one off first.'], 422);
+        }
         if ($res === 'heroes' && $field === 'active' && $row->active && ! HeroStories::hasStory($row)) {
             return response()->json(['message' => 'Add the story first (text or PDF), then switch the hero on.'], 422);
         }

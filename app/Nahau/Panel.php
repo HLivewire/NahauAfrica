@@ -53,7 +53,7 @@ class Panel
     /** Which roles may open a Nahau resource screen. */
     public const RES = [
         'authors' => 'AES', 'series' => 'AES', 'heroes' => 'AE', 'carousel' => 'AE', 'opportunities' => 'AE', 'submissions' => 'AES',
-        'messages' => 'AE', 'opportunity-submissions' => 'AE', 'subscribers' => 'A', 'pages' => 'AE', 'team' => 'AE', 'stories' => 'AEST', 'story' => 'AESTC',
+        'messages' => 'AE', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AE', 'team' => 'AE', 'stories' => 'AEST', 'story' => 'AESTC',
     ];
 
     public static function canRes(string $res, ?User $u = null): bool
@@ -92,6 +92,7 @@ class Panel
                 ['Submissions za hadithi', $n('submissions'), 'AES', 'submissions'],
                 ['Ujumbe', $n('messages'), 'AE', 'messages'],
                 ['Maombi ya fursa', $n('opportunity-submissions'), 'AE', 'opportunity-submissions'],
+                ['Maoni ya wasomaji', $n('reviews'), 'AE', 'reviews'],
             ], $new],
             ['s' => 'Audience'],
             ['mail', 'Subscribers', $n('subscribers'), 'A', 'subscribers'],

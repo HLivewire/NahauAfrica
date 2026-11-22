@@ -8,6 +8,7 @@ class NahauSlide extends Model
 {
     public const MIN_DAYS = 4;
     public const WARN_DAYS = 2;
+    public const MAX_ACTIVE = 4;
 
     protected $table = 'nahau_carousel';
     protected $guarded = [];

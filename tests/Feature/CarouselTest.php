@@ -50,20 +50,25 @@ class CarouselTest extends TestCase
         $this->postJson('/admin/nahau/carousel', ['slot' => 3, 'kind' => 'book', 'days' => 5], $this->h)->assertStatus(422)->assertJsonValidationErrors('news_id');
     }
 
-    public function test_two_heroes_and_two_books_max_and_home_shows_them(): void
+    public function test_many_slides_in_table_but_only_four_active(): void
     {
         $this->admin();
         NahauSlide::query()->delete();
         $b = $this->book();
-        $this->postJson('/admin/nahau/carousel', ['slot' => 1, 'kind' => 'hero', 'hero_id' => $this->hero(0)->id, 'headline' => 'Hero A', 'days' => 4], $this->h)->assertOk();
-        $this->postJson('/admin/nahau/carousel', ['slot' => 2, 'kind' => 'hero', 'hero_id' => $this->hero(1)->id, 'headline' => 'Hero B', 'days' => 7], $this->h)->assertOk();
-        $this->postJson('/admin/nahau/carousel', ['slot' => 3, 'kind' => 'hero', 'hero_id' => $this->hero(2)->id, 'days' => 7], $this->h)->assertStatus(422)->assertJsonValidationErrors('kind');
-        $this->postJson('/admin/nahau/carousel', ['slot' => 2, 'kind' => 'book', 'news_id' => $b->id, 'days' => 7], $this->h)->assertStatus(422)->assertJsonValidationErrors('slot');
-        $this->postJson('/admin/nahau/carousel', ['slot' => 3, 'kind' => 'book', 'news_id' => $b->id, 'kicker' => 'New book', 'days' => 10], $this->h)->assertOk();
-        $this->postJson('/admin/nahau/carousel', ['slot' => 4, 'kind' => 'book', 'news_id' => $b->id, 'headline' => 'Cream Book', 'days' => 10], $this->h)->assertOk();
-        $this->assertEquals(4, NahauSlide::count());
-        $this->assertNull(NahauSlide::where('slot', 3)->first()->hero_id);
-        $html = $this->get('/')->assertOk()->assertSee('Hero A')->assertSee('Hero B')->assertSee('New book')->assertSee('Cream Book')->assertSee('Read the book')->getContent();
+        $this->postJson('/admin/nahau/carousel', ['kind' => 'hero', 'hero_id' => $this->hero(0)->id, 'headline' => 'Hero A', 'days' => 4], $this->h)->assertOk();
+        $this->postJson('/admin/nahau/carousel', ['kind' => 'hero', 'hero_id' => $this->hero(1)->id, 'headline' => 'Hero B', 'days' => 7], $this->h)->assertOk();
+        $this->postJson('/admin/nahau/carousel', ['kind' => 'hero', 'hero_id' => $this->hero(2)->id, 'headline' => 'Hero C', 'days' => 7], $this->h)->assertOk();
+        $this->postJson('/admin/nahau/carousel', ['kind' => 'book', 'news_id' => $b->id, 'kicker' => 'New book', 'days' => 10], $this->h)->assertOk();
+        $this->postJson('/admin/nahau/carousel', ['kind' => 'book', 'news_id' => $b->id, 'headline' => 'Fifth Book', 'days' => 10], $this->h)->assertOk();
+        $this->assertEquals(5, NahauSlide::count());
+        $this->assertEquals(4, NahauSlide::live()->count());
+        $fifth = NahauSlide::where('headline', 'Fifth Book')->first();
+        $this->assertEquals(0, (int) $fifth->active);   // waits as Inactive
+        $this->patchJson('/admin/nahau/carousel/'.$fifth->id.'/toggle/active', ['value' => 1], $this->h)->assertStatus(422)->assertJsonFragment(['message' => 'The carousel already has 4 active slides. Switch one off first.']);
+        $a = NahauSlide::where('headline', 'Hero A')->first();
+        $this->patchJson('/admin/nahau/carousel/'.$a->id.'/toggle/active', ['value' => 0], $this->h)->assertOk();
+        $this->patchJson('/admin/nahau/carousel/'.$fifth->id.'/toggle/active', ['value' => 1], $this->h)->assertOk();
+        $html = $this->get('/')->assertOk()->assertSee('Hero B')->assertSee('Fifth Book')->assertDontSee('Hero A')->getContent();
         $this->assertSame(4, substr_count($html, 'role="group" aria-roledescription="slide"'));
         $this->get('/admin/nahau/carousel')->assertOk()->assertSee('days left');
     }

@@ -374,5 +374,21 @@
  "Book": "Kitabu",
  "Read the book": "Soma kitabu",
  "Featured": "Zilizochaguliwa",
- "Open the PDF": "Fungua PDF"
+ "Open the PDF": "Fungua PDF",
+ "Ratings and reading": "Ukadiriaji na usomaji",
+ "Ratings and reviews": "Ukadiriaji na maoni",
+ "rating": "ukadiriaji",
+ "ratings": "ukadiriaji",
+ "reading now": "wanasoma sasa",
+ "have read": "wamesoma",
+ "stopped reading": "waliacha kusoma",
+ "Your rating": "Ukadiriaji wako",
+ "Rate this story": "Kadiria hadithi hii",
+ "Write a short review (optional)": "Andika maoni mafupi (si lazima)",
+ "Update rating": "Sasisha ukadiriaji",
+ "Send rating": "Tuma ukadiriaji",
+ "Your review is hidden by the editors.": "Maoni yako yamefichwa na wahariri.",
+ "Sign in": "Ingia",
+ "to rate this story and write a review.": "ili kukadiria hadithi hii na kuandika maoni.",
+ "Thank you for rating.": "Asante kwa kukadiria."
 }

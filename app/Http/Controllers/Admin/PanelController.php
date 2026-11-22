@@ -273,6 +273,11 @@ class PanelController extends Controller
         return response()->json(['message' => 'Wasifu umehifadhiwa']);
     }
 
+    public function duties(Request $r)
+    {
+        return $this->view($r, 'duties', [], 'Majukumu');
+    }
+
     public function password(Request $r)
     {
         return $this->view($r, 'password', ['forced' => (bool) auth()->user()->must_change_password], 'Badilisha nenosiri');

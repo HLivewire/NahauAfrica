@@ -58,6 +58,7 @@
         @endif
 
         @include('nahau.partials.share')
+    @include('nahau.partials.engage')
 
         @if($author)
         <div class="nx-author">

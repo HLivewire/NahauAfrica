@@ -148,7 +148,7 @@ class AdminLang
         'Pakua faili ulilotuma' => 'Download the file you sent',
         'Slide imeisha' => 'Slide expired', 'Slide inaisha karibu' => 'Slide ending soon', 'Ongeza siku' => 'Add days', 'Ondoa' => 'Remove', 'Siku 4' => '4 days', 'Siku 7' => '7 days', 'Siku 14' => '14 days', 'Siku 30' => '30 days', 'Carousel ya Home' => 'Home carousel', 'Hero profiles' => 'Hero profiles',
         'Tazama site' => 'View site', 'Tembelea site' => 'Visit site', 'Badilisha mwonekano' => 'Switch theme', 'Akaunti yangu' => 'My account',
-        'Wasifu wangu' => 'My profile', 'Usalama na nenosiri' => 'Security and password', 'Alika Administrator mwingine' => 'Invite another Administrator',
+        'Wasifu wangu' => 'My profile', 'Majukumu' => 'Duties', 'Maoni ya wasomaji' => 'Reader reviews', 'Usalama na nenosiri' => 'Security and password', 'Alika Administrator mwingine' => 'Invite another Administrator',
         'Toka' => 'Sign out', 'Tafadhali badilisha nenosiri lako la mwanzo sasa hivi.' => 'Please change your first password now.',
         'Badilisha nenosiri' => 'Change password', 'Kwa usalama, weka nenosiri jipya kabla ya kuendelea.' => 'For your safety, set a new password before continuing.',
         // nav

@@ -86,6 +86,7 @@
           <a class="pmx" href="{{ route('admin.dashboard') }}">{!! Icons::svg('home') !!}Dashboard</a>
           <a class="pmx js-theme only-s" href="#" role="button">{!! Icons::svg('sun') !!}Badilisha mwonekano</a>
           <button data-modal="{{ route('admin.panel.password') }}">{!! Icons::svg('shield') !!}Usalama na nenosiri</button>
+          <button data-modal="{{ route('admin.panel.duties') }}">{!! Icons::svg('check') !!}Majukumu</button>
           @if(Panel::isAdmin())<hr><button data-modal="{{ route('admin.panel.users.create') }}">{!! Icons::svg('userplus') !!}Alika Administrator mwingine</button>@endif
         </div>
         <a class="so" href="{{ route('logout') }}">{!! Icons::svg('logout', 'sm') !!}Toka</a>

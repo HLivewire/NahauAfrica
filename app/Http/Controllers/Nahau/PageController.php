@@ -28,8 +28,8 @@ class PageController extends Controller
             return $a;
         });
 
-        // Home carousel: up to 2 heroes + 2 books, each for a set number of days (App\Models\NahauSlide).
-        $slides = \App\Models\NahauSlide::live()->orderBy('slot')->get()->map(function ($sl) {
+        // Home carousel: up to 4 active slides (heroes or books), each for a set number of days (App\Models\NahauSlide).
+        $slides = \App\Models\NahauSlide::live()->orderBy('slot')->limit(\App\Models\NahauSlide::MAX_ACTIVE)->get()->map(function ($sl) {
             if ($sl->kind === 'hero') {
                 $h = $sl->hero;
                 $st = $h ? Stories::query()->where('news.id', $h->news_id)->first() : null;

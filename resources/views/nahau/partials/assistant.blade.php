@@ -11,7 +11,9 @@
 <style>
 .nx-ai{position:fixed;right:22px;bottom:22px;z-index:1500;font-family:'Jost',sans-serif;display:flex;align-items:center;gap:14px}
 .nx-ai-tip{background:#fff;color:#1a1d29;font:700 16px 'Jost',sans-serif;padding:15px 24px;border-radius:999px;box-shadow:0 8px 26px rgba(0,0,0,.16);border:1px solid #e4e4e4;white-space:nowrap}
-.nx-ai-fab{position:relative;display:flex;align-items:center;justify-content:center;width:64px;height:64px;border:0;border-radius:50%;background:#E0292B;color:#fff;cursor:pointer;box-shadow:0 8px 22px rgba(224,41,43,.4)}
+.nx-ai-fab{position:relative;display:flex;align-items:center;justify-content:center;width:64px;height:64px;border:3px solid #fff;outline:0;border-radius:50%;background:#E0292B;color:#fff;cursor:pointer;box-shadow:0 8px 22px rgba(224,41,43,.4)}
+.nx-ai-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px rgba(224,41,43,.5)}
+.nx-ai-tip{cursor:pointer}
 .nx-ai-fab::before,.nx-ai-fab::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(224,41,43,.35);z-index:-1;animation:nxAiPulse 2.4s ease-out infinite}
 .nx-ai-fab::after{animation-delay:1.2s}
 @keyframes nxAiPulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.9);opacity:0}}
@@ -35,7 +37,7 @@
 @media (max-width:560px){.nx-ai{right:12px;bottom:12px}.nx-ai-tip{display:none}}
 </style>
 <script>
-(function(){var w=document.querySelector('[data-nx-ai]');if(!w)return;var fab=w.querySelector('.nx-ai-fab'),pn=w.querySelector('.nx-ai-panel'),pill=w.querySelector('.nx-ai-pill'),log=w.querySelector('.nx-ai-log'),f=w.querySelector('form'),inp=f.querySelector('input');
+(function(){var w=document.querySelector('[data-nx-ai]');if(!w)return;var fab=w.querySelector('.nx-ai-fab'),pn=w.querySelector('.nx-ai-panel'),pill=w.querySelector('.nx-ai-tip'),log=w.querySelector('.nx-ai-log'),f=w.querySelector('form'),inp=f.querySelector('input');
 function open(o){pn.hidden=!o;pill.style.display=o?'none':'';fab.setAttribute('aria-expanded',o);if(o)inp.focus()}
 fab.addEventListener('click',function(){open(pn.hidden)});pill.addEventListener('click',function(){open(true)});w.querySelector('.nx-ai-x').addEventListener('click',function(){open(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')open(false)});
