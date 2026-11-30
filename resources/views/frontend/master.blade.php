@@ -167,12 +167,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Nahau Africa">
-    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-maskable-192.png') }}">
 
     <!-- Apple Favicon -->
-    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-maskable-192.png') }}">
     <!-- All Device Favicon -->
-    <link rel="icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
+    <link rel="icon" href="{{ asset('frontend/img/pwa/icon-maskable-192.png') }}">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
 @if($nxLite)
