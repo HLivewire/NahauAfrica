@@ -1,5 +1,6 @@
-const CACHE_NAME = 'nahau-pwa-v2';
+const CACHE_NAME = 'nahau-pwa-v3';
 const PRECACHE_ASSETS = [
+  '/offline.html',
   '/manifest.json',
   '/frontend/img/pwa/icon-192.png',
   '/frontend/img/pwa/icon-512.png',
@@ -28,37 +29,22 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
 
-  // Network first with dynamic cache update for navigation requests (HTML pages)
+  // Navigation requests: ALWAYS live network first. If offline, display the offline fallback page.
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          return caches.match(event.request).then((res) => {
-            return res || caches.match('/');
-          });
-        })
+      fetch(event.request).catch(() => {
+        return caches.match('/offline.html');
+      })
     );
     return;
   }
 
-  // Cache first for precached images & static assets
+  // Precached static assets & PWA icons fallback
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        return response;
-      }).catch(() => {
+      return fetch(event.request).catch(() => {
         return cached;
       });
     })

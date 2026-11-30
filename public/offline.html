@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huna Mtandao | Nahau Africa</title>
+    <link rel="icon" href="/frontend/img/pwa/icon-192.png">
+    <meta name="theme-color" content="#ffffff">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        body {
+            background-color: #FAFAFA;
+            color: #111827;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: 24px;
+            text-align: center;
+        }
+        .offline-card {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 42px 28px;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.07), 0 2px 6px rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .offline-logo {
+            width: 58px;
+            height: 58px;
+            margin-bottom: 24px;
+            border-radius: 14px;
+            object-fit: cover;
+            box-shadow: 0 4px 14px rgba(230, 0, 0, 0.12);
+        }
+        .offline-icon-wrap {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: #FFF5F5;
+            color: #E60000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .offline-icon-wrap svg {
+            width: 36px;
+            height: 36px;
+        }
+        h1 {
+            font-size: 21px;
+            font-weight: 800;
+            color: #111827;
+            margin-bottom: 6px;
+            line-height: 1.3;
+        }
+        .subtitle {
+            font-size: 14px;
+            font-weight: 600;
+            color: #9CA3AF;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        p {
+            font-size: 14.5px;
+            color: #4B5563;
+            line-height: 1.6;
+            margin-bottom: 26px;
+        }
+        .btn-retry {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: #E60000;
+            color: #ffffff;
+            border: none;
+            padding: 13px 28px;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            width: 100%;
+            transition: background 0.2s, transform 0.15s;
+            box-shadow: 0 4px 14px rgba(230, 0, 0, 0.25);
+        }
+        .btn-retry:hover {
+            background: #CC0000;
+            transform: translateY(-1px);
+        }
+        .btn-retry:active {
+            transform: translateY(1px);
+        }
+        .btn-retry svg {
+            width: 16px;
+            height: 16px;
+        }
+        .auto-note {
+            margin-top: 18px;
+            font-size: 12px;
+            color: #9CA3AF;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .auto-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #F59E0B;
+            animation: pulse 1.8s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.9); opacity: 0.7; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.7; }
+        }
+    </style>
+</head>
+<body>
+    <div class="offline-card">
+        <img class="offline-logo" src="/frontend/img/pwa/icon-192.png" alt="Nahau Africa">
+        
+        <div class="offline-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+                <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+                <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+                <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+        </div>
+
+        <h1>Huna Muunganisho wa Mtandao</h1>
+        <div class="subtitle">You Are Currently Offline</div>
+
+        <p>
+            Ili kusoma hadithi na kutumia Nahau Africa, ni lazima uwe na intaneti inayofanya kazi. Tafadhali washa data au unganisha WiFi kisha ujaribu tena.
+        </p>
+
+        <button class="btn-retry" id="retryBtn" onclick="handleRetry()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Jaribu Tena / Retry</span>
+        </button>
+
+        <div class="auto-note">
+            <span class="auto-dot"></span>
+            <span>Ukurasa utafunguka moja kwa moja mtandao ukirudi</span>
+        </div>
+    </div>
+
+    <script>
+        function handleRetry() {
+            var btn = document.getElementById('retryBtn');
+            btn.innerHTML = '<span>Inatafuta mtandao...</span>';
+            setTimeout(function() {
+                window.location.reload();
+            }, 400);
+        }
+
+        // Auto reload when internet connection returns
+        window.addEventListener('online', function() {
+            window.location.reload();
+        });
+    </script>
+</body>
+</html>
