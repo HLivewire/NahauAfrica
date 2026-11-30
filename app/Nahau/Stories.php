@@ -21,16 +21,26 @@ class Stories
             ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
             ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
             ->leftJoin('users as u', 'u.id', '=', 'news.reporter_id')
+            ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->when($publishedOnly, fn ($q) => $q->where('news.status', 1))
             ->whereIn('newscategories.slug', array_keys(config('nahau.sections')))
             ->select([
                 'news.id', 'news.title', 'news.summary', 'news.description', 'news.image', 'news.date', 'news.tags',
-                'news.meta_description', 'news.updated_at',
+                'news.viewers', 'news.meta_description', 'news.updated_at',
                 'newscategories.slug as section',
                 'm.slug', 'm.format', 'm.label', 'm.language', 'm.dek', 'm.reading_minutes', 'm.author_id',
                 'm.series_id', 'm.chapter_no', 'm.translation_of', 'm.featured', 'm.image_alt', 'm.image_caption',
                 'm.image_credit', 'm.price', 'm.sponsored_by', 'm.corrections', 'm.related_1', 'm.related_2', 'm.related_3',
-                'a.name as author_name', 'a.slug as author_slug',
+                'a.name as author_name', 'a.slug as author_slug', 'a.photo as author_photo',
+                'ser.title as series_title',
+                'ser.cover as series_cover',
+                'ser.description as series_description',
+                'ser.progression as series_progression',
+                'ser.published_at as series_published_at',
+                'ser.genre as series_genre',
+                'ser.genre_2 as series_genre_2',
+                'ser.genre_3 as series_genre_3',
+                'ser.story_type as series_story_type',
                 DB::raw("CONCAT(u.first_name,' ',u.last_name) as reporter_name"),
             ])
             ->orderByDesc('news.date')->orderByDesc('news.id');
@@ -39,6 +49,23 @@ class Stories
     public static function inSection(string $section)
     {
         return static::query()->where('newscategories.slug', $section);
+    }
+
+    /**
+     * Catalog listings for Home, Sections, and Search.
+     * Ensures each book / series appears ONCE in listings, not separated into duplicate chapter cards.
+     */
+    public static function inCatalog(?string $section = null)
+    {
+        $q = static::query();
+        if ($section) {
+            $q->where('newscategories.slug', $section);
+        }
+        return $q->where(function ($w) {
+            $w->whereNull('m.series_id')
+              ->orWhere('m.chapter_no', 1)
+              ->orWhereRaw('news.id = (SELECT MIN(news_id) FROM nahau_story_meta WHERE series_id = m.series_id)');
+        });
     }
 
     public static function find(string $section, string $slug)
@@ -56,6 +83,11 @@ class Stories
         ]);
     }
 
+    public static function title($s): string
+    {
+        return $s->series_title ?: $s->title;
+    }
+
     public static function authorName($s): string
     {
         return $s->author_name ?: ($s->reporter_name ?: 'Nahau Africa');
@@ -63,7 +95,7 @@ class Stories
 
     public static function dek($s): string
     {
-        return Str::limit($s->dek ?: ($s->summary ?: strip_tags((string) $s->description)), 140);
+        return Str::limit($s->series_description ?: ($s->dek ?: ($s->summary ?: strip_tags((string) $s->description))), 140);
     }
 
     public static function minutes($s): int

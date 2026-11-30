@@ -32,6 +32,10 @@
 .nahau-overlay.is-open{opacity:1;visibility:visible;transition:opacity .45s ease .05s,visibility 0s}
 .nahau-drawer{--d:.4s;position:fixed;top:0;right:0;height:100%;width:540px;max-width:100%;background:#fff;box-shadow:-12px 0 40px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .6s cubic-bezier(.22,.8,.24,1) .12s,visibility 0s linear .75s;z-index:2000;overflow-y:auto;visibility:hidden}
 .nahau-drawer.is-open{transform:translateX(0);visibility:visible;transition:transform .6s cubic-bezier(.22,.8,.24,1) .12s,visibility 0s}
+
+/* Center Modal Mode (for interactive in-page prompt / review / start reading auth) */
+.nahau-drawer.as-modal{top:50% !important;left:50% !important;right:auto !important;bottom:auto !important;height:auto !important;max-height:92vh !important;width:490px !important;max-width:95vw !important;border-radius:18px !important;box-shadow:0 24px 70px rgba(0,0,0,.32) !important;transform:translate(-50%,-46%) scale(.96) !important;transition:transform .35s cubic-bezier(.22,.8,.24,1),opacity .3s ease,visibility 0s linear .4s !important;opacity:0 !important}
+.nahau-drawer.as-modal.is-open{transform:translate(-50%,-50%) scale(1) !important;opacity:1 !important;visibility:visible !important;transition:transform .35s cubic-bezier(.22,.8,.24,1),opacity .3s ease,visibility 0s !important}
 .nahau-drawer-close{position:absolute;top:14px;right:18px;border:0;background:transparent;font-size:34px;line-height:1;color:#0F0F0F;cursor:pointer;transition:color .2s,transform .3s}
 .nahau-drawer-close:hover{color:var(--nahau-red);transform:rotate(90deg)}
 .nahau-drawer-body{padding:40px 56px 48px}
@@ -97,9 +101,11 @@ body.nahau-lock{overflow:hidden}
   .nahau-mobile-search .nahau-search,.nahau-mobile-search .nahau-search:focus-within{width:100%;max-width:320px}
   /* slide-in menu: readable links + visible close button */
   .theme-broadcast .maan-manu-bar .maan-main-manu li a,
-  .theme-broadcast .maan-manu-bar .maan-main-manu li a:visited{color:#fff !important;font-size:15px;padding:13px 0;background:transparent !important}
+  .theme-broadcast .maan-manu-bar .maan-main-manu li a:visited{color:#111827 !important;font-size:15px;padding:12px 14px;background:transparent !important}
   .theme-broadcast .maan-manu-bar .maan-main-manu li a:hover,
-  .theme-broadcast .maan-manu-bar .maan-main-manu li a:focus{color:#fff !important;background:var(--nahau-red) !important}
+  .theme-broadcast .maan-manu-bar .maan-main-manu li a:focus,
+  .theme-broadcast .maan-manu-bar .maan-main-manu li a.nx-on,
+  .theme-broadcast .maan-manu-bar .maan-main-manu li.active a{color:#E60000 !important;background:rgba(230,0,0,.08) !important}
   .theme-broadcast .maan-manu-bar .maan-main-manu .dropdown-menu{position:static !important;float:none;display:block !important;opacity:1 !important;visibility:visible !important;transform:none !important;width:100%;min-width:0;background:rgba(255,255,255,.06) !important;border:0;box-shadow:none;margin:0;padding:0}
   .theme-broadcast .maan-manu-bar .maan-main-manu .dropdown-menu a{font-size:13px;color:#ddd !important}
   .theme-broadcast .maan-manu-bar .close-btn{background:rgba(255,255,255,.14) !important;border:1px solid rgba(255,255,255,.5) !important;width:42px;height:42px;top:18px;right:18px;border-radius:50%;z-index:10;padding:0}
@@ -111,20 +117,14 @@ body.nahau-lock{overflow:hidden}
 /* ---------- One-row desktop header: logo | titles (right) | Get Started ---------- */
 .maan-mid-bar{display:none !important}
 @media (min-width:992px){
-  .maan-manu-bar{padding:22px 0}
-  .maan-manu-bar .maan-logo{max-width:190px}
-  .maan-manu-bar .maan-logo img{max-height:52px;width:auto}
-  .maan-manu-bar .nahau-getstarted--sm{font-size:16px;padding:15px 38px;box-shadow:0 6px 16px rgba(255,0,0,.18)}
-  .theme-broadcast .maan-manu-bar .maan-main-manu ul{display:flex !important;justify-content:flex-end;padding:0 56px 0 0;margin:0}
-  .theme-broadcast .maan-manu-bar .maan-main-manu li{margin:0 0 0 28px}
+  .maan-manu-bar{padding:10px 0 !important}
+  .maan-manu-bar .maan-logo{max-width:200px}
+  .maan-manu-bar .maan-logo img{max-height:44px;width:auto}
+  .theme-broadcast .maan-manu-bar .maan-main-manu ul{display:flex !important;justify-content:flex-end;padding:0 !important;margin:0}
+  .theme-broadcast .maan-manu-bar .maan-main-manu li{margin:0 !important}
 }
 @media (min-width:992px){
   .maan-manu-bar .nahau-getstarted{white-space:nowrap}
-  .theme-broadcast .maan-manu-bar .maan-main-manu ul{padding-right:36px}
-}
-@media (min-width:992px) and (max-width:1199.98px){
-  .maan-manu-bar .nahau-getstarted--sm{font-size:14px;padding:13px 22px}
-  .theme-broadcast .maan-manu-bar .maan-main-manu li{margin-left:20px}
 }
 
 /* ---------- Hero (after the header) ---------- */

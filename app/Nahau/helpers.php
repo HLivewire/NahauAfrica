@@ -11,8 +11,12 @@ if (! function_exists('nlocale')) {
 
 /** URL of a Nahau page in the current (or given) language. */
 if (! function_exists('nroute')) {
-    function nroute(string $name, array $params = [], ?string $locale = null): string
+    function nroute(string $name, array|string $params = [], ?string $locale = null): string
     {
+        if (is_string($params)) {
+            $params = ['slug' => $params];
+        }
+
         $locale = $locale ?: nlocale();
         // English Home and Search keep the original route names.
         if ($locale === 'en' && in_array($name, ['home', 'search'], true)) {
@@ -60,9 +64,20 @@ if (! function_exists('ndate')) {
 }
 
 if (! function_exists('nimage')) {
-    /** First image of a news row (stored as JSON list), or null. */
+    /** First image of a news row (stored as JSON list), or series cover, or null. */
     function nimage($news): ?string
     {
+        if (is_object($news) && !empty($news->series_cover)) {
+            return media_url($news->series_cover);
+        }
+        if (is_object($news) && !empty($news->series_id)) {
+            try {
+                $seriesCover = \Illuminate\Support\Facades\DB::table('nahau_series')->where('id', $news->series_id)->value('cover');
+                if ($seriesCover) {
+                    return media_url($seriesCover);
+                }
+            } catch (\Throwable $e) {}
+        }
         $raw = is_object($news) ? ($news->image ?? null) : $news;
         if (! $raw) {
             return null;
@@ -209,5 +224,22 @@ if (! function_exists('nposted')) {
         $c = \Illuminate\Support\Carbon::parse($when)->locale(nlocale() === 'sw' ? 'sw' : 'en');
 
         return $c->diffForHumans();
+    }
+}
+
+if (! function_exists('ncount_format')) {
+    /** Formats a numeric count like 1200 -> 1.2K, 625000 -> 625K, 1500000 -> 1.5M */
+    function ncount_format($num): string
+    {
+        $num = (float) ($num ?? 0);
+        if ($num >= 1000000) {
+            $formatted = round($num / 1000000, 1);
+            return (floor($formatted) == $formatted ? (int) $formatted : $formatted) . 'M';
+        }
+        if ($num >= 1000) {
+            $formatted = round($num / 1000, 1);
+            return (floor($formatted) == $formatted ? (int) $formatted : $formatted) . 'K';
+        }
+        return (string) (int) $num;
     }
 }

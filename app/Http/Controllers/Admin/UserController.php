@@ -42,22 +42,24 @@ class UserController extends Controller
     public function maanUserStore(Request $request)
     {
         // validation posted data
-        $validator = Validator::make($request->all(),[
-            'first_name'=> 'required',
-            'last_name'=> 'required',
-            'email'=> 'required|email|unique:users',
-            'phone'=> 'required',
-            'national_id'=> 'required',
-            'father_name'=> 'required',
-            'mother_name'=> 'required',
-            'present_address'=> 'required',
-            'permanent_address'=> 'required',
-            'appointed_date'=> 'required',
-            'uesr_type'=> 'required',
-            'password'=>'required',
-            'password_confirmation'=>'required|same:password',
-
+        $validator = Validator::make($request->all(), [
+            'first_name' => 'required',
+            'last_name' => 'required',
+            'email' => 'required|email|unique:users',
+            'phone' => 'required',
+            'national_id' => 'required',
+            'father_name' => 'required',
+            'mother_name' => 'required',
+            'present_address' => 'required',
+            'permanent_address' => 'required',
+            'appointed_date' => 'required',
+            'user_type' => 'required',
+            'password' => 'required',
+            'password_confirmation' => 'required|same:password',
         ]);
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
         if ($request->hasFile('image')){
             $user_imagename         = $request->file('image')->getClientOriginalName();
             $user_image             = 'maanuserimage'.date('dmY_His').'_'.$user_imagename;

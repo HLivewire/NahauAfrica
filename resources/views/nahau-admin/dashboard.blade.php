@@ -1,7 +1,21 @@
 @extends('nahau-admin.layout')
 @section('title', 'Dashboard')
 @section('content')
-@php use App\Nahau\Icons; $u = auth()->user(); @endphp
+@php
+    use App\Nahau\Icons;
+    $currRole = $role ?? \App\Nahau\Panel::letter();
+@endphp
+
+@if($currRole === 'W' || $currRole === 'C')
+    @include('nahau-admin.dashboards.writer')
+@elseif($currRole === 'E')
+    @include('nahau-admin.dashboards.editor')
+@elseif($currRole === 'S')
+    @include('nahau-admin.dashboards.section')
+@elseif($currRole === 'T')
+    @include('nahau-admin.dashboards.translator')
+@else
+@php $u = auth()->user(); @endphp
 <div class="ph rise"><div><h2>Habari, {{ $u->first_name ?: 'karibu' }}</h2><p>Hali ya NahauAfrica leo. Namba zote ni halisi kutoka kwenye site.</p></div><div class="sp"></div>
   @if(App\Nahau\Panel::canRes('story'))<button class="btn" data-modal="{{ route('admin.stories.create') }}">{!! Icons::svg('plus') !!}Hadithi mpya</button>@endif
   @if(App\Nahau\Panel::canRes('opportunities'))<button class="btn sec" data-modal="{{ route('admin.nahau.create','opportunities') }}">{!! Icons::svg('briefcase') !!}Fursa mpya</button>@endif</div>
@@ -75,18 +89,21 @@
   </tbody></table></div>@endif
 </div>
 @endif
+@endif
 @endsection
 @push('scripts')
+@if(!isset($role) || $role === 'A')
 <script>
-(function(){var m=@json($months),t=@json($top),l=@json($languages);
+(function(){var m=@json($months ?? []),t=@json($top ?? []),l=@json($languages ?? []);
 NH.line(document.getElementById('cLine'),m.map(function(x){return x[0]}),m.map(function(x){return x[1]}));
-NH.multi(document.getElementById('cReads'),@json($rLabels2),[{name:'Kurasa zilizosomwa',vals:@json($rReads)},{name:'Wasomaji wa kipekee',vals:@json($rUniq)}]);
-NH.spark(document.getElementById('sPub'),@json($pubSpark));NH.spark(document.getElementById('sRead'),@json($subSpark));
+NH.multi(document.getElementById('cReads'),@json($rLabels2 ?? []),[{name:'Kurasa zilizosomwa',vals:@json($rReads ?? [])},{name:'Wasomaji wa kipekee',vals:@json($rUniq ?? [])}]);
+NH.spark(document.getElementById('sPub'),@json($pubSpark ?? []));NH.spark(document.getElementById('sRead'),@json($subSpark ?? []));
 NH.donut(document.getElementById('cLang2'),l);
-NH.gauge(document.getElementById('cGauge'),{{ $oppOpen + $oppClosed ? round($oppOpen/($oppOpen+$oppClosed)*100) : 0 }});
-var ct=document.getElementById('cCtry');if(ct)NH.donut(ct,@json($cList));
-NH.gbars(document.getElementById('cMonth'),@json($mLabels),[{name:'Kiswahili',vals:@json($mSw)},{name:'English',vals:@json($mEn)}]);
-NH.multi(document.getElementById('cRet'),@json($ret[0]),[{name:'Wanaorudi',vals:@json($ret[1])},{name:'Wapya',vals:@json($ret[2])}],{pct:true,dots:true});
+NH.gauge(document.getElementById('cGauge'),{{ ($oppOpen ?? 0) + ($oppClosed ?? 0) ? round(($oppOpen ?? 0)/(($oppOpen ?? 0)+($oppClosed ?? 0))*100) : 0 }});
+var ct=document.getElementById('cCtry');if(ct)NH.donut(ct,@json($cList ?? []));
+NH.gbars(document.getElementById('cMonth'),@json($mLabels ?? []),[{name:'Kiswahili',vals:@json($mSw ?? [])},{name:'English',vals:@json($mEn ?? [])}]);
+NH.multi(document.getElementById('cRet'),@json(($ret[0] ?? [])),[{name:'Wanaorudi',vals:@json(($ret[1] ?? []))},{name:'Wapya',vals:@json(($ret[2] ?? []))}],{pct:true,dots:true});
 })();
 </script>
+@endif
 @endpush

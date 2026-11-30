@@ -27,10 +27,139 @@ class PanelController extends Controller
 
     public function dashboard(Request $r)
     {
-        if (! Panel::letter()) {
-            return app(AdminController::class)->maanDashboard();   // other legacy roles keep the old screen
+        $role = Panel::letter();
+        $u = auth()->user();
+
+        // 1. Writer Studio Dashboard ([W] and legacy [C])
+        if (in_array($role, ['W', 'C'], true)) {
+            $author = \App\Models\NahauAuthor::where('email', $u->email)->first();
+            if (! $author) {
+                $fullName = trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
+                $baseSlug = Str::slug($fullName) ?: 'mwandishi-'.$u->id;
+                $author = \App\Models\NahauAuthor::create([
+                    'email' => $u->email,
+                    'name' => $fullName ?: ($u->user_name ?? 'Mwandishi'),
+                    'slug' => $baseSlug,
+                    'role' => 'Writer',
+                    'bio' => 'Mwandishi kwenye Nahau Africa.',
+                ]);
+            }
+
+            $followersCount = \App\Models\NahauFollow::where('author_id', $author->id)->count();
+
+            // Stories created by this writer
+            $myStories = News::query()
+                ->where('news.user_id', $u->id)
+                ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+                ->select('news.*', 'm.language', 'm.series_id', 'm.chapter_no', 'm.corrections')
+                ->latest('news.created_at')
+                ->get();
+
+            $liveStories = $myStories->where('status', 1);
+            $pendingStories = $myStories->where('status', 0);
+            $totalViews = (int) $liveStories->sum('viewers');
+
+            // Submissions & editorial notes
+            $editorialSubmissions = \App\Models\NahauSubmission::where('email', $u->email)
+                ->latest()
+                ->get();
+            $revisionStories = $editorialSubmissions->where('status', 'revisions');
+
+            // Serials / Novels by this author
+            $mySeries = \App\Models\NahauSeries::where('author_id', $author->id)->latest()->get();
+
+            // Editorial inbox messages (feedback notes from Administrator / Editor-in-Chief)
+            $editorialNotes = \App\Models\NahauMessage::where('email', $u->email)->latest()->take(6)->get();
+
+            return view('nahau-admin.dashboard', [
+                'role' => 'W',
+                'u' => $u,
+                'author' => $author,
+                'followersCount' => $followersCount,
+                'liveStories' => $liveStories,
+                'pendingStories' => $pendingStories,
+                'revisionStories' => $revisionStories,
+                'editorialSubmissions' => $editorialSubmissions,
+                'mySeries' => $mySeries,
+                'totalViews' => $totalViews,
+                'editorialNotes' => $editorialNotes,
+            ]);
         }
 
+        // 2. Editor-in-Chief Dashboard ([E])
+        if ($role === 'E') {
+            $unverifiedOpps = \App\Models\NahauOpportunity::whereNull('verified_by')->latest()->get();
+            $pendingSubmissions = \App\Models\NahauSubmission::whereIn('status', ['new', 'under_review'])->latest()->get();
+            $expiringSlides = \App\Nahau\Panel::canRes('carousel') ? \App\Models\NahauSlide::expiring()->orderBy('ends_at')->get() : collect();
+            $recentReviews = \App\Models\NahauReview::latest()->take(6)->get();
+            $allPublished = Stories::query()->count();
+            $allDrafts = News::where('status', 0)->count();
+
+            return view('nahau-admin.dashboard', [
+                'role' => 'E',
+                'u' => $u,
+                'unverifiedOpps' => $unverifiedOpps,
+                'pendingSubmissions' => $pendingSubmissions,
+                'expiringSlides' => $expiringSlides,
+                'recentReviews' => $recentReviews,
+                'allPublished' => $allPublished,
+                'allDrafts' => $allDrafts,
+            ]);
+        }
+
+        // 3. Section Editor Dashboard ([S])
+        if ($role === 'S') {
+            $sectionStories = News::query()
+                ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
+                ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
+                ->select('news.*', 'newscategories.name as section_name')
+                ->latest('news.date')
+                ->take(15)
+                ->get();
+            $sectionSubmissions = \App\Models\NahauSubmission::latest()->take(10)->get();
+
+            return view('nahau-admin.dashboard', [
+                'role' => 'S',
+                'u' => $u,
+                'sectionStories' => $sectionStories,
+                'sectionSubmissions' => $sectionSubmissions,
+            ]);
+        }
+
+        // 4. Translator Dashboard ([T])
+        if ($role === 'T') {
+            $swStories = DB::table('news')
+                ->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+                ->where('news.status', 1)
+                ->where('m.language', 'sw')
+                ->whereNull('m.translation_of')
+                ->select('news.id', 'news.title', 'news.date', 'm.language')
+                ->latest('news.date')
+                ->take(15)
+                ->get();
+
+            $enStories = DB::table('news')
+                ->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+                ->where('news.status', 1)
+                ->where('m.language', 'en')
+                ->whereNull('m.translation_of')
+                ->select('news.id', 'news.title', 'news.date', 'm.language')
+                ->latest('news.date')
+                ->take(15)
+                ->get();
+
+            $totalTranslated = DB::table('nahau_story_meta')->whereNotNull('translation_of')->count();
+
+            return view('nahau-admin.dashboard', [
+                'role' => 'T',
+                'u' => $u,
+                'swStories' => $swStories,
+                'enStories' => $enStories,
+                'totalTranslated' => $totalTranslated,
+            ]);
+        }
+
+        // 5. Administrator Dashboard ([A]): Preserved
         $published = Stories::query()->count();
         $languages = DB::table('nahau_story_meta as m')->join('news', 'news.id', '=', 'm.news_id')->where('news.status', 1)
             ->select('m.language', DB::raw('count(*) as c'))->groupBy('m.language')->pluck('c', 'language')->all();
@@ -42,6 +171,7 @@ class PanelController extends Controller
         $top = News::where('status', 1)->where('viewers', '>', 0)->orderByDesc('viewers')->take(6)->get(['title', 'viewers'])->map(fn ($n) => [Str::limit($n->title, 34), (int) $n->viewers])->all();
 
         $d = [
+            'role' => 'A',
             'published' => $published,
             'drafts' => News::where('status', 0)->count(),
             'views' => (int) News::where('status', 1)->sum('viewers'),
@@ -173,7 +303,14 @@ class PanelController extends Controller
 
     private function roleOptions(): array
     {
-        return ['admin' => 'Administrator', 'editor' => 'Editor-in-Chief', 'section-editor' => 'Section editor', 'translator' => 'Translator', 'contributor' => 'Contributor'];
+        return [
+            'admin' => 'Administrator',
+            'editor' => 'Editor-in-Chief',
+            'section-editor' => 'Section editor',
+            'translator' => 'Translator',
+            'author' => 'Author',
+            'contributor' => 'Contributor',
+        ];
     }
 
     public function userCreate(Request $r)
@@ -188,17 +325,64 @@ class PanelController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'role' => ['required', Rule::in(array_keys($this->roleOptions()))],
         ]);
-        $temp = Str::password(12, symbols: false);
+        $token = Str::random(64);
+        $temp = Str::password(16, symbols: false);
         $u = new User;
         $u->forceFill([
             'first_name' => $data['first_name'], 'last_name' => $data['last_name'] ?? '', 'email' => $data['email'],
             'user_name' => Str::slug($data['first_name']).'-'.Str::lower(Str::random(4)),
-            'password' => Hash::make($temp), 'must_change_password' => true, 'is_active' => 1,
+            'password' => Hash::make($temp),
+            'must_change_password' => true,
+            'is_active' => 1,
+            'is_approve' => 1,
+            'invitation_token' => $token,
+            'invitation_sent_at' => now(),
             'user_type' => Panel::USER_TYPE[$data['role']] ?? '0',
         ])->save();
         $this->setRole($u, $data['role']);
 
-        return response()->json(['message' => 'Mtumiaji ameongezwa', 'text' => "Nenosiri la muda: {$temp} — atalazimika kulibadilisha akiingia. Mipango ya barua pepe bado haijawashwa, mpe mwenyewe.", 'stay' => false]);
+        if (in_array($data['role'], ['author', 'writer', 'contributor'], true)) {
+            $fullName = trim($data['first_name'].' '.($data['last_name'] ?? ''));
+            $baseSlug = Str::slug($fullName) ?: Str::slug($data['first_name']);
+            $slug = $baseSlug;
+            $counter = 1;
+            while (\App\Models\NahauAuthor::where('slug', $slug)->exists()) {
+                $slug = $baseSlug.'-'.$counter++;
+            }
+            \App\Models\NahauAuthor::firstOrCreate(
+                ['email' => $data['email']],
+                [
+                    'name' => $fullName,
+                    'slug' => $slug,
+                    'role' => 'Author',
+                    'bio' => 'Author at Nahau Africa.',
+                ]
+            );
+        }
+
+        $roleLabel = $this->roleOptions()[$data['role']] ?? $data['role'];
+        $inviteUrl = route('invitation.accept', ['token' => $token]);
+
+        $mailSent = false;
+        try {
+            \Illuminate\Support\Facades\Mail::to($u->email)->send(
+                new \App\Mail\UserInvitationMail($u, $inviteUrl, $roleLabel)
+            );
+            $mailSent = true;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Invitation email sending failed: ' . $e->getMessage());
+        }
+
+        $msgText = $mailSent
+            ? "Invitation email has been sent to {$data['email']} for the role of {$roleLabel}.\nThe recipient will open the link in their email to create a secure password and sign in."
+            : "User added as {$roleLabel}.\nInvitation link:\n{$inviteUrl}";
+
+        return response()->json([
+            'message' => 'Invitation Sent!',
+            'text' => $msgText,
+            'invite_url' => $inviteUrl,
+            'stay' => false,
+        ]);
     }
 
     public function userEdit(Request $r, User $user)

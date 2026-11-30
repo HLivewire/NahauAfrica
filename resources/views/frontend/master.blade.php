@@ -25,16 +25,59 @@
 
     <title>@yield('title', $settings->title)</title>
 
+    <!-- PWA Manifest & App Icon -->
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <style>
+        html.pwa-installed [data-nx-pwa],
+        html.pwa-installed .nx-pwa,
+        .pwa-installed [data-nx-pwa],
+        .pwa-installed .nx-pwa,
+        .nx-pwa.is-hidden,
+        .nx-pwa.pwa-installed,
+        [data-nx-pwa][hidden],
+        .nx-pwa[hidden] {
+            display: none !important;
+        }
+    </style>
+    <script>
+        (function() {
+            if (window.location.search && window.location.search.indexOf('pwa_reset=1') !== -1) {
+                try {
+                    localStorage.removeItem('pwa_installed');
+                    document.cookie = "pwa_installed=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax";
+                } catch(e){}
+                return;
+            }
+            var installed = window.matchMedia('(display-mode: standalone)').matches ||
+                            window.navigator.standalone === true ||
+                            (document.referrer && document.referrer.indexOf('android-app://') !== -1) ||
+                            localStorage.getItem('pwa_installed') === 'true' ||
+                            document.cookie.indexOf('pwa_installed=1') !== -1;
+            if (installed) {
+                document.documentElement.classList.add('pwa-installed');
+                try {
+                    localStorage.setItem('pwa_installed', 'true');
+                    document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
+                } catch(e){}
+            }
+        })();
+    </script>
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Nahau Africa">
+    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
+
     <!-- Apple Favicon -->
-    <link rel="apple-touch-icon" href="{{ asset('adminassets/img/nahau/favicon-180.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
     <!-- All Device Favicon -->
-    <link rel="icon" href="{{ asset('adminassets/img/nahau/favicon-180.png') }}">
+    <link rel="icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
 @if($nxLite)
     {{-- ONE merged + purged theme stylesheet (rebuild: node tools/build-theme-css.cjs) instead of 10 separate files --}}
     <link rel="stylesheet" href="{{ asset('frontend/css/theme-core.min.css') . '?v=' . @filemtime(public_path('frontend/css/theme-core.min.css')) }}">
 @else
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
     <!-- Fonts -->
     <link rel="stylesheet" href="{{ asset('frontend/fonts/fonts.css') }}">
 
@@ -74,7 +117,9 @@
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-drawer.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-drawer.css')) }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-home.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-home.css')) }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-site.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-site.css')) }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap"></noscript>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,500;1,9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap"></noscript>
 
     @stack('styles')
 
@@ -201,6 +246,8 @@
 
     <script src="{{ asset('frontend/js/nahau-drawer.js') . '?v=' . @filemtime(public_path('frontend/js/nahau-drawer.js')) }}"></script>
     <script src="{{ asset('frontend/js/nahau-site.js') . '?v=' . @filemtime(public_path('frontend/js/nahau-site.js')) }}" defer></script>
+    @include('frontend.layouts._auth_drawer')
+    @include('frontend.layouts._auth_modal')
     @include('nahau.partials.assistant')
 </body>
 

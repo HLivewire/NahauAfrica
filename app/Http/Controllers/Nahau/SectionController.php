@@ -21,12 +21,25 @@ class SectionController extends Controller
 
         $format = in_array($request->query('format'), $cfg['formats'], true)
             ? $request->query('format')
-            : (collect($cfg['formats'])->first(fn ($f) => \Illuminate\Support\Str::slug($f) === $request->query('format')));
+            : (collect($cfg['formats'])->first(fn ($f) => strcasecmp($f, (string) $request->query('format')) === 0 || \Illuminate\Support\Str::slug($f) === $request->query('format')));
         $q = trim((string) $request->query('q', ''));
 
-        $query = Stories::inSection($section)->reorder();
+        $query = Stories::inCatalog($section)->reorder();
         if ($format) {
-            $query->where('m.format', $format);
+            $fmtLower = strtolower($format);
+            $query->where(function ($w) use ($fmtLower) {
+                $w->whereRaw('LOWER(COALESCE(m.format, "")) = ?', [$fmtLower])
+                  ->orWhereRaw('LOWER(COALESCE(m.label, "")) = ?', [$fmtLower])
+                  ->orWhereRaw('LOWER(COALESCE(ser.genre, "")) = ?', [$fmtLower]);
+                if (in_array($fmtLower, ['serialized', 'serialised'], true)) {
+                    $w->orWhereRaw('LOWER(COALESCE(m.format, "")) IN ("serialized", "serialised")')
+                      ->orWhereRaw('LOWER(COALESCE(ser.genre, "")) IN ("serialized", "serialised")');
+                }
+                if (in_array($fmtLower, ['reader story', 'reader'], true)) {
+                    $w->orWhereRaw('LOWER(COALESCE(m.format, "")) IN ("reader story", "reader")')
+                      ->orWhereRaw('LOWER(COALESCE(ser.genre, "")) IN ("reader story", "reader")');
+                }
+            });
         }
         if ($q !== '') {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';

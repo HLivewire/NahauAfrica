@@ -44,14 +44,14 @@
 </div>
 
 @if($featured)
-@php $fi = nimage($featured); @endphp
+@php $fi = ($featured->series_cover ? media_url($featured->series_cover) : null) ?: nimage($featured); @endphp
 <div class="nx-sec nx-sec--sm" style="padding-top:8px">
     <div class="nx-wrap">
         <article class="nx-featured nx-s-{{ $featured->section }}">
             <div class="nx-media">@if($fi)<img fetchpriority="high" decoding="async" src="{{ $fi }}" alt="{{ $featured->image_alt ?: '' }}" width="900" height="620">@else<span>{{ nsection($featured->section,'name') }}</span>@endif</div>
             <div>
                 <p class="nx-eyebrow">{{ __('Featured story') }}</p>
-                <h2><a class="nx-stretch" href="{{ Stories::url($featured) }}">{{ $featured->title }}</a></h2>
+                <h2><a class="nx-stretch" href="{{ Stories::url($featured) }}">{{ Stories::title($featured) }}</a></h2>
                 <p class="nx-lead" style="margin-bottom:14px">{{ Stories::dek($featured) }}</p>
                 <p class="nx-meta">{{ Stories::authorName($featured) }} · {{ nsection($featured->section,'name') }} · {{ Stories::minutes($featured) }} {{ __('min') }} · {{ $featured->language === 'sw' ? 'Kiswahili' : 'English' }}</p>
             </div>

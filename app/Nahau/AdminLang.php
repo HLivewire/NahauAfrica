@@ -219,7 +219,7 @@ class AdminLang
 
     public static function current(?\Illuminate\Http\Request $r = null): string
     {
-        return ($r ?: request())->cookie('nh_lang') === 'en' ? 'en' : 'sw';
+        return ($r ?: request())->cookie('nh_lang') === 'sw' ? 'sw' : 'en';
     }
 
     public static function translate(string $text): string
@@ -231,6 +231,20 @@ class AdminLang
             $re = '/(?<![\p{L}])('.implode('|', array_map(fn ($k) => preg_quote($k, '/'), $keys)).')(?![\p{L}])/u';
         }
 
-        return preg_replace_callback($re, fn ($m) => self::DICT[$m[1]], $text) ?? $text;
+        // Stash <textarea> contents so form bodies in Swahili aren't mangled by global UI translation
+        $stashed = [];
+        $text = preg_replace_callback('/<textarea\b[^>]*>(.*?)<\/textarea>/is', function ($m) use (&$stashed) {
+            $key = '___NAHAU_STASH_'.count($stashed).'___';
+            $stashed[$key] = $m[0];
+            return $key;
+        }, $text) ?? $text;
+
+        $res = preg_replace_callback($re, fn ($m) => self::DICT[$m[1]] ?? $m[1], $text) ?? $text;
+
+        if (! empty($stashed)) {
+            $res = strtr($res, $stashed);
+        }
+
+        return $res;
     }
 }

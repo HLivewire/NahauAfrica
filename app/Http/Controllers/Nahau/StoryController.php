@@ -36,8 +36,9 @@ class StoryController extends Controller
             return redirect($canonical, 301);
         }
 
-        News::where('id', $story->id)->increment('viewers');
-        \App\Nahau\Reads::record($story->id, $story->language ?? null);
+        if ($key === 'african-heroes' || $key === 'jobs') {
+            \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
+        }
         return $this->render($story, $key);
     }
 
@@ -82,27 +83,76 @@ class StoryController extends Controller
         return view($view, compact('story', 'key', 'cfg', 'translation', 'related', 'author', 'hero', 'nav', 'corrections'));
     }
 
-    /** Full-screen reading page for a book (fiction). */
+    /** Full-screen reading page for a book (fiction, relationships, heroes). */
     public function read(string $slug)
     {
-        $story = Stories::find('fiction', $slug);
+        $story = Stories::find('fiction', $slug) ?: Stories::query()->where('m.slug', $slug)->first();
         abort_unless($story, 404);
 
+        \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
+
         $author = $story->author_id ? NahauAuthor::find($story->author_id) : null;
+        $series = $story->series_id ? NahauSeries::find($story->series_id) : null;
+        $chapters = $series ? Stories::query()->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect([$story]);
+
         $next = null;
+        $prev = null;
         if ($story->series_id) {
             $next = Stories::query()->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no + 1)->first();
+            $prev = Stories::query()->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no - 1)->first();
         }
 
-        return view('nahau.reader', compact('story', 'author', 'next'));
+        $comments = \App\Models\Newscomment::where('news_id', $story->id)->latest()->take(10)->get();
+        $commentsCount = \App\Models\Newscomment::where('news_id', $story->id)->count();
+
+        $isHero = ($story->section ?? '') === 'african-heroes' || \App\Models\NahauHero::where('news_id', $story->id)->exists();
+
+        // Recommendations shelf: genuine other published books from the catalog (1 card per book),
+        // excluding all chapters of the current series/book.
+        // For Fiction & Relationships: only fiction and relationships books.
+        // For African Heroes: only African Heroes stories.
+        $recommendedQuery = Stories::inCatalog()->where('news.id', '!=', $story->id);
+        if ($story->series_id) {
+            $recommendedQuery->where(function ($w) use ($story) {
+                $w->whereNull('m.series_id')
+                  ->orWhere('m.series_id', '!=', $story->series_id);
+            });
+        }
+        if ($isHero) {
+            $recommendedQuery->where('newscategories.slug', 'african-heroes');
+        } else {
+            $recommendedQuery->whereIn('newscategories.slug', ['fiction', 'relationships']);
+        }
+        $recommended = $recommendedQuery->limit(6)->get();
+
+        $me = auth('maanuser')->user();
+        $isFollowing = $me && $author ? \App\Models\NahauFollow::where('author_id', $author->id)->where('maanuser_id', $me->id)->exists() : false;
+        $isVoted = $me ? \App\Models\NahauFavorite::where('news_id', $story->id)->where('maanuser_id', $me->id)->exists() : false;
+        $votesCount = \App\Models\NahauFavorite::where('news_id', $story->id)->count();
+        $inLibrary = $me ? \App\Models\NahauReadingList::where('news_id', $story->id)->where('maanuser_id', $me->id)->exists() : false;
+
+        $chapterIds = $series ? Stories::query()->where('m.series_id', $series->id)->pluck('id')->toArray() : [$story->id];
+        $stats = \App\Nahau\Engage::bookStats($chapterIds);
+        $starsCount = $stats['count'] ?: $votesCount;
+
+        return view('nahau.reader', compact('story', 'author', 'series', 'chapters', 'next', 'prev', 'comments', 'commentsCount', 'recommended', 'isFollowing', 'isVoted', 'votesCount', 'starsCount', 'inLibrary', 'isHero'));
     }
 
     public function author(string $slug)
     {
         $author = NahauAuthor::where('slug', $slug)->firstOrFail();
-        $stories = Stories::query()->where('m.author_id', $author->id)->paginate(12);
+        $stories = Stories::inCatalog()->where('m.author_id', $author->id)->get();
+        $followers = \App\Models\NahauFollow::where('author_id', $author->id)->with('maanuser')->latest()->get();
+        $followersCount = $followers->count();
+        $isFollowing = auth('maanuser')->check() && \App\Models\NahauFollow::where('author_id', $author->id)->where('maanuser_id', auth('maanuser')->id())->exists();
+        $seriesCount = \App\Models\NahauSeries::where('author_id', $author->id)->count();
 
-        return view('nahau.author', compact('author', 'stories'));
+        // Following: authors followed by this author's registered account
+        $authorUser = \App\Models\Maanuser::where('email', $author->email)->first();
+        $following = $authorUser ? \App\Models\NahauFollow::where('maanuser_id', $authorUser->id)->with('author')->latest()->get() : collect();
+        $followingCount = $following->count();
+
+        return view('nahau.author', compact('author', 'stories', 'followers', 'followersCount', 'isFollowing', 'seriesCount', 'following', 'followingCount'));
     }
 
     public function series(string $slug)

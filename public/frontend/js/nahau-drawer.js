@@ -33,23 +33,41 @@
     }, 280);
   }
 
-  function open(name) {
+  function open(name, asModal, returnUrl) {
     lastFocus = document.activeElement;
     if (name) show(name, true);
-    drawer.style.setProperty('--d', '.4s');
+    if (asModal) {
+      drawer.classList.add('as-modal');
+    } else {
+      drawer.classList.remove('as-modal');
+    }
+    if (returnUrl) {
+      drawer.querySelectorAll('input[name="return_to"]').forEach(function(inp) {
+        inp.value = returnUrl;
+      });
+    }
+    drawer.style.setProperty('--d', '.3s');
     drawer.classList.add('is-open');
     overlay.classList.add('is-open');
     drawer.setAttribute('aria-hidden', 'false');
     document.body.classList.add('nahau-lock');
-    setTimeout(function () { focusFirst(current()); }, 800);
+    setTimeout(function () { focusFirst(current()); }, 400);
   }
   function close() {
     drawer.classList.remove('is-open');
     overlay.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('nahau-lock');
+    setTimeout(function () {
+      drawer.classList.remove('as-modal');
+    }, 320);
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
+
+  // Globally accessible auth modal opener
+  window.openNahauAuthModal = function (panel, returnUrl, centered) {
+    open(panel || 'login', centered !== false, returnUrl || window.location.href);
+  };
 
   document.addEventListener('click', function (e) {
     var sw = e.target.closest('[data-nahau-panel]');

@@ -3,7 +3,10 @@
         <div class="row align-items-center">
             <div class="col-sm-3 col-lg-2">
                 <div class="maan-logo">
-                    <a href="{{ URL('/') }}"><img loading="lazy" src="{{ media_url($settings->logo) }} " alt="logo"></a>
+                    <a href="{{ URL('/') }}" class="nx-logo-link">
+                        <img loading="lazy" src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" class="nx-logo-img nx-logo--light" alt="{{ config('app.name') }}">
+                        <img loading="lazy" src="{{ asset('adminassets/img/nahau/nahau-brand-logo-dark.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ config('app.name') }}">
+                    </a>
                 </div>
             </div>
             <div class="col-sm-6 col-lg-7 offset-sm-1 offset-lg-1">
@@ -19,11 +22,11 @@
 
                 </div>
             </div>
-            <div class="col-lg-2 d-none d-lg-flex justify-content-end">
-                @if(auth()->check() || auth('maanuser')->check())
-                <a class="nahau-getstarted" href="{{ auth()->check() ? route('admin.dashboard') : route('account.dashboard') }}">{{ auth()->check() ? __('Dashboard') : __('My account') }}</a>
+            <div class="col-lg-2 d-none d-lg-flex justify-content-end align-items-center">
+                @if(auth('maanuser')->check() || auth('web')->check())
+                    @include('frontend.layouts._reader_dropdown')
                 @else
-                <button type="button" class="nahau-getstarted" data-nahau-open="drawer">{{ __('Get Started') }}</button>
+                    <button type="button" class="nahau-getstarted" data-nahau-open="drawer">{{ __('Get Started') }}</button>
                 @endif
             </div>
         </div>

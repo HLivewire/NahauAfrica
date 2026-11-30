@@ -37,16 +37,45 @@ class Engage
     /** reading now / finished / stopped (left before the end) / rating summary */
     public static function stats(int $newsId): array
     {
+        return static::bookStats([$newsId]);
+    }
+
+    /**
+     * Readership statistics for a book (single story or series chapters):
+     * - have read: readers who completed the full book / final chapter (progress >= 90%)
+     * - stopped reading: readers who started reading any chapter but did not finish
+     */
+    public static function bookStats(array $newsIds): array
+    {
         $out = ['now' => 0, 'read' => 0, 'stopped' => 0, 'avg' => 0.0, 'count' => 0];
-        if (Schema::hasTable('nahau_reading')) {
-            $cut = now()->subMinutes(self::LIVE_MINUTES);
-            $q = DB::table('nahau_reading')->where('news_id', $newsId);
-            $out['read'] = (clone $q)->where('progress', '>=', self::DONE_AT)->count();
-            $out['now'] = (clone $q)->where('progress', '<', self::DONE_AT)->where('last_seen_at', '>=', $cut)->count();
-            $out['stopped'] = (clone $q)->where('progress', '<', self::DONE_AT)->where('last_seen_at', '<', $cut)->count();
+        $newsIds = array_values(array_filter($newsIds));
+        if (empty($newsIds)) {
+            return $out;
         }
+
+        if (Schema::hasTable('nahau_reading')) {
+            $lastChapterId = end($newsIds);
+
+            // Visitors who completed the last chapter
+            $completedVisitors = DB::table('nahau_reading')
+                ->where('news_id', $lastChapterId)
+                ->where('progress', '>=', self::DONE_AT)
+                ->pluck('visitor')
+                ->unique();
+            $out['read'] = $completedVisitors->count();
+
+            // All visitors who started reading any chapter in this book
+            $startedVisitors = DB::table('nahau_reading')
+                ->whereIn('news_id', $newsIds)
+                ->pluck('visitor')
+                ->unique();
+
+            // Stopped reading = started any chapter, but did not finish the last chapter
+            $out['stopped'] = max(0, $startedVisitors->diff($completedVisitors)->count());
+        }
+
         if (Schema::hasTable('nahau_reviews')) {
-            $rv = NahauReview::where('news_id', $newsId)->where('hidden', false);
+            $rv = NahauReview::whereIn('news_id', $newsIds)->where('hidden', false);
             $out['count'] = (clone $rv)->count();
             $out['avg'] = $out['count'] ? round((float) (clone $rv)->avg('stars'), 1) : 0.0;
         }

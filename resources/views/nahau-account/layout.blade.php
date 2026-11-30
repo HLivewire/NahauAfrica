@@ -13,18 +13,17 @@
         'mine' => \App\Models\NahauSubmission::where('email', $u->email)->count(),
     ];
     $nav = [
-        ['s' => 'Nyumbani'],
+        ['s' => 'Home'],
         ['home', 'Dashboard', route('account.dashboard'), 'dashboard', null],
-        ['s' => 'Maktaba yangu'],
+        ['s' => 'My Library'],
         ['heart', 'Favourites', route('account.favourites'), 'favourites', $cnt['fav']],
-        ['bookmark', 'Soma baadaye', route('account.later'), 'later', $cnt['later']],
-        ['clock', 'Nilichosoma', route('account.history'), 'history', null],
-        ['users', 'Wafuatwa', route('account.follows'), 'follows', $cnt['follows']],
-        ['s' => 'Uandishi'],
-        ['file', 'Hadithi zangu', route('account.mine'), 'mine', $cnt['mine']],
-        ['s' => 'Akaunti'],
-        ['bell', 'Taarifa', route('account.notifications'), 'notifications', $unreadN],
-        ['user', 'Wasifu', route('account.profile'), 'profile', null],
+        ['bookmark', 'Read Later', route('account.later'), 'later', $cnt['later']],
+        ['users', 'Following', route('account.follows'), 'follows', $cnt['follows']],
+        ['s' => 'Writing'],
+        ['file', 'My Stories', route('account.mine'), 'mine', $cnt['mine']],
+        ['s' => 'Account'],
+        ['bell', 'Notifications', route('account.notifications'), 'notifications', $unreadN],
+        ['user', 'Profile', route('account.profile'), 'profile', null],
     ];
     $cur = url()->current(); $best = null; $bl = 0;
     foreach ($nav as $it) { if (isset($it['s'])) continue; $m = $it[2] === route('account.dashboard') ? $cur === $it[2] : ($cur === $it[2] || str_starts_with($cur, $it[2].'/')); if ($m && strlen($it[2]) > $bl) { $best = $it[3]; $bl = strlen($it[2]); } }
@@ -35,7 +34,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>@yield('title', 'Akaunti') · NahauAfrica</title>
+<title>@yield('title', 'Account') · NahauAfrica</title>
 <link rel="icon" type="image/png" href="{{ asset('adminassets/img/nahau/favicon-180.png') }}"><link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -56,44 +55,44 @@
   </div>
   <div class="search" id="searchBox">
     <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-    <input id="gs" type="search" autocomplete="off" placeholder="Tafuta ukurasa..." aria-label="Tafuta">
+    <input id="gs" type="search" autocomplete="off" placeholder="Search pages..." aria-label="Search">
     <kbd>/</kbd>
     <div class="sres" id="sres" role="listbox"></div>
   </div>
   <div class="tb-r">
-    <button class="ib theme hide-s" id="themeBtn" aria-label="Badilisha mwonekano (giza au mwanga)"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg><svg class="ic m" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></button>
-    <a class="backsite hide-s" href="{{ nroute('home', [], $lg) }}" title="Rudi kwenye site">{!! Icons::svg('globe', 'sm') !!}<span>Rudi kwenye site</span></a>
-    <div class="lsw" role="group" aria-label="Lugha"><a href="{{ route('account.lang', 'sw') }}" class="{{ $lg === 'sw' ? 'on' : '' }}" aria-current="{{ $lg === 'sw' ? 'true' : 'false' }}">SWH</a><a href="{{ route('account.lang', 'en') }}" class="{{ $lg === 'en' ? 'on' : '' }}" aria-current="{{ $lg === 'en' ? 'true' : 'false' }}">ENG</a></div>
-    <div class="dwrap"><button class="ib" data-dd="ddN" aria-label="Arifa" aria-haspopup="true">{!! Icons::svg('bell') !!}@if($unreadN)<span class="dot"></span>@endif</button>
+    <button class="ib theme hide-s" id="themeBtn" aria-label="Toggle theme"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg><svg class="ic m" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></button>
+    <a class="backsite nh-visit-site" href="{{ nroute('home', [], $lg) }}" title="{{ __('Visit Site') }}">{!! Icons::svg('globe', 'sm') !!}<span>{{ __('Visit Site') }}</span></a>
+    <div class="lsw" role="group" aria-label="Language"><a href="{{ route('account.lang', 'en') }}" class="{{ $lg === 'en' ? 'on' : '' }}" aria-current="{{ $lg === 'en' ? 'true' : 'false' }}">ENG</a><a href="{{ route('account.lang', 'sw') }}" class="{{ $lg === 'sw' ? 'on' : '' }}" aria-current="{{ $lg === 'sw' ? 'true' : 'false' }}">SWH</a></div>
+    <div class="dwrap"><button class="ib" data-dd="ddN" aria-label="Notifications" aria-haspopup="true">{!! Icons::svg('bell') !!}@if($unreadN)<span class="dot"></span>@endif</button>
       <div class="dd dd-n" id="ddN" role="menu">
-        <div class="dd-h"><b>Arifa</b>@if($unreadN)<form method="post" action="{{ route('account.notifications.read') }}" style="margin-left:auto">@csrf<button type="submit" style="border:0;background:none;color:var(--pri);font-weight:700;font-size:12px">Weka zote zimesomwa</button></form>@endif</div>
-        <div class="nlist">@forelse(array_slice($allNotes, 0, 8) as $n)<a class="nrow{{ $n['unread'] ? ' un' : '' }}" href="{{ $n['url'] }}"><span class="av" style="background:var(--pri-soft);color:var(--pri);display:grid;place-items:center">{!! Icons::svg($n['icon'], 'sm') !!}</span><div><b>{{ $n['title'] }}</b><span>{{ $n['body'] }}</span><small>{{ $n['label'] }} · {{ $n['at']->locale($lg)->diffForHumans() }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
-        <div class="dd-f"><a href="{{ route('account.notifications') }}">Arifa zote</a></div>
+        <div class="dd-h"><b>Notifications</b>@if($unreadN)<form method="post" action="{{ route('account.notifications.read') }}" style="margin-left:auto">@csrf<button type="submit" style="border:0;background:none;color:var(--pri);font-weight:700;font-size:12px">Mark all as read</button></form>@endif</div>
+        <div class="nlist">@forelse(array_slice($allNotes, 0, 8) as $n)<a class="nrow{{ $n['unread'] ? ' un' : '' }}" href="{{ $n['url'] }}"><span class="av" style="background:var(--pri-soft);color:var(--pri);display:grid;place-items:center">{!! Icons::svg($n['icon'], 'sm') !!}</span><div><b>{{ $n['title'] }}</b><span>{{ $n['body'] }}</span><small>{{ $n['label'] }} · {{ $n['at']->locale('en')->diffForHumans() }}</small></div></a>@empty<div class="empty">No new notifications</div>@endforelse</div>
+        <div class="dd-f"><a href="{{ route('account.notifications') }}">All notifications</a></div>
       </div></div>
-    <div class="dwrap hide-m"><button class="ib hide-m" data-dd="ddA" aria-label="Njia za mkato" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></svg></button>
+    <div class="dwrap hide-m"><button class="ib hide-m" data-dd="ddA" aria-label="Shortcuts" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></svg></button>
       <div class="dd dd-a" id="ddA" role="menu"><div class="agrid">
-        <a class="qa" href="{{ nroute('write') }}"><i>{!! Icons::svg('send') !!}</i>Tuma hadithi</a>
-        <a class="qa" href="{{ nroute('opportunities') }}"><i>{!! Icons::svg('briefcase') !!}</i>Kazi na fursa</a>
-        <a class="qa" href="{{ nroute('fiction') }}"><i>{!! Icons::svg('book') !!}</i>Soma hadithi</a>
-        <a class="qa" href="{{ url('/') }}"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
+        <a class="qa" href="{{ route('account.story.create') }}"><i>{!! Icons::svg('send') !!}</i>Add Story</a>
+        <a class="qa" href="{{ nroute('opportunities') }}"><i>{!! Icons::svg('briefcase') !!}</i>Opportunities</a>
+        <a class="qa" href="{{ nroute('fiction') }}"><i>{!! Icons::svg('book') !!}</i>Read Stories</a>
+        <a class="qa" href="{{ url('/') }}"><i>{!! Icons::svg('globe') !!}</i>View Site</a>
       </div></div></div>
-    <div class="dwrap"><button class="ib" data-dd="ddP" aria-label="Akaunti yangu" aria-haspopup="true"><span class="av">{{ $initials }}</span></button>
+    <div class="dwrap"><button class="ib" data-dd="ddP" aria-label="My Account" aria-haspopup="true"><span class="av">{{ $initials }}</span></button>
       <div class="dd dd-p" id="ddP" role="menu">
-        <div class="pcard"><span class="av lgv">{{ $initials }}</span><b>{{ $fullName }}</b><span class="chip">Msomaji</span></div>
+        <div class="pcard"><span class="av lgv">{{ $initials }}</span><b>{{ $fullName }}</b><span style="font-size:12px;color:var(--mut)">{{ $u->email }}</span></div>
         <div class="pm" style="margin-top:8px">
-          <a class="pmx" href="{{ route('account.profile') }}">{!! Icons::svg('user') !!}Wasifu wangu</a>
+          <a class="pmx" href="{{ route('account.profile') }}">{!! Icons::svg('user') !!}Profile</a>
           <a class="pmx" href="{{ route('account.dashboard') }}">{!! Icons::svg('home') !!}Dashboard</a>
-          <a class="pmx" href="{{ route('account.mine') }}">{!! Icons::svg('file') !!}Hadithi zangu</a>
-          <a class="pmx only-s" href="{{ nroute('home', [], $lg) }}">{!! Icons::svg('globe') !!}Rudi kwenye site</a>
-          <a class="pmx js-theme only-s" href="#" role="button">{!! Icons::svg('sun') !!}Badilisha mwonekano</a>
+          <a class="pmx" href="{{ route('account.mine') }}">{!! Icons::svg('file') !!}My Stories</a>
+          <a class="pmx only-s" href="{{ nroute('home', [], $lg) }}">{!! Icons::svg('globe') !!}Back to Site</a>
+          <a class="pmx js-theme only-s" href="#" role="button">{!! Icons::svg('sun') !!}Toggle Theme</a>
         </div>
-        <a class="so" href="{{ route('logout') }}" data-busy>{!! Icons::svg('logout', 'sm') !!}Toka</a>
+        <a class="so" href="{{ route('logout') }}" data-busy>{!! Icons::svg('logout', 'sm') !!}Log Out</a>
         <div class="pf">NahauAfrica · Our Stories. Our Voices.</div>
       </div></div>
   </div>
 </header>
 
-<aside class="side" id="side" aria-label="Menyu kuu">
+<aside class="side" id="side" aria-label="Main menu">
   <nav class="sb" id="nav">
   @foreach($nav as $it)
     @if(isset($it['s']))<div class="sl">{{ $it['s'] }}</div>
@@ -102,7 +101,7 @@
     @endif
   @endforeach
   </nav>
-  <a class="ni backlink" href="{{ nroute('home', [], $lg) }}" title="Rudi kwenye site">{!! Icons::svg('globe') !!}<span class="lb">Rudi kwenye site</span></a>
+  <a class="ni backlink" href="{{ nroute('home', [], $lg) }}" title="Back to Site">{!! Icons::svg('globe') !!}<span class="lb">Back to Site</span></a>
   <div class="sf"><button id="collapseBtn" aria-label="Punguza sidebar"><svg class="ic" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg><span>Collapsed View</span></button></div>
 </aside>
 <div class="scrim" id="scrim"></div>

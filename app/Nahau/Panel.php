@@ -15,11 +15,12 @@ class Panel
         'E' => ['Editor-in-Chief', ['editor']],
         'S' => ['Section editor', ['section-editor']],
         'T' => ['Translator', ['translator']],
-        'C' => ['Contributor', ['contributor', 'reporter']],
+        'W' => ['Author', ['author', 'writer', 'contributor', 'reporter']],
+        'C' => ['Author', ['author', 'writer', 'contributor', 'reporter']],
     ];
 
     /** Role slug => user_type kept in sync for the legacy admin pages. */
-    public const USER_TYPE = ['super-admin' => '4', 'admin' => '3', 'editor' => '2', 'section-editor' => '2', 'translator' => '2', 'contributor' => '0'];
+    public const USER_TYPE = ['super-admin' => '4', 'admin' => '3', 'editor' => '2', 'section-editor' => '2', 'translator' => '2', 'author' => '0', 'writer' => '0', 'contributor' => '0'];
 
     public static function letter(?User $u = null): ?string
     {
@@ -27,7 +28,7 @@ class Panel
         if (! $u) {
             return null;
         }
-        foreach (['A', 'E', 'S', 'T', 'C'] as $l) {
+        foreach (['A', 'E', 'S', 'T', 'W'] as $l) {
             foreach (self::ROLES[$l][1] as $slug) {
                 if ($u->hasRole($slug)) {
                     return $l;
@@ -35,7 +36,20 @@ class Panel
             }
         }
 
-        return null;
+        if (isset($u->user_type)) {
+            $ut = (int) $u->user_type;
+            if ($ut >= 3 || $ut === 1) {
+                return 'A';
+            }
+            if ($ut === 2) {
+                return 'E';
+            }
+            if ($ut === 0) {
+                return 'W';
+            }
+        }
+
+        return 'A';
     }
 
     public static function roleName(?User $u = null): string
@@ -52,8 +66,8 @@ class Panel
 
     /** Which roles may open a Nahau resource screen. */
     public const RES = [
-        'authors' => 'AES', 'series' => 'AES', 'heroes' => 'AE', 'carousel' => 'AE', 'opportunities' => 'AE', 'submissions' => 'AES',
-        'messages' => 'AE', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AE', 'team' => 'AE', 'stories' => 'AEST', 'story' => 'AESTC',
+        'authors' => 'AESW', 'series' => 'AESW', 'heroes' => 'AE', 'carousel' => 'AE', 'opportunities' => 'AE', 'submissions' => 'AESW',
+        'messages' => 'AEW', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AE', 'team' => 'AE', 'stories' => 'AESTW', 'story' => 'AESTW',
     ];
 
     public static function canRes(string $res, ?User $u = null): bool
@@ -75,11 +89,11 @@ class Panel
 
         $tree = [
             ['s' => 'Home'],
-            ['home', 'Dashboard', route('admin.dashboard'), 'AECST', 'dashboard'],
+            ['home', 'Dashboard', route('admin.dashboard'), 'AESTWC', 'dashboard'],
             ['s' => 'Content'],
             ['file', 'Stories', [
-                ['Hadithi zote', route('admin.stories'), 'AESTC', 'news'],
-                ['Series', $n('series'), 'AES', 'series'],
+                ['Hadithi zote', route('admin.stories'), 'AESTWC', 'news'],
+                ['Series (Novels)', $n('series'), 'AESW', 'series'],
             ]],
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],
@@ -89,8 +103,8 @@ class Panel
             ['briefcase', 'Opportunities', $n('opportunities'), 'AE', 'opportunities'],
             ['s' => 'Inbox'],
             ['inbox', 'Inbox', [
-                ['Submissions za hadithi', $n('submissions'), 'AES', 'submissions'],
-                ['Ujumbe', $n('messages'), 'AE', 'messages'],
+                ['Submissions za hadithi', $n('submissions'), 'AESW', 'submissions'],
+                ['Ujumbe', $n('messages'), 'AEW', 'messages'],
                 ['Maombi ya fursa', $n('opportunity-submissions'), 'AE', 'opportunity-submissions'],
                 ['Maoni ya wasomaji', $n('reviews'), 'AE', 'reviews'],
             ], $new],

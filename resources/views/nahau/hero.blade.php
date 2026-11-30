@@ -14,6 +14,6 @@
   <form method="post" action="{{ route('admin.nahau.hero.activate', $hero->id) }}" style="margin:0">@csrf<input type="hidden" name="on" value="{{ $hero->active ? 0 : 1 }}"><button type="submit" style="border:0;border-radius:999px;padding:6px 16px;font-weight:800;cursor:pointer;background:#fff;color:#7a3a05">{{ $hero->active ? 'Zima (Inactive)' : 'Washa (Active)' }}</button></form>
 </div>
 @endif
-@php $hero_ = true; @endphp
-@include('nahau.partials.story_body', ['hero' => $hero])
+@php $hero_ = true; $key = 'african-heroes'; @endphp
+@include('nahau.partials.book_body', ['hero' => $hero, 'key' => 'african-heroes'])
 @endsection

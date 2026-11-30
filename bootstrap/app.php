@@ -27,7 +27,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Guests are sent to the admin login page (same behaviour as before).
         $middleware->redirectGuestsTo(fn (Request $request) => route('login'));
-        $middleware->redirectUsersTo('/');
+        $middleware->redirectUsersTo(function (Request $request) {
+            if (auth('web')->check()) {
+                return route('admin.dashboard');
+            }
+            if (auth('maanuser')->check()) {
+                return '/';
+            }
+            return '/';
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Keep the original JSON error format for the mobile API.

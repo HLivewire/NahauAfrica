@@ -19,7 +19,7 @@
             <a class="nx-chip {{ $format === $f ? 'is-on' : '' }}" aria-pressed="{{ $format === $f ? 'true' : 'false' }}" href="{{ nsection_url($section, array_filter(['format'=>$f,'q'=>$q])) }}">{{ __($f) }}</a>
             @endforeach
         </div>
-        <div style="display:flex;gap:10px;flex:1 1 280px;max-width:420px">
+        <div style="display:flex;gap:8px;flex:0 1 290px;max-width:320px">
             @if($format)<input type="hidden" name="format" value="{{ $format }}">@endif
             <label for="nx-sq" class="nx-hp">{{ __('Search this section') }}</label>
             <input id="nx-sq" class="nx-input" type="search" name="q" value="{{ $q }}" placeholder="{{ __('Search this section') }}">
@@ -27,11 +27,5 @@
         </div>
     </form>
     <div id="nx-results" aria-live="polite">@include('nahau.partials.results')</div>
-    <div class="nx-sec nx-sec--sm">
-        <div class="nx-prompt">
-            <h3>{{ __('Have a') }} {{ nsection($section,'prompt') }}?</h3>
-            <a class="nx-btn nx-btn--dark" href="{{ nroute('write') }}?section={{ $section }}">{{ __('Submit your story') }}</a>
-        </div>
-    </div>
 </div>
 @endsection

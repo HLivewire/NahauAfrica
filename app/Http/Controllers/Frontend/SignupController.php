@@ -46,13 +46,13 @@ class SignupController extends Controller
             $maanusers->password            = bcrypt($request->password);
             //store data
             $maanusers->save();
-            //success message
-            $this->setSuccess('Data Inserted Successfully');
-            if ($request->boolean('nahau_drawer')) {
-                // Registered from the drawer: go back and show the sign-in panel.
-                return redirect()->back()->with('nahau_panel', 'login')->with('nahau_notice', __('Account created. Please sign in.'));
-            }
-            return redirect()->route('signin');
+            
+            // Auto-login the new reader immediately so profile avatar appears right away
+            \Illuminate\Support\Facades\Auth::guard('maanuser')->login($maanusers);
+            $request->session()->regenerate();
+            $this->setSuccess(__('Akaunti yako imeundwa! Karibu Nahau Africa.'));
+
+            return redirect()->back()->with('message', __('Akaunti yako imeundwa! Karibu Nahau Africa.'))->with('type', 'success');
 
         }catch (Exception $exception){
             $this->SetError($exception->getMessage());

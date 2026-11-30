@@ -15,9 +15,17 @@ class Maanuser extends Authenticatable
     use HasFactory,Notifiable, HasApiTokens ;
     protected $hidden = ['password'];
     protected $fillable = [
-        'first_name','last_name','phone', 'email', 'password','verification_code','verification_expire_at','reading_goal','lang',
+        'first_name','last_name','photo','cover','bio','country','featured_stories','phone', 'email', 'password','verification_code','verification_expire_at','reading_goal','lang',
     ];
-    protected $casts = ['notif_seen_at' => 'datetime'];
+    protected $casts = [
+        'notif_seen_at' => 'datetime',
+        'created_at' => 'datetime',
+    ];
+
+    public function author()
+    {
+        return $this->hasOne(NahauAuthor::class, 'email', 'email');
+    }
 
     public function providers()
     {

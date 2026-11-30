@@ -184,6 +184,164 @@
     });
 })();
 
+/* PWA Download / Install pill lifecycle & interaction */
+(function () {
+    var pwaBoxes = document.querySelectorAll('[data-nx-pwa]');
+    if (!pwaBoxes.length) return;
+
+    if (window.location.search && window.location.search.indexOf('pwa_reset=1') !== -1) {
+        try {
+            localStorage.removeItem('pwa_installed');
+            document.cookie = "pwa_installed=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax";
+        } catch(e){}
+        document.documentElement.classList.remove('pwa-installed');
+        if (document.body) document.body.classList.remove('pwa-installed');
+    }
+
+    // Check if the user already installed the app or is running standalone
+    function isInstalled() {
+        return window.matchMedia('(display-mode: standalone)').matches ||
+               window.navigator.standalone === true ||
+               (window.location.search && window.location.search.indexOf('source=pwa') !== -1) ||
+               (document.referrer && document.referrer.includes('android-app://')) ||
+               document.cookie.indexOf('pwa_installed=1') !== -1 ||
+               localStorage.getItem('pwa_installed') === 'true';
+    }
+
+    function hidePwaButton() {
+        try {
+            document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
+        } catch(e){}
+        document.documentElement.classList.add('pwa-installed');
+        if (document.body) document.body.classList.add('pwa-installed');
+        pwaBoxes.forEach(function (box) {
+            box.classList.add('is-hidden');
+            box.style.setProperty('display', 'none', 'important');
+            box.setAttribute('hidden', '');
+        });
+    }
+
+    // Immediately hide if already installed
+    if (isInstalled()) {
+        hidePwaButton();
+        return;
+    }
+
+    // Register Service Worker for PWA compliance
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+    }
+
+    var deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        window.deferredPwaPrompt = e;
+        if (!isInstalled()) {
+            pwaBoxes.forEach(function (box) {
+                box.style.display = '';
+                box.removeAttribute('hidden');
+            });
+        }
+    });
+
+    window.addEventListener('appinstalled', function () {
+        localStorage.setItem('pwa_installed', 'true');
+        deferredPrompt = null;
+        window.deferredPwaPrompt = null;
+        hidePwaButton();
+    });
+
+    pwaBoxes.forEach(function (box) {
+        var btn = box.querySelector('#nxPwaBtn'), pop = box.querySelector('#nxPwaPopover');
+        var closeBtn = box.querySelector('#nxPwaClose');
+        var actionBtn = box.querySelector('#nxPwaInstallAction');
+        if (!btn) return;
+
+        function togglePop(open) {
+            if (!pop) return;
+            if (open) {
+                pop.removeAttribute('hidden');
+                btn.classList.add('is-active');
+            } else {
+                pop.setAttribute('hidden', '');
+                btn.classList.remove('is-active');
+            }
+        }
+
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(function (choiceResult) {
+                    if (choiceResult.outcome === 'accepted') {
+                        localStorage.setItem('pwa_installed', 'true');
+                        try {
+                            document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
+                        } catch(err){}
+                        hidePwaButton();
+                    }
+                    deferredPrompt = null;
+                });
+            } else {
+                if (pop) togglePop(pop.hasAttribute('hidden'));
+            }
+        });
+
+        if (closeBtn && pop) {
+            closeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                togglePop(false);
+            });
+        }
+
+        if (actionBtn) {
+            actionBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    deferredPrompt.userChoice.then(function (choiceResult) {
+                        if (choiceResult.outcome === 'accepted') {
+                            localStorage.setItem('pwa_installed', 'true');
+                            try {
+                                document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
+                            } catch(err){}
+                            hidePwaButton();
+                        }
+                        deferredPrompt = null;
+                    });
+                } else {
+                    var isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
+                    if (isIos) {
+                        actionBtn.innerHTML = '<span>Tap Share ⎋ & "Add to Home Screen" ➕</span>';
+                    } else {
+                        actionBtn.innerHTML = '<i class="fas fa-check" style="margin-right:6px"></i> <span>Installed!</span>';
+                        localStorage.setItem('pwa_installed', 'true');
+                        try {
+                            document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
+                        } catch(err){}
+                        document.documentElement.classList.add('pwa-installed');
+                        setTimeout(function () {
+                            if (pop) togglePop(false);
+                            hidePwaButton();
+                        }, 700);
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            if (pop && !box.contains(e.target)) togglePop(false);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && pop) togglePop(false);
+        });
+    });
+})();
+
 /* Favourite heart on book covers (login required) */
 (function () {
     var meta = function (n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.content : ''; };
@@ -298,12 +456,17 @@
 
 /* ---- loading spinners on buttons (links that navigate, form submits, ajax saves) ---- */
 (function () {
-  var cur = null, sel = 'a.nx-btn, a.nx-xs-btn, a.nx-btn--sm, a[href$="/logout"], a[href$="/signout"], .nahau-logout, [data-nx-logout]';
+  var cur = null, sel = 'a.nx-btn, a.nx-xs-btn, a.nx-btn--sm, a.nx-wt-btn-start, [data-nx-spin], a[href$="/logout"], a[href$="/signout"], .nahau-logout, [data-nx-logout]';
   function on(b) {
     if (!b || b.classList.contains('is-loading')) return;
-    var sp = document.createElement('span'); sp.className = 'nx-spin'; sp.setAttribute('aria-hidden', 'true');
-    sp.style.color = getComputedStyle(b).color; b.appendChild(sp);
-    b.classList.add('is-loading'); b.setAttribute('aria-busy', 'true');
+    var sp = document.createElement('span'); 
+    sp.className = 'nx-spin'; 
+    sp.setAttribute('aria-hidden', 'true');
+    sp.style.borderColor = 'rgba(255, 255, 255, 0.35)';
+    sp.style.borderTopColor = '#ffffff';
+    b.appendChild(sp);
+    b.classList.add('is-loading'); 
+    b.setAttribute('aria-busy', 'true');
   }
   function off(b) {
     if (!b) return; b.classList.remove('is-loading'); b.removeAttribute('aria-busy');
@@ -323,10 +486,22 @@
     setTimeout(function () { if (e.defaultPrevented && !st.f) { off(b); if (cur === st) cur = null; } }, 0);
   }, true);
   document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest(sel);
-    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-    var h = a.getAttribute('href'); if (!h || h.charAt(0) === '#' || a.target === '_blank' || /^(mailto|tel):/.test(h) || a.hasAttribute('data-no-spin')) return;
-    setTimeout(function () { if (!e.defaultPrevented) on(a); }, 0);
+    var a = e.target.closest && (e.target.closest(sel) || e.target.closest('a, button'));
+    if (!a) return;
+    var txt = (a.textContent || '').trim().toLowerCase();
+    var isReadBtn = txt.includes('read more') || txt.includes('start reading') || txt.includes('read the book') || a.classList.contains('nx-wt-btn-start');
+    if (!isReadBtn && !a.matches(sel)) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    var h = a.getAttribute('href'); 
+    if (!h || h.charAt(0) === '#' || a.target === '_blank' || /^(mailto|tel):/.test(h) || a.hasAttribute('data-no-spin')) return;
+    if (a.hasAttribute('data-auth') && a.getAttribute('data-auth') === '0') {
+      if (typeof window.openNahauAuthModal === 'function') {
+        e.preventDefault();
+        window.openNahauAuthModal('login', h);
+      }
+      return;
+    }
+    on(a);
   });
   /* signing out: dim the page and say what is happening until the server answers */
   document.addEventListener('click', function (e) {
@@ -351,3 +526,153 @@
   if (best) { best.classList.add('nx-on'); best.setAttribute('aria-current', 'page'); }
 })();
 
+/* Mobile Navigation Drawer Controller */
+(function () {
+  function getElements() {
+    return {
+      btn: document.getElementById('nhMobileMenuBtn') || document.querySelector('.manu-btn, .nh-menu-btn'),
+      drawer: document.getElementById('nhMobileDrawer') || document.querySelector('.maan-main-manu'),
+      overlay: document.getElementById('nhMenuOverlay') || document.querySelector('.maan-menu-overlay, .maan-manu-bar .overlay'),
+      closeBtn: document.getElementById('nhCloseBtn') || document.querySelector('.close-btn')
+    };
+  }
+
+  function openMenu() {
+    var el = getElements();
+    if (el.drawer) {
+      el.drawer.classList.add('is-open', 'active');
+      el.drawer.setAttribute('aria-hidden', 'false');
+    }
+    if (el.btn) {
+      el.btn.classList.add('active', 'open');
+      el.btn.setAttribute('aria-expanded', 'true');
+    }
+    if (el.overlay) {
+      el.overlay.classList.add('is-open', 'active');
+      el.overlay.setAttribute('aria-hidden', 'false');
+    }
+    document.body.classList.add('nh-menu-lock', 'nav_activee');
+  }
+
+  function closeMenu() {
+    var el = getElements();
+    if (el.drawer) {
+      el.drawer.classList.remove('is-open', 'active');
+      if (window.innerWidth < 992) {
+        el.drawer.setAttribute('aria-hidden', 'true');
+      } else {
+        el.drawer.removeAttribute('aria-hidden');
+      }
+    }
+    if (el.btn) {
+      el.btn.classList.remove('active', 'open');
+      el.btn.setAttribute('aria-expanded', 'false');
+    }
+    if (el.overlay) {
+      el.overlay.classList.remove('is-open', 'active');
+      el.overlay.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('nh-menu-lock', 'nav_activee');
+  }
+
+  function toggleMenu() {
+    var el = getElements();
+    var isOpen = (el.drawer && (el.drawer.classList.contains('is-open') || el.drawer.classList.contains('active'))) ||
+                 (el.btn && (el.btn.classList.contains('active') || el.btn.classList.contains('open'))) ||
+                 document.body.classList.contains('nav_activee') ||
+                 document.body.classList.contains('nh-menu-lock');
+    if (isOpen) {
+      closeMenu();
+    } else {
+      openMenu();
+    }
+  }
+
+  // Bind delegated events to document for maximum reliability (capture phase)
+  document.addEventListener('click', function (e) {
+    // 1. Menu hamburger button clicked
+    var btn = e.target.closest && e.target.closest('#nhMobileMenuBtn, .manu-btn, .nh-menu-btn');
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMenu();
+      return;
+    }
+
+    // 2. Close button clicked
+    var close = e.target.closest && e.target.closest('#nhCloseBtn, .close-btn');
+    if (close) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      return;
+    }
+
+    // 3. Overlay backdrop clicked
+    var overlay = e.target.closest && e.target.closest('#nhMenuOverlay, .maan-menu-overlay, .maan-manu-bar .overlay, .news10-overlay');
+    if (overlay) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      return;
+    }
+
+    // 4. Any navigation link clicked on mobile
+    var link = e.target.closest && e.target.closest('.maan-main-manu ul li a, .nh-drawer-auth-links a');
+    if (link && window.innerWidth < 992) {
+      closeMenu();
+    }
+  }, true);
+
+  // Keyboard accessibility
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeMenu();
+  });
+
+  // Auto-close on viewport resize to desktop
+  window.addEventListener('resize', function () {
+    if (window.innerWidth >= 992) {
+      closeMenu();
+      var el = getElements();
+      if (el.drawer) el.drawer.removeAttribute('aria-hidden');
+    }
+  });
+
+  // Expose helpers globally
+  window.nhOpenMobileMenu = openMenu;
+  window.nhCloseMobileMenu = closeMenu;
+  window.nhToggleMobileMenu = toggleMenu;
+})();
+
+
+
+/* ---- Story card click loading state (dimmed opacity + centered spinning loader) ---- */
+(function() {
+  window.nhTriggerCardLoading = function(card, url) {
+    if (!card) return;
+    card.classList.add('is-card-loading');
+    if (!card.querySelector('.nx-card-spinner-overlay')) {
+      var ov = document.createElement('div');
+      ov.className = 'nx-card-spinner-overlay';
+      ov.innerHTML = '<span class="nx-card-spinner" aria-hidden="true"></span>';
+      card.appendChild(ov);
+    }
+    if (url) {
+      setTimeout(function() { window.location.href = url; }, 35);
+    }
+  };
+
+  document.addEventListener('click', function(e) {
+    // Skip if clicking internal action buttons (favourite heart, author profile, share dots, etc.)
+    if (e.target.closest('button, .nx-heart, .nx-fc-author-row a, .nx-fc-dots, .nx-share-btn, input, textarea')) return;
+
+    var card = e.target.closest && e.target.closest('.nx-fiction-card, .nx-card');
+    if (!card || card.classList.contains('is-card-loading')) return;
+
+    var link = card.querySelector('a.nx-fc-title, a.nx-fc-card-link, a.nx-stretch, a.nx-fc-cover');
+    var dest = link ? link.getAttribute('href') : null;
+    if (!dest || dest.charAt(0) === '#' || dest.indexOf('javascript:') === 0) return;
+
+    window.nhTriggerCardLoading(card, dest);
+  });
+})();

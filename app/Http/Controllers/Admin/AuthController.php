@@ -26,16 +26,17 @@ class AuthController extends Controller
      */
     public function maanLogin(Request $request)
     {
-        if(Auth::attempt(['email' => $request->email, 'password' => $request->password, 'is_active' => 1])){
+        $u = \App\Models\User::where('email', $request->email)->first();
+        if ($u && (int) $u->is_active !== 0 && \Illuminate\Support\Facades\Hash::check((string) $request->password, $u->password)) {
+            Auth::guard('web')->login($u);
+            $request->session()->regenerate();
             $this->setSuccess('User login Successfully !');
-            return redirect()->route('admin.dashboard');
-        }else{
+            return redirect()->intended(route('admin.dashboard'));
+        } else {
             \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: '.$request->email, null, 'web');
             $this->setError('Invalid Email or Password !');
             return redirect('/')->withInput($request->only('email'))->with('nahau_panel', 'login');
         }
-
-
     }
     public function maanLogout()
     {

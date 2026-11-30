@@ -19,12 +19,25 @@
 
      public function hasRole($role)
      {
-         if($this->roles->contains('slug',$role)){
-             return true ;
+         if ($this->roles && $this->roles->contains('slug', $role)) {
+             return true;
          }
 
-             return false ;
+         // Fallback for legacy users whose user_type has not been migrated into users_roles
+         if (isset($this->user_type)) {
+             $ut = (int) $this->user_type;
+             if (in_array($role, ['super-admin', 'admin'], true) && ($ut === 4 || $ut === 3 || $ut === 1)) {
+                 return true;
+             }
+             if ($role === 'editor' && $ut === 2) {
+                 return true;
+             }
+             if (in_array($role, ['contributor', 'reporter', 'writer'], true) && $ut === 0) {
+                 return true;
+             }
+         }
 
+         return false;
      }
 
  }

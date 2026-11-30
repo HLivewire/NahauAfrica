@@ -80,6 +80,14 @@ function media_put($file, $directory, $fileName)
             'image' => 'This file type is not allowed. Please upload an image or a video.',
         ]);
     }
+    if ($ext === 'svg') {
+        $svgContent = @file_get_contents($file->getRealPath());
+        if ($svgContent && preg_match('/<script|javascript:|onload|onerror|<foreignObject|<iframe|<embed/i', $svgContent)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image' => 'SVG file contains insecure script or event handlers.',
+            ]);
+        }
+    }
     $key = trim(media_key(rtrim($directory, '/\\') . '/'), '/') . '/' . $fileName;
     $stream = fopen($file->getRealPath(), 'r');
     $saved = media_disk()->put($key, $stream, 'public');

@@ -1,65 +1,116 @@
 <div class="maan-manu-bar">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-6 col-lg-2">
-                <div class="maan-logo">
-                    <a href="{{ nroute('home') }}"><img src="{{ media_url(settings()->logo) }}" alt="{{ __('Nahau Africa home') }}"></a>
-                </div>
+    <div class="container nx-header-container">
+        <div class="nx-header-row">
+            {{-- 1. Brand Logo --}}
+            <div class="maan-logo">
+                <a href="{{ nroute('home') }}" class="nx-logo-link">
+                    <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" class="nx-logo-img nx-logo--light" alt="{{ __('Nahau Africa') }}">
+                    <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo-dark.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ __('Nahau Africa') }}">
+                </a>
             </div>
-            <div class="col-6 order-lg-3 col-lg-2">
-                <ul class="maan-right-btns nahau-right">
-                    <li class="nx-lang nx-lang--m d-lg-none" data-nx-lang>
-                            <button type="button" class="nx-lang-btn" aria-haspopup="listbox" aria-expanded="false">@if(nlocale()==='en')<svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="8"/></svg><span>English</span>@else<svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#1EB53A"/><polygon points="60,0 60,40 0,40" fill="#00A3DD"/><line x1="0" y1="40" x2="60" y2="0" stroke="#FCD116" stroke-width="14"/><line x1="0" y1="40" x2="60" y2="0" stroke="#000" stroke-width="8"/></svg><span>Kiswahili</span>@endif<svg class="nx-caret" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-                            <ul class="nx-lang-list" role="listbox" aria-label="{{ __('Language') }}" hidden>
-                                <li role="option" @if(nlocale()==='en') aria-selected="true" @endif><a href="{{ nswitch_url('en') }}" hreflang="en" lang="en"><svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="8"/></svg><span>English</span></a></li>
-                                <li role="option" @if(nlocale()==='sw') aria-selected="true" @endif><a href="{{ nswitch_url('sw') }}" hreflang="sw" lang="sw"><svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#1EB53A"/><polygon points="60,0 60,40 0,40" fill="#00A3DD"/><line x1="0" y1="40" x2="60" y2="0" stroke="#FCD116" stroke-width="14"/><line x1="0" y1="40" x2="60" y2="0" stroke="#000" stroke-width="8"/></svg><span>Kiswahili</span></a></li>
-                            </ul>
-                        </li>
-                    @if(auth()->check() || auth('maanuser')->check())
-                    <li class="nx-acct">
-                        <a class="nahau-getstarted nahau-getstarted--sm" href="{{ auth()->check() ? route('admin.dashboard') : route('account.dashboard') }}">{{ auth()->check() ? __('Dashboard') : __('My account') }}</a>
+
+            {{-- 2. Navigation Menu Links (Desktop Bar & Mobile Drawer) --}}
+            <nav class="maan-main-manu" id="nhMobileDrawer" aria-label="{{ __('Navigation') }}">
+                <div class="nh-drawer-header d-lg-none">
+                    <a href="{{ nroute('home') }}" class="nh-drawer-logo">
+                        <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" class="nx-logo-img nx-logo--light" alt="{{ __('Nahau Africa') }}">
+                        <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo-dark.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ __('Nahau Africa') }}">
+                    </a>
+                    <button class="close-btn" id="nhCloseBtn" type="button" aria-label="{{ __('Close menu') }}">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <ul>
+                    @include('frontend.layouts._menu_one')
+
+                    <li class="{{ request()->is('about*') || request()->is('kuhusu*') || request()->routeIs('n.*.about') ? 'active' : '' }}">
+                        <a href="{{ nroute('about') }}" class="{{ request()->is('about*') || request()->is('kuhusu*') || request()->routeIs('n.*.about') ? 'nx-on' : '' }}">{{ __('About') }}</a>
                     </li>
-                    @else
-                    <li>
-                        <button type="button" class="nahau-getstarted nahau-getstarted--sm" data-nahau-open="drawer">{{ __('Get Started') }}</button>
+                    <li class="{{ request()->is('write-for-us*') || request()->is('andika-nasi*') || request()->routeIs('n.*.write') ? 'active' : '' }}">
+                        <a href="{{ nroute('write') }}" class="{{ request()->is('write-for-us*') || request()->is('andika-nasi*') || request()->routeIs('n.*.write') ? 'nx-on' : '' }}">{{ __('Write for Us') }}</a>
                     </li>
-                    @endif
-                                        <li class="d-lg-none">
-                        <button type="button" class="manu-btn">
-                            <span></span>
-                            <span></span>
-                            <span></span>
+                    <li class="nx-lang" data-nx-lang>
+                        <button type="button" class="nx-lang-btn" aria-haspopup="listbox" aria-expanded="false">@if(nlocale()==='en')<svg class="nx-flag" viewBox="0 0 60 40" width="20" height="20" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="8"/></svg><span>English</span>@else<svg class="nx-flag" viewBox="0 0 60 40" width="20" height="20" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#1EB53A"/><polygon points="60,0 60,40 0,40" fill="#00A3DD"/><line x1="0" y1="40" x2="60" y2="0" stroke="#FCD116" stroke-width="14"/><line x1="0" y1="40" x2="60" y2="0" stroke="#000" stroke-width="8"/></svg><span>Kiswahili</span>@endif<svg class="nx-caret" viewBox="0 0 12 8" width="9" height="6" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                        <ul class="nx-lang-list" role="listbox" aria-label="{{ __('Language') }}" hidden>
+                            <li role="option" @if(nlocale()==='en') aria-selected="true" @endif><a href="{{ nswitch_url('en') }}" hreflang="en" lang="en"><svg class="nx-flag" viewBox="0 0 60 40" width="20" height="20" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="8"/></svg><span>English</span></a></li>
+                            <li role="option" @if(nlocale()==='sw') aria-selected="true" @endif><a href="{{ nswitch_url('sw') }}" hreflang="sw" lang="sw"><svg class="nx-flag" viewBox="0 0 60 40" width="20" height="20" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#1EB53A"/><polygon points="60,0 60,40 0,40" fill="#00A3DD"/><line x1="0" y1="40" x2="60" y2="0" stroke="#FCD116" stroke-width="14"/><line x1="0" y1="40" x2="60" y2="0" stroke="#000" stroke-width="8"/></svg><span>Kiswahili</span></a></li>
+                        </ul>
+                    </li>
+                    {{-- PWA Install Button (Curved Red Border with Download Icon & "Install app") --}}
+                    @php
+                        $isPwaHidden = (isset($_COOKIE['pwa_installed']) && $_COOKIE['pwa_installed'] === '1');
+                    @endphp
+                    <li class="nx-pwa {{ $isPwaHidden ? 'is-hidden pwa-installed' : '' }}" data-nx-pwa @if($isPwaHidden) style="display:none !important;" hidden @endif>
+                        <button type="button" class="nx-pwa-btn" id="nxPwaBtn" aria-label="{{ __('Install app') }}" title="{{ __('Install Nahau Africa App') }}" data-nx-pwa-trigger>
+                            <svg class="nx-pwa-tray-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+                            </svg>
+                            <span class="nx-pwa-btn-text">{{ __('Install app') }}</span>
                         </button>
+
+                        {{-- Premium PWA Install Popover / Modal (Guides user or prompts install) --}}
+                        <div class="nx-pwa-popover" id="nxPwaPopover" role="dialog" aria-label="{{ __('Install Nahau Africa App') }}" hidden>
+                            <div class="nx-pwa-pop-header">
+                                <div class="nx-pwa-pop-icon">
+                                    <img src="{{ asset('frontend/img/pwa/icon-192.png') }}" alt="{{ __('Nahau Africa') }}" width="44" height="44">
+                                </div>
+                                <div class="nx-pwa-pop-titlewrap">
+                                    <h4 class="nx-pwa-pop-title">Nahau Africa</h4>
+                                    <span class="nx-pwa-pop-sub">Stories & Literature · Web App (PWA)</span>
+                                </div>
+                                <button type="button" class="nx-pwa-pop-close" id="nxPwaClose" aria-label="{{ __('Close') }}">×</button>
+                            </div>
+                            <p class="nx-pwa-pop-desc">
+                                {{ __('Install Nahau Africa directly to your home screen or desktop for fast, offline-ready reading.') }}
+                            </p>
+                            <div class="nx-pwa-pop-features">
+                                <div class="nx-pwa-feat"><i class="fas fa-bolt" aria-hidden="true"></i> <span>{{ __('Instant Loading & Offline Ready') }}</span></div>
+                                <div class="nx-pwa-feat"><i class="fas fa-bookmark" aria-hidden="true"></i> <span>{{ __('Save Stories & Chapters') }}</span></div>
+                                <div class="nx-pwa-feat"><i class="fas fa-mobile-alt" aria-hidden="true"></i> <span>{{ __('Clean, Full-Screen Experience') }}</span></div>
+                            </div>
+                            <div class="nx-pwa-pop-actions">
+                                <button type="button" class="nx-pwa-install-action" id="nxPwaInstallAction">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                    </svg>
+                                    <span>{{ __('Install App Now') }}</span>
+                                </button>
+                            </div>
+                        </div>
                     </li>
                 </ul>
-            </div>
-            <div class="col-12 order-lg-2 col-lg-8">
-                <nav class="maan-main-manu">
-                    <button class="close-btn d-lg-none">
-                        <span></span>
-                        <span></span>
+
+                @if(!auth()->check() && !auth('maanuser')->check() && !auth('web')->check())
+                    <div class="nh-drawer-footer d-lg-none">
+                        <div class="nh-drawer-auth-links">
+                            <button type="button" class="nahau-getstarted w-100" data-nahau-open="drawer">{{ __('Get Started') }}</button>
+                        </div>
+                    </div>
+                @endif
+            </nav>
+
+            {{-- 3. Right Action Controls (Profile Pill for Signed-in / Get Started for Unassigned) --}}
+            <div class="maan-right-btns nahau-right">
+                @if(auth()->check() || auth('maanuser')->check() || auth('web')->check())
+                    <div class="nx-acct">
+                        @include('frontend.layouts._reader_dropdown')
+                    </div>
+                @else
+                    <div>
+                        <button type="button" class="nahau-getstarted nahau-getstarted--sm" data-nahau-open="drawer">{{ __('Get Started') }}</button>
+                    </div>
+                @endif
+                <div class="d-lg-none">
+                    <button type="button" class="manu-btn nh-menu-btn" id="nhMobileMenuBtn" aria-label="{{ __('Open mobile menu') }}" aria-expanded="false" aria-controls="nhMobileDrawer">
+                        <i class="fas fa-bars" aria-hidden="true"></i>
                     </button>
-                    <ul>
-                        {{--start menu dynamic--}}
-                        @include('frontend.layouts._menu_one')
-                        {{--end menu dynamic--}}
-
-                        <li><a href="{{ nroute('about') }}">{{ __('About') }}</a></li>
-                        <li><a href="{{ nroute('write') }}">{{ __('Write for Us') }}</a></li>
-                        <li class="nx-lang" data-nx-lang>
-                            <button type="button" class="nx-lang-btn" aria-haspopup="listbox" aria-expanded="false">@if(nlocale()==='en')<svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="8"/></svg><span>English</span>@else<svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#1EB53A"/><polygon points="60,0 60,40 0,40" fill="#00A3DD"/><line x1="0" y1="40" x2="60" y2="0" stroke="#FCD116" stroke-width="14"/><line x1="0" y1="40" x2="60" y2="0" stroke="#000" stroke-width="8"/></svg><span>Kiswahili</span>@endif<svg class="nx-caret" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-                            <ul class="nx-lang-list" role="listbox" aria-label="{{ __('Language') }}" hidden>
-                                <li role="option" @if(nlocale()==='en') aria-selected="true" @endif><a href="{{ nswitch_url('en') }}" hreflang="en" lang="en"><svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="8"/></svg><span>English</span></a></li>
-                                <li role="option" @if(nlocale()==='sw') aria-selected="true" @endif><a href="{{ nswitch_url('sw') }}" hreflang="sw" lang="sw"><svg class="nx-flag" viewBox="0 0 60 40" width="22" height="22" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="40" fill="#1EB53A"/><polygon points="60,0 60,40 0,40" fill="#00A3DD"/><line x1="0" y1="40" x2="60" y2="0" stroke="#FCD116" stroke-width="14"/><line x1="0" y1="40" x2="60" y2="0" stroke="#000" stroke-width="8"/></svg><span>Kiswahili</span></a></li>
-                            </ul>
-                        </li>
-
-                    </ul>
-
-                </nav>
+                </div>
             </div>
         </div>
     </div>
+    <div class="maan-menu-overlay" id="nhMenuOverlay" aria-hidden="true"></div>
 
 
 

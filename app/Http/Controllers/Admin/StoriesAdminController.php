@@ -30,7 +30,7 @@ class StoriesAdminController extends Controller
             ->whereIn('newscategories.slug', array_keys($this->sections()))
             ->select('news.id', 'news.title', 'news.status', 'news.date', 'news.viewers', 'news.image', 'news.user_id', 'newscategories.name as section',
                 'm.language', 'm.featured', 'a.name as author_name');
-        if (Panel::letter() === 'C') {   // a Contributor only sees their own work
+        if (in_array(Panel::letter(), ['W', 'C'], true)) {   // a Writer / Contributor only sees their own work
             $q->where('news.user_id', auth()->id());
         }
 

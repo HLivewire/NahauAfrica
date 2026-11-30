@@ -11,21 +11,28 @@ class SigninController extends Controller
 {
     public function maanSigninLogin(Request $request)
     {
+        $returnUrl = $request->input('return_to') ?: session()->pull('url.intended');
+
+        // Staff (admin / super admin / editors / writers) sign in first and go straight to modern dashboard.
+        $staff = \App\Models\User::where('email', $request->email)->first();
+        if ($staff && (int) $staff->is_active !== 0 && \Illuminate\Support\Facades\Hash::check((string) $request->password, $staff->password)) {
+            Auth::guard('web')->login($staff);
+            $request->session()->regenerate();
+            if ($returnUrl) {
+                return redirect($returnUrl);
+            }
+            return redirect()->intended(route('admin.dashboard'));
+        }
 
         $credentials = ['email' => $request->email, 'password' => $request->password];
 
         if (Auth::guard('maanuser')->attempt($credentials)) {
             $request->session()->regenerate();
             Session::flash('message', 'Success message !');
-            return redirect()->route('maanuser.index');
-        }
-
-        // Staff (admin / super admin / editors) sign in from the same form.
-        $staff = \App\Models\User::where('email', $request->email)->first();
-        if ($staff && (int) $staff->is_active === 1 && \Illuminate\Support\Facades\Hash::check((string) $request->password, $staff->password)) {
-            Auth::guard('web')->login($staff);
-            $request->session()->regenerate();
-            return redirect()->intended(route('admin.dashboard'));
+            if ($returnUrl) {
+                return redirect($returnUrl);
+            }
+            return redirect()->intended('/');
         }
 
         \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: '.$request->email, null, 'web');

@@ -13,7 +13,7 @@
 <aside class="nahau-drawer" id="nahauDrawer" role="dialog" aria-modal="true" aria-label="{{ __('Account') }}" aria-hidden="true" @if($nahauStart) data-nahau-start="{{ $nahauStart }}" @elseif($nahauAlert || $nahauNotice) data-nahau-start="login" @endif>
     <button type="button" class="nahau-drawer-close" data-nahau-close="drawer" aria-label="{{ __('Close') }}">&times;</button>
     <div class="nahau-drawer-body">
-        <a class="nahau-d-logo" href="{{ URL('/') }}"><img src="{{ media_url(settings()->logo) }}" alt="{{ config('app.name') }}"></a>
+        <a class="nahau-d-logo" href="{{ URL('/') }}"><img src="{{ settings()->logo ? media_url(settings()->logo) : asset('adminassets/img/nahau/nahau-brand-logo.png') }}" alt="{{ config('app.name') }}"></a>
 
         {{-- LOGIN --}}
         <section class="nahau-panel is-active" data-panel="login">
@@ -23,6 +23,7 @@
             @if ($nahauNotice && in_array($nahauStart, ['login', null], true))<div class="nahau-d-ok" role="status">{{ $nahauNotice }}</div>@endif
             <form action="{{ route('signin') }}" method="POST" class="nahau-form">
                 @csrf
+                <input type="hidden" name="return_to" value="{{ request('return_to') ?: session('url.intended') }}">
                 <label class="nahau-d-item" style="--i:3" for="nahauEmail">{{ __('Email') }}</label>
                 <input class="nahau-d-item" style="--i:3" type="email" id="nahauEmail" name="email" value="{{ old('email') }}" placeholder="you@example.com" required autocomplete="username">
                 <label class="nahau-d-item" style="--i:4" for="nahauPass">{{ __('Password') }}</label>

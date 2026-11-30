@@ -25,7 +25,7 @@
   <h3>{{ __('Ratings and reviews') }}</h3>
   <div><span class="st" aria-hidden="true">{{ str_repeat('★', (int) round($es['avg'])) }}{{ str_repeat('☆', 5 - (int) round($es['avg'])) }}</span>
     <strong>{{ $es['count'] ? number_format($es['avg'], 1) : '–' }}</strong> <span class="nx-meta">({{ $es['count'] }} {{ $es['count'] === 1 ? __('rating') : __('ratings') }})</span></div>
-  <div class="nums"><span><b data-k="now">{{ $es['now'] }}</b> {{ __('reading now') }}</span><span><b data-k="read">{{ $es['read'] }}</b> {{ __('have read') }}</span><span><b data-k="stopped">{{ $es['stopped'] }}</b> {{ __('stopped reading') }}</span></div>
+  <div class="nums"><span><b data-k="read">{{ $es['read'] }}</b> {{ __('have read') }}</span><span><b data-k="stopped">{{ $es['stopped'] }}</b> {{ __('stopped reading') }}</span></div>
   @if($me)
   <form method="post" action="{{ route('engage.review', $eid) }}">@csrf
     <p style="margin:0 0 4px;font-weight:600">{{ $mine ? __('Your rating') : __('Rate this story') }}</p>

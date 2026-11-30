@@ -60,6 +60,7 @@ require __DIR__.'/nahau.php';
 
 Route::get('/home-one',fn()=>redirect('/',301))->name('home-one');
 Route::get('/home-two',fn()=>redirect('/',301))->name('home-two');
+Route::get('/author/{slug}', fn($slug) => redirect(nroute('author', ['slug' => $slug])));
 Route::get('/subscribe/ajax',[HomeController::class,'subscribeAjax'])->name('subscribe');
 //route search
 
@@ -88,7 +89,20 @@ Route::get('/reset-password/{token}',[\App\Http\Controllers\Frontend\PasswordRes
 Route::post('/reset-password',[\App\Http\Controllers\Frontend\PasswordResetController::class,'reset'])->middleware('throttle:10,1')->name('password.update');
 
 //route signin
-Route::get('/signin',fn()=>redirect('/')->with('nahau_panel','login'))->name('signin.page');
+Route::get('/signin', function (\Illuminate\Http\Request $request) {
+    if ($request->filled('return_to')) {
+        session(['url.intended' => $request->query('return_to')]);
+    }
+    return redirect('/' . ($request->filled('return_to') ? '?return_to=' . urlencode($request->query('return_to')) : ''))
+        ->with('nahau_panel', 'login');
+})->name('signin.page');
+
+Route::post('/api/set-intended-read', function (\Illuminate\Http\Request $request) {
+    if ($request->filled('return_to')) {
+        session(['url.intended' => $request->input('return_to')]);
+    }
+    return response()->json(['ok' => true]);
+});
 Route::post('/signin',[SigninController::class,'maanSigninLogin'])->middleware('throttle:10,1')->name('signin');
 Route::get('/signout',[SigninController::class, 'maanSignout'])->name('signout');
 // Route login
@@ -96,12 +110,17 @@ Route::get('/login',[AuthController::class,'maanIndex'])->name('login');
 Route::post('/login',[AuthController::class,'maanLogin'])->middleware('throttle:10,1');
 Route::get('/logout',[AuthController::class,'maanLogout'])->name('logout');
 
+// User invitation acceptance routes
+Route::get('/invitation/accept/{token}', [\App\Http\Controllers\Auth\InvitationController::class, 'acceptForm'])->name('invitation.accept');
+Route::post('/invitation/accept/{token}', [\App\Http\Controllers\Auth\InvitationController::class, 'acceptStore'])->middleware('throttle:10,1')->name('invitation.accept.store');
+
 // Route admin all
 Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group(function (){
     Route::get('/lang/{lang}', function (\Illuminate\Http\Request $r, string $lang) {
         return redirect()->back(fallback: route('admin.dashboard'))->withCookie(cookie('nh_lang', $lang === 'en' ? 'en' : 'sw', 60 * 24 * 365));
     })->whereIn('lang', ['sw', 'en'])->name('lang');
     Route::get('/',[\App\Http\Controllers\Admin\PanelController::class,'dashboard'])->name('dashboard');
+    Route::get('/dashboard',[\App\Http\Controllers\Admin\PanelController::class,'dashboard']);
 
     // NahauAfrica panel: my profile and password (everybody), users and roles (Administrator only)
     Route::prefix('panel')->name('panel.')->controller(\App\Http\Controllers\Admin\PanelController::class)->group(function () {
@@ -381,23 +400,29 @@ Route::prefix('account')->name('account.')->middleware(['auth:maanuser','adminla
     Route::get('following','follows')->name('follows');
     Route::post('following/{author}','followToggle')->whereNumber('author')->name('follows.toggle');
     Route::get('my-stories','mine')->name('mine');
+    
+    // Author Wattpad-style Story Studio & Workflow
+    Route::get('story/new', 'storyCreate')->name('story.create');
+    Route::get('story/{id}/edit', 'storyEdit')->whereNumber('id')->name('story.edit');
+    Route::post('story/save-details', 'storySaveDetails')->name('story.saveDetails');
+    Route::post('story/{id}/parts/new', 'partCreate')->whereNumber('id')->name('story.partCreate');
+    Route::get('story/{id}/write/{partId}', 'partWrite')->whereNumber('id')->whereNumber('partId')->name('story.partWrite');
+    Route::post('story/part/{partId}/save', 'partSave')->whereNumber('partId')->name('story.partSave');
+    Route::post('story/part/{partId}/publish', 'partPublish')->whereNumber('partId')->name('story.partPublish');
+    Route::delete('story/part/{partId}', 'partDelete')->whereNumber('partId')->name('story.partDelete');
+    Route::delete('story/{id}', 'storyDelete')->whereNumber('id')->name('story.delete');
+    Route::get('story/{id}/preview/{partId?}', 'storyReaderPreview')->whereNumber('id')->name('story.readerPreview');
     Route::get('notifications','notifications')->name('notifications');
     Route::post('notifications/read','notificationsRead')->name('notifications.read');
     Route::get('profile','profile')->name('profile');
     Route::post('profile','profileSave')->name('profile.save');
     Route::post('password','password')->name('password');
 });
-Route::get('/sitemap',function (){
-    $latestnews = News::join('newssubcategories','news.subcategory_id','=','newssubcategories.id')
-        ->join('newscategories','newssubcategories.category_id','=','newscategories.id')
-        ->select('news.id','news.title','news.date','news.created_at','newscategories.name as news_category','newscategories.slug')
-        ->latest()
-        ->get();
-    return response ()->view ('sitemap.sitemap', [
-        'latestnewses' => $latestnews,
-    ])/*->header ('Content-Type', 'text/xml')*/;
-
-
+Route::get('/sitemap.xml', function () {
+    return response(\App\Services\SitemapBuilder::xml(), 200, ['Content-Type' => 'text/xml; charset=utf-8']);
+});
+Route::get('/sitemap', function () {
+    return response(\App\Services\SitemapBuilder::xml(), 200, ['Content-Type' => 'text/xml; charset=utf-8']);
 });
 
 /*

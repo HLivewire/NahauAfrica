@@ -14,8 +14,8 @@ class PageController extends Controller
 {
     public function home()
     {
-        $featured = Stories::query()->where('m.featured', 1)->first();
-        $latest = Stories::query()->limit(6)->get();
+        $featured = Stories::inCatalog()->where('m.featured', 1)->first() ?: Stories::inCatalog()->first();
+        $latest = Stories::inCatalog()->limit(6)->get();
 
         $series = NahauSeries::where('featured', 1)->first();
         $chapters = collect();
