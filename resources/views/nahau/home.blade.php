@@ -60,16 +60,119 @@
 </div>
 @endif
 
-<div class="nx-sec nx-grey">
+<div class="nx-sec nx-sections-sec">
     <div class="nx-wrap">
         <h2 class="nx-h2">{{ __('Explore our sections') }}</h2>
-        <div class="nx-grid nx-grid--4">
+        <div class="nx-paper-grid">
             @foreach(nsections() as $k => $c)
-            <div class="nx-seccard nx-s-{{ $k }}">
-                <h3><a class="nx-stretch" href="{{ nroute($k) }}">{{ nsection($k,'name') }}</a></h3>
-                <p class="nx-tag">{{ nsection($k,'tagline') }}</p>
-                <p>{{ nsection($k,'intro') }}</p>
-            </div>
+            <a class="nx-paper-card-link nx-paper-card--{{ $k }}" href="{{ nroute($k) }}" aria-label="{{ nsection($k,'name') }} - {{ nsection($k,'tagline') }}">
+                <div class="nx-paper-stack">
+                    {{-- Layered back paper sheet (rotated & offset) --}}
+                    <div class="nx-paper-back" aria-hidden="true"></div>
+
+                    {{-- Main front paper sheet --}}
+                    <div class="nx-paper-front">
+                        {{-- Metallic dark-red paperclip fastened at top-left corner --}}
+                        <div class="nx-paper-clip" aria-hidden="true">
+                            <svg viewBox="0 0 28 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <!-- Subtle paperclip cast shadow on paper -->
+                                <path d="M 8 54 L 8 14 C 8 6, 20 6, 20 14 L 20 46 C 20 54, 13 54, 13 46 L 13 22 C 13 18, 16.5 18, 16.5 22 L 16.5 40" 
+                                      fill="none" 
+                                      stroke="rgba(0,0,0,0.18)" 
+                                      stroke-width="2.5" 
+                                      stroke-linecap="round" 
+                                      stroke-linejoin="round" 
+                                      transform="translate(1.2, 1.8)" />
+                                <!-- Metallic dark red wire clip body -->
+                                <path d="M 8 54 L 8 14 C 8 6, 20 6, 20 14 L 20 46 C 20 54, 13 54, 13 46 L 13 22 C 13 18, 16.5 18, 16.5 22 L 16.5 40" 
+                                      fill="none" 
+                                      stroke="#932835" 
+                                      stroke-width="2.5" 
+                                      stroke-linecap="round" 
+                                      stroke-linejoin="round" />
+                                <!-- Specular highlight for metallic wire shine -->
+                                <path d="M 8.8 51 L 8.8 14.5 C 8.8 7.8, 19.2 7.8, 19.2 14.5 L 19.2 44" 
+                                      fill="none" 
+                                      stroke="rgba(255, 170, 180, 0.55)" 
+                                      stroke-width="0.75" 
+                                      stroke-linecap="round" />
+                            </svg>
+                        </div>
+
+                        {{-- Delicate inner gold frame line --}}
+                        <div class="nx-paper-gold-frame" aria-hidden="true"></div>
+
+                        {{-- Faded traditional African geometric watermark pattern in corner --}}
+                        <div class="nx-paper-watermark" aria-hidden="true">
+                            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <g stroke="#C5A059" stroke-width="1.3" fill="none" opacity="0.32">
+                                    <!-- Concentric arches emanating from bottom-right corner -->
+                                    <path d="M 120 15 C 62 15, 15 62, 15 120"/>
+                                    <path d="M 120 32 C 71 32, 32 71, 32 120"/>
+                                    <path d="M 120 48 C 80 48, 48 80, 48 120"/>
+                                    <path d="M 120 65 C 90 65, 65 90, 65 120"/>
+                                    <path d="M 120 82 C 99 82, 82 99, 82 120"/>
+                                    <path d="M 120 98 C 108 98, 98 108, 98 120"/>
+                                    <!-- Traditional chevron zigzag pattern along an arc -->
+                                    <path d="M 120 40 L 112 48 L 104 38 L 96 48 L 88 38 L 80 48 L 72 38 L 64 48 L 56 38 L 48 48 L 40 120"/>
+                                    <path d="M 120 58 L 114 65 L 106 56 L 98 65 L 90 56 L 82 65 L 74 56 L 66 65 L 58 120"/>
+                                    <!-- Radiating geometric sunburst rays -->
+                                    <path d="M 120 120 L 30 30"/>
+                                    <path d="M 120 120 L 60 20"/>
+                                    <path d="M 120 120 L 20 60"/>
+                                    <circle cx="120" cy="120" r="14" stroke-width="1"/>
+                                    <circle cx="120" cy="120" r="28" stroke-dasharray="2 3"/>
+                                </g>
+                            </svg>
+                        </div>
+
+                        {{-- Card Header: Title on left, matching section icon on right --}}
+                        <div class="nx-paper-header">
+                            <h3 class="nx-paper-title">{{ nsection($k,'name') }}</h3>
+                            <div class="nx-paper-icon" aria-hidden="true">
+                                @if($k === 'fiction')
+                                    <!-- Open Book Icon -->
+                                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M 16 8 C 12 5.5, 6 5.5, 3.5 6.5 C 3 6.7, 3 7.2, 3 7.7 L 3 23.5 C 3 24, 3.5 24.3, 4 24.1 C 6.5 23.2, 12 23.2, 16 25.5 C 20 23.2, 25.5 23.2, 28 24.1 C 28.5 24.3, 29 24, 29 23.5 L 29 7.7 C 29 7.2, 29 6.7, 28.5 6.5 C 26 5.5, 20 5.5, 16 8 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M 16 8.5 L 16 25.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                        <path d="M 7 11.5 C 9.5 11, 12.5 11.5, 13.5 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                                        <path d="M 7 15.5 C 9.5 15, 12.5 15.5, 13.5 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                                        <path d="M 25 11.5 C 22.5 11, 19.5 11.5, 18.5 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                                        <path d="M 25 15.5 C 22.5 15, 19.5 15.5, 18.5 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                                    </svg>
+                                @elseif($k === 'relationships')
+                                    <!-- Linked Hearts Icon -->
+                                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M 12.5 19.5 C 8.5 16, 3 12.5, 3 7.8 C 3 4.6, 5.5 2.5, 8.5 2.5 C 10.5 2.5, 12 3.5, 12.8 4.7 C 13.6 3.5, 15.1 2.5, 17.1 2.5 C 19 2.5, 20.5 3.5, 21.3 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M 19.5 27.5 C 15.5 24, 11 20.5, 11 15.8 C 11 14.5, 11.5 13.3, 12.3 12.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M 15 10.5 C 16.5 10.5, 18 11.5, 18.8 12.7 C 19.6 11.5, 21.1 10.5, 23.1 10.5 C 26.1 10.5, 28.5 12.6, 28.5 15.8 C 28.5 20.5, 23.5 24, 19.5 27.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                @elseif($k === 'jobs-careers')
+                                    <!-- Briefcase Icon -->
+                                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <rect x="4" y="9" width="24" height="17" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                                        <path d="M 11 9 V 6 C 11 4.9, 11.9 4, 13 4 H 19 C 20.1 4, 21 4.9, 21 6 V 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                        <path d="M 4 15 H 28" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                                        <path d="M 14 13.5 H 18 V 17 H 14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                                    </svg>
+                                @elseif($k === 'african-heroes')
+                                    <!-- Shield with Star Emblem Badge Icon -->
+                                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M 16 3.5 L 26.5 7 V 15 C 26.5 21.5, 21.8 26.8, 16 28.5 C 10.2 26.8, 5.5 21.5, 5.5 15 V 7 L 16 3.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                        <path d="M 16 10 L 17.5 13.5 L 21.2 13.8 L 18.4 16.2 L 19.3 19.8 L 16 17.8 L 12.7 19.8 L 13.6 16.2 L 10.8 13.8 L 14.5 13.5 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                                    </svg>
+                                @endif
+                            </div>
+                        </div>
+
+                        {{-- Subtitle / Tagline --}}
+                        <p class="nx-paper-tagline">{{ nsection($k,'tagline') }}</p>
+
+                        {{-- Description / Intro --}}
+                        <p class="nx-paper-intro">{{ nsection($k,'intro') }}</p>
+                    </div>
+                </div>
+            </a>
             @endforeach
         </div>
     </div>
