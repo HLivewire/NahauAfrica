@@ -1,9 +1,10 @@
-const CACHE_NAME = 'nahau-pwa-v3';
+const CACHE_NAME = 'nahau-pwa-v4';
 const PRECACHE_ASSETS = [
   '/offline.html',
   '/manifest.json',
   '/frontend/img/pwa/icon-192.png',
   '/frontend/img/pwa/icon-512.png',
+  '/frontend/img/pwa/anthem-logo.png',
   '/frontend/img/pwa/nahau-emblem.png'
 ];
 

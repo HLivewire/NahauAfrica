@@ -1,21 +1,24 @@
 <!DOCTYPE html>
-<html lang="sw">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Huna Mtandao | Nahau Africa</title>
+    <title>Offline — Nahau Africa</title>
     <link rel="icon" href="/frontend/img/pwa/icon-192.png">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#F9F9FB">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         }
         body {
-            background-color: #FAFAFA;
+            background-color: #F9F9FB;
             color: #111827;
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -24,61 +27,79 @@
             padding: 24px;
             text-align: center;
         }
-        .offline-card {
-            background: #ffffff;
-            border-radius: 20px;
-            padding: 42px 28px;
-            max-width: 440px;
+        .offline-container {
+            max-width: 420px;
             width: 100%;
-            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.07), 0 2px 6px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(0, 0, 0, 0.05);
             display: flex;
             flex-direction: column;
             align-items: center;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 20px 16px;
         }
-        .offline-logo {
-            width: 58px;
-            height: 58px;
-            margin-bottom: 24px;
-            border-radius: 14px;
-            object-fit: cover;
-            box-shadow: 0 4px 14px rgba(230, 0, 0, 0.12);
-        }
-        .offline-icon-wrap {
-            width: 72px;
-            height: 72px;
-            border-radius: 50%;
-            background: #FFF5F5;
-            color: #E60000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        .app-logo {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
             margin-bottom: 20px;
+            border: none;
+            background: transparent;
+            display: block;
         }
-        .offline-icon-wrap svg {
-            width: 36px;
-            height: 36px;
-        }
-        h1 {
-            font-size: 21px;
+        .welcome-title {
+            font-size: 26px;
             font-weight: 800;
             color: #111827;
-            margin-bottom: 6px;
-            line-height: 1.3;
+            letter-spacing: -0.3px;
+            margin-bottom: 4px;
+            line-height: 1.25;
         }
-        .subtitle {
-            font-size: 14px;
-            font-weight: 600;
-            color: #9CA3AF;
-            margin-bottom: 16px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+        .tagline-wrap {
+            position: relative;
+            display: inline-block;
+            margin-bottom: 30px;
         }
-        p {
+        .tagline {
+            font-family: 'Caveat', cursive;
+            font-size: 32px;
+            font-weight: 700;
+            font-style: italic;
+            color: #0B1E36;
+            line-height: 1.1;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+        }
+        .hand-drawn-line {
+            display: block;
+            width: 100%;
+            height: 12px;
+            margin-top: -2px;
+            overflow: visible;
+        }
+        .offline-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(230, 0, 0, 0.08);
+            color: #E60000;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            margin-bottom: 12px;
+        }
+        .offline-badge svg {
+            width: 16px;
+            height: 16px;
+        }
+        .offline-desc {
             font-size: 14.5px;
             color: #4B5563;
-            line-height: 1.6;
+            line-height: 1.55;
             margin-bottom: 26px;
+            max-width: 340px;
         }
         .btn-retry {
             display: inline-flex;
@@ -88,19 +109,22 @@
             background: #E60000;
             color: #ffffff;
             border: none;
-            padding: 13px 28px;
+            padding: 13px 32px;
             border-radius: 50px;
             font-size: 15px;
             font-weight: 700;
+            font-family: 'DM Sans', sans-serif;
             cursor: pointer;
             text-decoration: none;
-            width: 100%;
-            transition: background 0.2s, transform 0.15s;
+            width: auto;
+            min-width: 200px;
+            transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
             box-shadow: 0 4px 14px rgba(230, 0, 0, 0.25);
         }
         .btn-retry:hover {
             background: #CC0000;
             transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(230, 0, 0, 0.3);
         }
         .btn-retry:active {
             transform: translateY(1px);
@@ -111,11 +135,12 @@
         }
         .auto-note {
             margin-top: 18px;
-            font-size: 12px;
+            font-size: 12.5px;
             color: #9CA3AF;
             display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            gap: 7px;
         }
         .auto-dot {
             width: 8px;
@@ -126,17 +151,30 @@
         }
         @keyframes pulse {
             0% { transform: scale(0.9); opacity: 0.7; }
-            50% { transform: scale(1.2); opacity: 1; }
+            50% { transform: scale(1.25); opacity: 1; }
             100% { transform: scale(0.9); opacity: 0.7; }
         }
     </style>
 </head>
 <body>
-    <div class="offline-card">
-        <img class="offline-logo" src="/frontend/img/pwa/icon-192.png" alt="Nahau Africa">
-        
-        <div class="offline-icon-wrap" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="offline-container">
+        <!-- Logo Anthem (Red Africa with white NA, no borders, no cards) -->
+        <img class="app-logo" src="/frontend/img/pwa/anthem-logo.png" alt="Nahau Africa">
+
+        <!-- Welcome Heading -->
+        <h1 class="welcome-title">Welcome NahauAfrica.</h1>
+
+        <!-- Casual Handwritten Tagline with Vibrant Red Hand-drawn Underline -->
+        <div class="tagline-wrap">
+            <div class="tagline">Our Stories, Our Voices</div>
+            <svg class="hand-drawn-line" viewBox="0 0 240 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 4 8 C 65 11.5, 145 11, 236 5" stroke="#E60000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+
+        <!-- Offline Status Badge -->
+        <div class="offline-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="1" y1="1" x2="23" y2="23"></line>
                 <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
                 <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
@@ -145,40 +183,40 @@
                 <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
                 <line x1="12" y1="20" x2="12.01" y2="20"></line>
             </svg>
+            <span>You Are Offline</span>
         </div>
 
-        <h1>Huna Muunganisho wa Mtandao</h1>
-        <div class="subtitle">You Are Currently Offline</div>
-
-        <p>
-            Ili kusoma hadithi na kutumia Nahau Africa, ni lazima uwe na intaneti inayofanya kazi. Tafadhali washa data au unganisha WiFi kisha ujaribu tena.
+        <!-- Minimal English Description -->
+        <p class="offline-desc">
+            Please connect to the internet to read and explore stories on Nahau Africa.
         </p>
 
+        <!-- Retry Button -->
         <button class="btn-retry" id="retryBtn" onclick="handleRetry()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <polyline points="1 20 1 14 7 14"></polyline>
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
             </svg>
-            <span>Jaribu Tena / Retry</span>
+            <span>Retry Connection</span>
         </button>
 
         <div class="auto-note">
             <span class="auto-dot"></span>
-            <span>Ukurasa utafunguka moja kwa moja mtandao ukirudi</span>
+            <span>Reconnecting automatically when online</span>
         </div>
     </div>
 
     <script>
         function handleRetry() {
             var btn = document.getElementById('retryBtn');
-            btn.innerHTML = '<span>Inatafuta mtandao...</span>';
+            btn.innerHTML = '<span>Checking connection...</span>';
             setTimeout(function() {
                 window.location.reload();
-            }, 400);
+            }, 300);
         }
 
-        // Auto reload when internet connection returns
+        // Auto reload when back online
         window.addEventListener('online', function() {
             window.location.reload();
         });

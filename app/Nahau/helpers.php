@@ -11,10 +11,12 @@ if (! function_exists('nlocale')) {
 
 /** URL of a Nahau page in the current (or given) language. */
 if (! function_exists('nroute')) {
-    function nroute(string $name, array|string $params = [], ?string $locale = null): string
+    function nroute(string $name, $params = [], ?string $locale = null): string
     {
         if (is_string($params)) {
             $params = ['slug' => $params];
+        } elseif (!is_array($params)) {
+            $params = [];
         }
 
         $locale = $locale ?: nlocale();

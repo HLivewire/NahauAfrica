@@ -38,9 +38,100 @@
         .nx-pwa[hidden] {
             display: none !important;
         }
+        html.nx-skip-splash #nx-app-splash {
+            display: none !important;
+        }
+        .nx-app-splash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background-color: #F9F9FB;
+            z-index: 999999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.4s ease-out, visibility 0.4s ease-out;
+            pointer-events: auto;
+        }
+        .nx-app-splash.is-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .nx-splash-inner {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 440px;
+            width: 100%;
+            animation: nxSplashPop 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes nxSplashPop {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        img.nx-splash-logo,
+        .nx-splash-logo {
+            width: 110px !important;
+            height: 110px !important;
+            max-width: 110px !important;
+            max-height: 110px !important;
+            object-fit: contain !important;
+            object-position: center !important;
+            margin: 0 auto 22px auto !important;
+            border: none !important;
+            background: transparent !important;
+            display: block !important;
+        }
+        .nx-splash-title {
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: clamp(24px, 5.5vw, 30px);
+            font-weight: 800;
+            color: #111827;
+            letter-spacing: -0.4px;
+            margin: 0 0 4px 0;
+            line-height: 1.2;
+        }
+        .nx-splash-tagline-wrap {
+            position: relative;
+            display: inline-block;
+            margin-top: 2px;
+        }
+        .nx-splash-tagline {
+            font-family: 'Caveat', cursive;
+            font-size: clamp(30px, 6.5vw, 38px);
+            font-weight: 700;
+            font-style: italic;
+            color: #0B1E36;
+            line-height: 1.1;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+            display: block;
+        }
+        .nx-splash-underline {
+            display: block;
+            width: 100%;
+            height: 14px;
+            margin-top: -3px;
+            overflow: visible;
+        }
     </style>
     <script>
         (function() {
+            try {
+                var isPwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+                var isForced = window.location.search && (window.location.search.indexOf('splash=1') !== -1 || window.location.search.indexOf('welcome=1') !== -1);
+                if (!isForced && sessionStorage.getItem('nx_splash_shown') && !isPwa) {
+                    document.documentElement.classList.add('nx-skip-splash');
+                }
+            } catch(e){}
             if (window.location.search && window.location.search.indexOf('pwa_reset=1') !== -1) {
                 try {
                     localStorage.removeItem('pwa_installed');
@@ -118,7 +209,7 @@
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-home.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-home.css')) }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-site.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-site.css')) }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,500;1,9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,500;1,9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap"></noscript>
 
     @stack('styles')
@@ -133,6 +224,20 @@
 </head>
 
 <body class="{{$settings->theme_color??'theme-broadcast'}}">
+
+<!-- App Opening / Welcome Splash Screen (Clean off-white background, anthem logo, no borders or cards) -->
+<div id="nx-app-splash" class="nx-app-splash" aria-hidden="true">
+    <div class="nx-splash-inner">
+        <img class="nx-splash-logo" src="{{ asset('frontend/img/pwa/anthem-logo.png') }}" alt="Nahau Africa">
+        <h1 class="nx-splash-title">Welcome NahauAfrica.</h1>
+        <div class="nx-splash-tagline-wrap">
+            <span class="nx-splash-tagline">Our Stories, Our Voices</span>
+            <svg class="nx-splash-underline" viewBox="0 0 240 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 4 8 C 65 11.5, 145 11, 236 5" stroke="#E60000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+    </div>
+</div>
 
 <div id="main-wrapper">
     @empty($headers)
@@ -249,6 +354,34 @@
     @include('frontend.layouts._auth_drawer')
     @include('frontend.layouts._auth_modal')
     @include('nahau.partials.assistant')
+
+    <script>
+    (function() {
+        var splash = document.getElementById('nx-app-splash');
+        if (!splash) return;
+        if (document.documentElement.classList.contains('nx-skip-splash')) {
+            splash.style.display = 'none';
+            return;
+        }
+        function hideSplash() {
+            if (!splash || splash.classList.contains('is-hidden')) return;
+            splash.classList.add('is-hidden');
+            try { sessionStorage.setItem('nx_splash_shown', '1'); } catch(e){}
+            setTimeout(function() {
+                splash.style.display = 'none';
+            }, 450);
+        }
+        if (document.readyState === 'complete') {
+            setTimeout(hideSplash, 1100);
+        } else {
+            window.addEventListener('load', function() {
+                setTimeout(hideSplash, 1100);
+            });
+        }
+        // Safety timeout so splash never stays indefinitely
+        setTimeout(hideSplash, 3000);
+    })();
+    </script>
 </body>
 
 </html>
