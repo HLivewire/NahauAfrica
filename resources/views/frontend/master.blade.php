@@ -118,18 +118,20 @@
         .nx-splash-underline {
             display: block;
             width: 100%;
-            height: 14px;
-            margin-top: -3px;
+            height: 8px;
+            margin-top: 1px;
             overflow: visible;
         }
     </style>
     <script>
         (function() {
             try {
-                var isPwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
                 var isForced = window.location.search && (window.location.search.indexOf('splash=1') !== -1 || window.location.search.indexOf('welcome=1') !== -1);
-                if (!isForced && sessionStorage.getItem('nx_splash_shown') && !isPwa) {
+                if (!isForced && sessionStorage.getItem('nx_app_opened')) {
                     document.documentElement.classList.add('nx-skip-splash');
+                } else if (!isForced) {
+                    // Mark as opened immediately on cold launch so any internal navigation never shows the splash
+                    sessionStorage.setItem('nx_app_opened', '1');
                 }
             } catch(e){}
             if (window.location.search && window.location.search.indexOf('pwa_reset=1') !== -1) {
@@ -232,8 +234,8 @@
         <h1 class="nx-splash-title">Welcome NahauAfrica.</h1>
         <div class="nx-splash-tagline-wrap">
             <span class="nx-splash-tagline">Our Stories, Our Voices</span>
-            <svg class="nx-splash-underline" viewBox="0 0 240 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M 4 8 C 65 11.5, 145 11, 236 5" stroke="#E60000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <svg class="nx-splash-underline" viewBox="0 0 240 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 4 5 Q 120 7 236 5" stroke="#E60000" stroke-width="3" stroke-linecap="round"/>
             </svg>
         </div>
     </div>
@@ -366,20 +368,19 @@
         function hideSplash() {
             if (!splash || splash.classList.contains('is-hidden')) return;
             splash.classList.add('is-hidden');
-            try { sessionStorage.setItem('nx_splash_shown', '1'); } catch(e){}
             setTimeout(function() {
                 splash.style.display = 'none';
-            }, 450);
+            }, 350);
         }
         if (document.readyState === 'complete') {
-            setTimeout(hideSplash, 1100);
+            setTimeout(hideSplash, 800);
         } else {
             window.addEventListener('load', function() {
-                setTimeout(hideSplash, 1100);
+                setTimeout(hideSplash, 800);
             });
         }
         // Safety timeout so splash never stays indefinitely
-        setTimeout(hideSplash, 3000);
+        setTimeout(hideSplash, 2000);
     })();
     </script>
 </body>
