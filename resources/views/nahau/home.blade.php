@@ -65,19 +65,14 @@
         <h2 class="nx-h2">{{ __('Explore our sections') }}</h2>
         <div class="nx-paper-grid">
             @foreach(nsections() as $k => $c)
-            <a class="nx-paper-card-link nx-paper-card--{{ $k }}" href="{{ nroute($k) }}" aria-label="{{ nsection($k,'name') }} - {{ nsection($k,'tagline') }}">
+            <div class="nx-paper-card nx-paper-card--{{ $k }}">
                 <div class="nx-paper-stack">
                     {{-- Truly layered 3D paper stack (bottom sheet + mid sheet + front sheet) --}}
                     <div class="nx-paper-sheet nx-paper-sheet--bottom" aria-hidden="true"></div>
                     <div class="nx-paper-sheet nx-paper-sheet--mid" aria-hidden="true"></div>
 
-                    {{-- Main front paper sheet (tactile cotton texture & physical cut edge) --}}
-                    <div class="nx-paper-front">
-                        {{-- Realistic 3D metallic dark-red paperclip clamped at top-left --}}
-                        <div class="nx-paper-clip" aria-hidden="true">
-                            <img class="nx-paper-clip-img" src="{{ asset('frontend/img/metallic-3d-clip.png') }}" alt="" width="30" height="72" loading="eager">
-                        </div>
-
+                    {{-- Main front paper sheet (the clickable link) --}}
+                    <a class="nx-paper-front" href="{{ nroute($k) }}" aria-label="{{ nsection($k,'name') }} - {{ nsection($k,'tagline') }}">
                         {{-- Delicate inner gold frame line --}}
                         <div class="nx-paper-gold-frame" aria-hidden="true"></div>
 
@@ -149,9 +144,14 @@
 
                         {{-- Description / Intro --}}
                         <p class="nx-paper-intro">{{ nsection($k,'intro') }}</p>
+                    </a>
+
+                    {{-- Realistic 3D metallic dark-red paperclip (OUTSIDE the <a> link!) --}}
+                    <div class="nx-paper-clip" aria-hidden="true" onclick="event.stopPropagation(); event.preventDefault();">
+                        <img class="nx-paper-clip-img" src="{{ asset('frontend/img/metallic-3d-clip.png') }}" alt="" width="30" height="72" loading="eager" draggable="false">
                     </div>
                 </div>
-            </a>
+            </div>
             @endforeach
         </div>
     </div>

@@ -3217,10 +3217,8 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
         gap: 36px;
     }
 }
-.nx-paper-card-link {
+.nx-paper-card {
     display: block;
-    text-decoration: none !important;
-    color: inherit;
     position: relative;
     border-radius: 6px;
     outline: none;
@@ -3281,7 +3279,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     transform: rotate(-2.4deg) translate(-5px, 4px);
 }
 
-/* Sheet 3: Top front card */
+/* Sheet 3: Top front card (Clickable Link) */
 .nx-paper-front {
     position: relative;
     background: #FFFFFF url('/frontend/img/paper-fiber-texture.png') repeat;
@@ -3295,9 +3293,12 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     height: 100%;
     box-sizing: border-box;
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.03);
+    text-decoration: none !important;
+    color: inherit !important;
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease;
     z-index: 3;
     overflow: hidden;
+    cursor: pointer;
 }
 .nx-paper-gold-frame {
     position: absolute;
@@ -3324,7 +3325,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     height: 100%;
     display: block;
 }
-/* Realistic 3D Metallic Paperclip */
+/* Realistic 3D Metallic Paperclip - Outside link with default cursor */
 .nx-paper-clip {
     position: absolute;
     top: -22px;
@@ -3332,7 +3333,9 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     width: 30px;
     height: 72px;
     z-index: 10;
-    pointer-events: none;
+    pointer-events: auto;
+    cursor: default;
+    user-select: none;
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .nx-paper-clip-img {
@@ -3340,6 +3343,9 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     height: 100%;
     object-fit: contain;
     display: block;
+    pointer-events: auto;
+    cursor: default;
+    user-select: none;
     filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.22));
 }
 .nx-paper-card--fiction .nx-paper-clip {
@@ -3370,7 +3376,6 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     line-height: 1.2;
     color: #1A1A1A;
     margin: 0;
-    transition: color 0.25s ease;
 }
 .nx-paper-icon {
     width: 32px;
@@ -3380,7 +3385,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .nx-paper-icon svg {
     width: 100%;
@@ -3407,28 +3412,21 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     z-index: 2;
 }
 
-/* Hover & Focus Interactions - Soft Natural Ambient Lighting */
-.nx-paper-card-link:hover .nx-paper-front {
+/* Hover & Focus Interactions - Pure White Subtle Ambient Glow ("white tuuh ionekane kwa mbali tuuh") */
+.nx-paper-card:hover .nx-paper-front,
+.nx-paper-front:hover {
     transform: translateY(-9px);
-    border-color: rgba(212, 175, 55, 0.95);
-    border-bottom-color: rgba(185, 145, 45, 0.95);
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.08), 0 28px 56px -6px rgba(50, 15, 10, 0.14), 0 0 50px 14px rgba(225, 130, 40, 0.24), 0 0 72px 22px rgba(200, 35, 30, 0.18);
+    border-color: rgba(220, 205, 175, 0.95);
+    border-bottom-color: rgba(195, 175, 135, 0.95);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.07), 0 0 26px 5px rgba(255, 255, 255, 0.95), 0 0 52px 14px rgba(255, 255, 255, 0.70);
 }
-.nx-paper-card-link:hover .nx-paper-gold-frame {
-    border-color: rgba(212, 175, 55, 0.65);
+.nx-paper-card:hover .nx-paper-gold-frame,
+.nx-paper-front:hover .nx-paper-gold-frame {
+    border-color: rgba(197, 160, 89, 0.50);
 }
-.nx-paper-card-link:hover .nx-paper-watermark {
-    transform: scale(1.03);
-}
-.nx-paper-card-link:hover .nx-paper-watermark g {
-    opacity: 0.55;
-}
-.nx-paper-card-link:hover .nx-paper-title {
-    color: #9C1F28;
-}
-.nx-paper-card-link:hover .nx-paper-icon {
-    color: #B22227;
-    transform: scale(1.06);
+.nx-paper-card:hover .nx-paper-watermark,
+.nx-paper-front:hover .nx-paper-watermark {
+    transform: scale(1.02);
 }
 .nx-paper-card--fiction:hover .nx-paper-clip {
     transform: rotate(12deg) translateY(-4px) scale(1.02);
@@ -3470,7 +3468,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     transform: rotate(3.8deg) translate(8px, 8px);
     box-shadow: 0 16px 36px rgba(0, 0, 0, 0.10), 0 4px 10px rgba(0, 0, 0, 0.05);
 }
-.nx-paper-card-link:focus-visible .nx-paper-front {
+.nx-paper-front:focus-visible {
     outline: 2px solid #8C252E;
     outline-offset: 3px;
 }
