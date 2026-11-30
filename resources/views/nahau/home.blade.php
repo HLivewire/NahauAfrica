@@ -67,36 +67,15 @@
             @foreach(nsections() as $k => $c)
             <a class="nx-paper-card-link nx-paper-card--{{ $k }}" href="{{ nroute($k) }}" aria-label="{{ nsection($k,'name') }} - {{ nsection($k,'tagline') }}">
                 <div class="nx-paper-stack">
-                    {{-- Layered back paper sheet (rotated & offset) --}}
-                    <div class="nx-paper-back" aria-hidden="true"></div>
+                    {{-- Truly layered 3D paper stack (bottom sheet + mid sheet + front sheet) --}}
+                    <div class="nx-paper-sheet nx-paper-sheet--bottom" aria-hidden="true"></div>
+                    <div class="nx-paper-sheet nx-paper-sheet--mid" aria-hidden="true"></div>
 
-                    {{-- Main front paper sheet --}}
+                    {{-- Main front paper sheet (tactile cotton texture & physical cut edge) --}}
                     <div class="nx-paper-front">
-                        {{-- Metallic dark-red paperclip fastened at top-left corner --}}
+                        {{-- Realistic 3D metallic dark-red paperclip clamped at top-left --}}
                         <div class="nx-paper-clip" aria-hidden="true">
-                            <svg viewBox="0 0 28 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <!-- Subtle paperclip cast shadow on paper -->
-                                <path d="M 8 54 L 8 14 C 8 6, 20 6, 20 14 L 20 46 C 20 54, 13 54, 13 46 L 13 22 C 13 18, 16.5 18, 16.5 22 L 16.5 40" 
-                                      fill="none" 
-                                      stroke="rgba(0,0,0,0.18)" 
-                                      stroke-width="2.5" 
-                                      stroke-linecap="round" 
-                                      stroke-linejoin="round" 
-                                      transform="translate(1.2, 1.8)" />
-                                <!-- Metallic dark red wire clip body -->
-                                <path d="M 8 54 L 8 14 C 8 6, 20 6, 20 14 L 20 46 C 20 54, 13 54, 13 46 L 13 22 C 13 18, 16.5 18, 16.5 22 L 16.5 40" 
-                                      fill="none" 
-                                      stroke="#932835" 
-                                      stroke-width="2.5" 
-                                      stroke-linecap="round" 
-                                      stroke-linejoin="round" />
-                                <!-- Specular highlight for metallic wire shine -->
-                                <path d="M 8.8 51 L 8.8 14.5 C 8.8 7.8, 19.2 7.8, 19.2 14.5 L 19.2 44" 
-                                      fill="none" 
-                                      stroke="rgba(255, 170, 180, 0.55)" 
-                                      stroke-width="0.75" 
-                                      stroke-linecap="round" />
-                            </svg>
+                            <img class="nx-paper-clip-img" src="{{ asset('frontend/img/metallic-3d-clip.png') }}" alt="" width="30" height="72" loading="eager">
                         </div>
 
                         {{-- Delicate inner gold frame line --}}

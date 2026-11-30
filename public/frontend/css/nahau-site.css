@@ -3232,33 +3232,61 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     display: flex;
     flex-direction: column;
 }
-.nx-paper-back {
+/* Sheet 1: Bottom-most sheet (greatest rotation & physical depth) */
+.nx-paper-sheet {
     position: absolute;
     inset: 0;
-    background: #FFFFFF;
-    border: 1px solid rgba(197, 160, 89, 0.45);
     border-radius: 6px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
     pointer-events: none;
-    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.32s ease;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
+}
+.nx-paper-sheet--bottom {
+    background: #F8F6F1 url('/frontend/img/paper-fiber-texture.png') repeat;
+    border: 1px solid rgba(215, 205, 190, 0.75);
+    border-bottom: 2.5px solid rgba(180, 170, 150, 0.85);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
     z-index: 1;
 }
-.nx-paper-card--fiction .nx-paper-back {
-    transform: rotate(-2.6deg) translate(-4px, 4px);
+.nx-paper-card--fiction .nx-paper-sheet--bottom {
+    transform: rotate(-3.8deg) translate(-7px, 6px);
 }
-.nx-paper-card--relationships .nx-paper-back {
-    transform: rotate(2.4deg) translate(4px, 3px);
+.nx-paper-card--relationships .nx-paper-sheet--bottom {
+    transform: rotate(3.6deg) translate(7px, 6px);
 }
-.nx-paper-card--jobs-careers .nx-paper-back {
-    transform: rotate(-2.0deg) translate(-3px, 3px);
+.nx-paper-card--jobs-careers .nx-paper-sheet--bottom {
+    transform: rotate(-3.0deg) translate(-6px, 5px);
 }
-.nx-paper-card--african-heroes .nx-paper-back {
-    transform: rotate(2.5deg) translate(4px, 4px);
+.nx-paper-card--african-heroes .nx-paper-sheet--bottom {
+    transform: rotate(3.4deg) translate(6px, 6px);
 }
+
+/* Sheet 2: Middle sheet (intermediate counter-rotation) */
+.nx-paper-sheet--mid {
+    background: #FCFBF7 url('/frontend/img/paper-fiber-texture.png') repeat;
+    border: 1px solid rgba(220, 212, 195, 0.8);
+    border-bottom: 2px solid rgba(190, 180, 160, 0.8);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05), 0 1px 5px rgba(0, 0, 0, 0.03);
+    z-index: 2;
+}
+.nx-paper-card--fiction .nx-paper-sheet--mid {
+    transform: rotate(2.4deg) translate(5px, 4px);
+}
+.nx-paper-card--relationships .nx-paper-sheet--mid {
+    transform: rotate(-2.2deg) translate(-6px, 4px);
+}
+.nx-paper-card--jobs-careers .nx-paper-sheet--mid {
+    transform: rotate(1.8deg) translate(5px, 3px);
+}
+.nx-paper-card--african-heroes .nx-paper-sheet--mid {
+    transform: rotate(-2.4deg) translate(-5px, 4px);
+}
+
+/* Sheet 3: Top front card */
 .nx-paper-front {
     position: relative;
-    background: #FFFFFF;
-    border: 1.5px solid #C5A059;
+    background: #FFFFFF url('/frontend/img/paper-fiber-texture.png') repeat;
+    border: 1px solid rgba(212, 185, 135, 0.7);
+    border-bottom: 2.8px solid rgba(185, 155, 105, 0.85);
     border-radius: 6px;
     padding: 44px 22px 28px 22px;
     display: flex;
@@ -3266,18 +3294,18 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     min-height: 258px;
     height: 100%;
     box-sizing: border-box;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.03);
-    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.32s ease;
-    z-index: 2;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.03);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease;
+    z-index: 3;
     overflow: hidden;
 }
 .nx-paper-gold-frame {
     position: absolute;
-    inset: 6px;
+    inset: 7px;
     border: 1px solid rgba(197, 160, 89, 0.35);
     border-radius: 4px;
     pointer-events: none;
-    transition: border-color 0.32s ease;
+    transition: border-color 0.35s ease;
     z-index: 1;
 }
 .nx-paper-watermark {
@@ -3289,28 +3317,30 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     pointer-events: none;
     z-index: 1;
     overflow: hidden;
-    transition: opacity 0.32s ease, transform 0.32s ease;
+    transition: opacity 0.35s ease, transform 0.35s ease;
 }
 .nx-paper-watermark svg {
     width: 100%;
     height: 100%;
     display: block;
 }
+/* Realistic 3D Metallic Paperclip */
 .nx-paper-clip {
     position: absolute;
-    top: -20px;
-    left: 16px;
-    width: 26px;
-    height: 62px;
-    z-index: 6;
+    top: -22px;
+    left: 18px;
+    width: 30px;
+    height: 72px;
+    z-index: 10;
     pointer-events: none;
-    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.nx-paper-clip svg {
+.nx-paper-clip-img {
     width: 100%;
     height: 100%;
+    object-fit: contain;
     display: block;
-    overflow: visible;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.22));
 }
 .nx-paper-card--fiction .nx-paper-clip {
     transform: rotate(14deg);
@@ -3377,11 +3407,12 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     z-index: 2;
 }
 
-/* Hover & Focus Interactions */
+/* Hover & Focus Interactions - Soft Natural Ambient Lighting */
 .nx-paper-card-link:hover .nx-paper-front {
-    transform: translateY(-8px);
-    border-color: #D4AF37;
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.10), 0 0 24px 6px rgba(220, 60, 40, 0.36), 0 0 45px 12px rgba(235, 140, 40, 0.28);
+    transform: translateY(-9px);
+    border-color: rgba(212, 175, 55, 0.95);
+    border-bottom-color: rgba(185, 145, 45, 0.95);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.08), 0 28px 56px -6px rgba(50, 15, 10, 0.14), 0 0 50px 14px rgba(225, 130, 40, 0.24), 0 0 72px 22px rgba(200, 35, 30, 0.18);
 }
 .nx-paper-card-link:hover .nx-paper-gold-frame {
     border-color: rgba(212, 175, 55, 0.65);
@@ -3400,39 +3431,51 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     transform: scale(1.06);
 }
 .nx-paper-card--fiction:hover .nx-paper-clip {
-    transform: rotate(12deg) translateY(-3px);
+    transform: rotate(12deg) translateY(-4px) scale(1.02);
 }
 .nx-paper-card--relationships:hover .nx-paper-clip {
-    transform: rotate(13deg) translateY(-3px);
+    transform: rotate(13deg) translateY(-4px) scale(1.02);
 }
 .nx-paper-card--jobs-careers:hover .nx-paper-clip {
-    transform: rotate(11deg) translateY(-3px);
+    transform: rotate(11deg) translateY(-4px) scale(1.02);
 }
 .nx-paper-card--african-heroes:hover .nx-paper-clip {
-    transform: rotate(12.5deg) translateY(-3px);
+    transform: rotate(12.5deg) translateY(-4px) scale(1.02);
 }
-.nx-paper-card--fiction:hover .nx-paper-back {
-    transform: rotate(-3.0deg) translate(-5px, 2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+.nx-paper-card--fiction:hover .nx-paper-sheet--mid {
+    transform: rotate(2.8deg) translate(6px, 2px);
 }
-.nx-paper-card--relationships:hover .nx-paper-back {
-    transform: rotate(2.8deg) translate(5px, 2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+.nx-paper-card--relationships:hover .nx-paper-sheet--mid {
+    transform: rotate(-2.6deg) translate(-7px, 2px);
 }
-.nx-paper-card--jobs-careers:hover .nx-paper-back {
-    transform: rotate(-2.4deg) translate(-4px, 2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+.nx-paper-card--jobs-careers:hover .nx-paper-sheet--mid {
+    transform: rotate(2.2deg) translate(6px, 1px);
 }
-.nx-paper-card--african-heroes:hover .nx-paper-back {
-    transform: rotate(2.9deg) translate(5px, 2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+.nx-paper-card--african-heroes:hover .nx-paper-sheet--mid {
+    transform: rotate(-2.8deg) translate(-6px, 2px);
+}
+.nx-paper-card--fiction:hover .nx-paper-sheet--bottom {
+    transform: rotate(-4.2deg) translate(-9px, 8px);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.10), 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+.nx-paper-card--relationships:hover .nx-paper-sheet--bottom {
+    transform: rotate(4.0deg) translate(9px, 8px);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.10), 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+.nx-paper-card--jobs-careers:hover .nx-paper-sheet--bottom {
+    transform: rotate(-3.4deg) translate(-8px, 7px);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.10), 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+.nx-paper-card--african-heroes:hover .nx-paper-sheet--bottom {
+    transform: rotate(3.8deg) translate(8px, 8px);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.10), 0 4px 10px rgba(0, 0, 0, 0.05);
 }
 .nx-paper-card-link:focus-visible .nx-paper-front {
     outline: 2px solid #8C252E;
     outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
-    .nx-paper-back,
+    .nx-paper-sheet,
     .nx-paper-front,
     .nx-paper-clip,
     .nx-paper-icon,
