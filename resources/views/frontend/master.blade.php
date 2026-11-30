@@ -38,10 +38,9 @@
         .nx-pwa[hidden] {
             display: none !important;
         }
-        html.nx-skip-splash #nx-app-splash {
-            display: none !important;
-        }
+        #nx-app-splash,
         .nx-app-splash {
+            display: none !important;
             position: fixed;
             top: 0;
             left: 0;
@@ -50,7 +49,6 @@
             height: 100dvh;
             background-color: #F9F9FB;
             z-index: 999999;
-            display: flex;
             align-items: center;
             justify-content: center;
             text-align: center;
@@ -60,10 +58,14 @@
             transition: opacity 0.4s ease-out, visibility 0.4s ease-out;
             pointer-events: auto;
         }
+        html.is-pwa-launch #nx-app-splash,
+        html.is-pwa-launch .nx-app-splash {
+            display: flex !important;
+        }
         .nx-app-splash.is-hidden {
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
         }
         .nx-splash-inner {
             display: flex;
@@ -125,25 +127,31 @@
     </style>
     <script>
         (function() {
-            try {
-                var isForced = window.location.search && (window.location.search.indexOf('splash=1') !== -1 || window.location.search.indexOf('welcome=1') !== -1);
-                if (!isForced && sessionStorage.getItem('nx_app_opened')) {
-                    document.documentElement.classList.add('nx-skip-splash');
-                } else if (!isForced) {
-                    // Mark as opened immediately on cold launch so any internal navigation never shows the splash
-                    sessionStorage.setItem('nx_app_opened', '1');
-                }
-            } catch(e){}
+            var isPwa = window.matchMedia('(display-mode: standalone)').matches ||
+                        window.navigator.standalone === true ||
+                        (document.referrer && document.referrer.indexOf('android-app://') !== -1) ||
+                        (window.location.search && window.location.search.indexOf('source=pwa') !== -1);
+            var isForced = window.location.search && (window.location.search.indexOf('splash=1') !== -1 || window.location.search.indexOf('welcome=1') !== -1);
+
+            // The anthem welcome splash appears ONLY in the installed PWA app (or via explicit test param ?welcome=1),
+            // and only on cold app launch (once per session). It is NEVER shown in normal website browsing or reload!
+            if ((isPwa || isForced) && !sessionStorage.getItem('nx_pwa_splash_seen')) {
+                document.documentElement.classList.add('is-pwa-launch');
+                try {
+                    sessionStorage.setItem('nx_pwa_splash_seen', '1');
+                } catch(e){}
+            }
+
             if (window.location.search && window.location.search.indexOf('pwa_reset=1') !== -1) {
                 try {
                     localStorage.removeItem('pwa_installed');
+                    localStorage.removeItem('nx_pwa_splash_seen');
+                    sessionStorage.removeItem('nx_pwa_splash_seen');
                     document.cookie = "pwa_installed=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax";
                 } catch(e){}
                 return;
             }
-            var installed = window.matchMedia('(display-mode: standalone)').matches ||
-                            window.navigator.standalone === true ||
-                            (document.referrer && document.referrer.indexOf('android-app://') !== -1) ||
+            var installed = isPwa ||
                             localStorage.getItem('pwa_installed') === 'true' ||
                             document.cookie.indexOf('pwa_installed=1') !== -1;
             if (installed) {
@@ -361,7 +369,8 @@
     (function() {
         var splash = document.getElementById('nx-app-splash');
         if (!splash) return;
-        if (document.documentElement.classList.contains('nx-skip-splash')) {
+        // The welcome splash ONLY runs when is-pwa-launch class is present (PWA standalone open)
+        if (!document.documentElement.classList.contains('is-pwa-launch')) {
             splash.style.display = 'none';
             return;
         }
@@ -370,6 +379,7 @@
             splash.classList.add('is-hidden');
             setTimeout(function() {
                 splash.style.display = 'none';
+                document.documentElement.classList.remove('is-pwa-launch');
             }, 350);
         }
         if (document.readyState === 'complete') {

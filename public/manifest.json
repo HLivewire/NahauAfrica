@@ -2,7 +2,7 @@
   "name": "Nahau Africa",
   "short_name": "Nahau",
   "description": "Stories, lived experiences, and remarkable lives from African voices.",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "id": "/",
   "scope": "/",
   "display": "standalone",
