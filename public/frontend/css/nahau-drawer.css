@@ -168,6 +168,7 @@ body.nahau-lock{overflow:hidden}
 .nahau-pass input{padding-right:52px !important}
 .nahau-eye{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:#F4F4F5;border:0;border-radius:10px;color:#3A3A3C;cursor:pointer;padding:0;transition:background .25s,color .25s,box-shadow .25s}
 .nahau-eye svg{display:block;transition:transform .25s}
+.nahau-eye svg,.nahau-eye svg *,.nahau-verify-badge svg,.nahau-verify-badge svg *{fill:none !important;stroke:currentColor !important}
 .nahau-eye:hover{background:#FFECEC;color:#E60000}
 .nahau-eye:focus-visible{outline:0;box-shadow:0 0 0 3px rgba(230,0,0,.25);color:#E60000}
 .nahau-eye:active svg{transform:scale(.9)}
@@ -176,7 +177,23 @@ body.nahau-lock{overflow:hidden}
 .nahau-eye[aria-pressed="true"] .eye-on{display:none}
 .nahau-eye[aria-pressed="true"] .eye-off{display:block}
 .nahau-spin{display:none;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:nahauspin .7s linear infinite;vertical-align:-3px;margin-right:10px}
-.nahau-login-btn.is-loading{pointer-events:none;opacity:.9;background:var(--nahau-red);color:#fff}
+.nahau-login-btn.is-loading,.nahau-login-btn.is-loading:hover,.nahau-login-btn.is-loading:focus-visible{pointer-events:none;opacity:.92;background:var(--nahau-red) !important;color:#fff !important;border-color:var(--nahau-red) !important}
 .nahau-login-btn.is-loading .nahau-spin{display:inline-block}
 @keyframes nahauspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nahau-spin{animation-duration:1.6s}}
+
+/* OTP Email Verification Panel */
+.nahau-verify-badge{width:54px;height:54px;border-radius:14px;background:#FFF2F2;color:var(--nahau-red);display:flex;align-items:center;justify-content:center;margin:0 0 16px;border:1px solid rgba(255,0,0,.15)}
+.nahau-otp-group{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:6px}
+.nahau-form input.nahau-otp-digit{height:58px;padding:0;text-align:center;font-size:24px;font-weight:700;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;letter-spacing:0;border:1.5px solid rgba(15,15,15,.18);border-radius:10px;background:#FAFAFA;color:#0F0F0F;transition:border-color .2s,box-shadow .2s,background .2s,transform .15s}
+.nahau-form input.nahau-otp-digit:focus{background:#fff;border-color:var(--nahau-red);box-shadow:0 0 0 4px rgba(255,0,0,.10);transform:translateY(-1px)}
+.nahau-form input.nahau-otp-digit.is-filled{background:#fff;border-color:rgba(255,0,0,.45)}
+.nahau-otp-hint{font-size:12.5px;color:#6B6B6B;margin:10px 0 0;line-height:1.5}
+.nahau-verify-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;font-size:14px}
+.nahau-verify-actions a{color:#000;text-decoration:none;transition:color .2s}
+.nahau-verify-actions a:hover{color:var(--nahau-red);text-decoration:underline}
+.nahau-resend-btn{border:0;background:transparent;padding:0;font-size:14px;font-weight:600;color:var(--nahau-red);cursor:pointer;transition:opacity .2s}
+.nahau-resend-btn:hover:not(:disabled){text-decoration:underline}
+.nahau-resend-btn:disabled{color:#8A8A8A;cursor:not-allowed;opacity:.85}
+.nahau-err:empty{display:none}
+@media (max-width:420px){.nahau-otp-group{gap:6px}.nahau-form input.nahau-otp-digit{height:50px;font-size:20px}}

@@ -62,6 +62,7 @@ class GoogleLoginController extends Controller
         $user = Maanuser::firstOrCreate(['email' => $email], [
             'first_name' => data_get($g->user, 'given_name') ?: Str::before($name, ' ') ?: 'Reader',
             'last_name' => data_get($g->user, 'family_name') ?: Str::after($name, ' '),
+            'email_verified_at' => now(),
         ]);
 
         Auth::guard('maanuser')->login($user);

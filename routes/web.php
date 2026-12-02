@@ -81,7 +81,9 @@ Route::post('/contactus',[\App\Http\Controllers\Frontend\ContactusController::cl
 Route::get('/auth/google',[\App\Http\Controllers\Frontend\GoogleLoginController::class,'redirect'])->name('auth.google');
 Route::get('/auth/google/callback',[\App\Http\Controllers\Frontend\GoogleLoginController::class,'callback'])->name('auth.google.callback');
 Route::get('/signup',fn()=>redirect('/')->with('nahau_panel','register'))->name('signup.page');
-Route::post('/signup',[SignupController::class,'maanSignupStore'])->name('signup');
+Route::post('/signup',[SignupController::class,'maanSignupStore'])->middleware('throttle:8,1,signup_store')->name('signup');
+Route::post('/signup/verify',[SignupController::class,'verifyCode'])->middleware('throttle:15,1,signup_verify')->name('signup.verify');
+Route::post('/signup/resend',[SignupController::class,'resendCode'])->middleware('throttle:4,1,signup_resend')->name('signup.resend');
 
 //route forgot / reset password (frontend users)
 Route::post('/forgot-password',[\App\Http\Controllers\Frontend\PasswordResetController::class,'sendLink'])->middleware('throttle:5,1')->name('password.email');

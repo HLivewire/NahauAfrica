@@ -111,7 +111,12 @@
 
                 <div class="nh-auth-field">
                     <label for="nhModalRegPassConf">{{ __('Confirm Password') }}</label>
-                    <input type="password" id="nhModalRegPassConf" name="password_confirmation" placeholder="{{ __('Confirm password') }}" required autocomplete="new-password">
+                    <div class="nh-auth-pass-wrap">
+                        <input type="password" id="nhModalRegPassConf" name="password_confirmation" placeholder="{{ __('Confirm password') }}" required autocomplete="new-password">
+                        <button type="button" class="nh-auth-eye-btn" onclick="toggleAuthPassVisibility('nhModalRegPassConf', this)" aria-label="{{ __('Show password') }}">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
                 </div>
 
                 <button type="submit" class="nh-auth-submit-btn">
