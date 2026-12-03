@@ -30,10 +30,10 @@
                 @csrf
                 <input type="hidden" name="return_to" value="{{ request('return_to') ?: session('url.intended') }}">
                 <label class="nahau-d-item" style="--i:3" for="nahauEmail">{{ __('Email') }}</label>
-                <input class="nahau-d-item" style="--i:3" type="email" id="nahauEmail" name="email" value="{{ old('email') }}" placeholder="you@example.com" required autocomplete="username">
+                <input class="nahau-d-item" style="--i:3" type="email" id="nahauEmail" name="email" value="{{ old('email') }}" placeholder="you@example.com" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
                 <label class="nahau-d-item" style="--i:4" for="nahauPass">{{ __('Password') }}</label>
                 <div class="nahau-pass nahau-d-item" style="--i:4">
-                    <input type="password" id="nahauPass" name="password" placeholder="{{ __('Your password') }}" required autocomplete="current-password">
+                    <input type="password" id="nahauPass" name="password" placeholder="{{ __('Your password') }}" required autocomplete="current-password" enterkeyhint="go">
                     {!! $eyeBtn !!}
                 </div>
                 <button type="submit" class="nahau-login-btn nahau-d-item" style="--i:5"><span class="nahau-spin" aria-hidden="true"></span><span class="nahau-btn-t">{{ __('Login') }}</span></button>
@@ -57,24 +57,24 @@
                 <div class="nahau-row nahau-d-item" style="--i:3">
                     <div>
                         <label for="nrFirst">{{ __('First Name') }}</label>
-                        <input type="text" id="nrFirst" name="first_name" value="{{ old('first_name') }}" placeholder="{{ __('First name') }}" required autocomplete="given-name">
+                        <input type="text" id="nrFirst" name="first_name" value="{{ old('first_name') }}" placeholder="{{ __('First name') }}" required autocomplete="given-name" enterkeyhint="next">
                         <small class="nahau-err" data-field-err="first_name">@if($regErr && $regErr->has('first_name')){{ $regErr->first('first_name') }}@endif</small>
                     </div>
                     <div>
                         <label for="nrLast">{{ __('Last Name') }}</label>
-                        <input type="text" id="nrLast" name="last_name" value="{{ old('last_name') }}" placeholder="{{ __('Last name') }}" required autocomplete="family-name">
+                        <input type="text" id="nrLast" name="last_name" value="{{ old('last_name') }}" placeholder="{{ __('Last name') }}" required autocomplete="family-name" enterkeyhint="next">
                         <small class="nahau-err" data-field-err="last_name">@if($regErr && $regErr->has('last_name')){{ $regErr->first('last_name') }}@endif</small>
                     </div>
                 </div>
                 <div class="nahau-d-item" style="--i:4">
                     <label for="nrEmail">{{ __('Email') }}</label>
-                    <input type="email" id="nrEmail" name="email" value="{{ old('email') }}" placeholder="you@example.com" required autocomplete="email">
+                    <input type="email" id="nrEmail" name="email" value="{{ old('email') }}" placeholder="you@example.com" required autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
                     <small class="nahau-err" data-field-err="email">@if($regErr && $regErr->has('email')){{ $regErr->first('email') }}@endif</small>
                 </div>
                 <div class="nahau-d-item" style="--i:5">
                     <label for="nrPass">{{ __('Password') }}</label>
                     <div class="nahau-pass">
-                        <input type="password" id="nrPass" name="password" minlength="6" placeholder="{{ __('At least 6 characters') }}" required autocomplete="new-password">
+                        <input type="password" id="nrPass" name="password" minlength="6" placeholder="{{ __('At least 6 characters') }}" required autocomplete="new-password" enterkeyhint="next">
                         {!! $eyeBtn !!}
                     </div>
                     <small class="nahau-err" data-field-err="password">@if($regErr && $regErr->has('password')){{ $regErr->first('password') }}@endif</small>
@@ -82,7 +82,7 @@
                 <div class="nahau-d-item" style="--i:6">
                     <label for="nrPass2">{{ __('Confirm Password') }}</label>
                     <div class="nahau-pass">
-                        <input type="password" id="nrPass2" name="password_confirmation" minlength="6" placeholder="{{ __('Re-type your password') }}" required autocomplete="new-password">
+                        <input type="password" id="nrPass2" name="password_confirmation" minlength="6" placeholder="{{ __('Re-type your password') }}" required autocomplete="new-password" enterkeyhint="done">
                         {!! $eyeBtn !!}
                     </div>
                     <small class="nahau-err" data-field-err="password_confirmation">@if($regErr && $regErr->has('password_confirmation')){{ $regErr->first('password_confirmation') }}@endif</small>
@@ -121,12 +121,12 @@
                 <div class="nahau-d-item" style="--i:4">
                     <label for="nahauOtp1">{{ __('Verification Code') }}</label>
                     <div class="nahau-otp-group" role="group" aria-label="{{ __('6-digit verification code') }}">
-                        <input type="text" id="nahauOtp1" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="{{ __('Digit 1 of 6') }}" required>
-                        <input type="text" id="nahauOtp2" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="{{ __('Digit 2 of 6') }}" required>
-                        <input type="text" id="nahauOtp3" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="{{ __('Digit 3 of 6') }}" required>
-                        <input type="text" id="nahauOtp4" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="{{ __('Digit 4 of 6') }}" required>
-                        <input type="text" id="nahauOtp5" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="{{ __('Digit 5 of 6') }}" required>
-                        <input type="text" id="nahauOtp6" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="{{ __('Digit 6 of 6') }}" required>
+                        <input type="text" id="nahauOtp1" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="{{ __('Digit 1 of 6') }}" required>
+                        <input type="text" id="nahauOtp2" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="{{ __('Digit 2 of 6') }}" required>
+                        <input type="text" id="nahauOtp3" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="{{ __('Digit 3 of 6') }}" required>
+                        <input type="text" id="nahauOtp4" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="{{ __('Digit 4 of 6') }}" required>
+                        <input type="text" id="nahauOtp5" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="{{ __('Digit 5 of 6') }}" required>
+                        <input type="text" id="nahauOtp6" class="nahau-otp-digit" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="{{ __('Digit 6 of 6') }}" required>
                     </div>
                     <p class="nahau-otp-hint">{{ __('Code expires in 10 minutes. Check your inbox or spam folder.') }}</p>
                 </div>

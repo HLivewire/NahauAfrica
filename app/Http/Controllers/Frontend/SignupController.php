@@ -21,8 +21,8 @@ class SignupController extends Controller
 
     /**
      * Step 1: Validate registration details (email only, no phone),
-     * generate a cryptographically random 6-digit OTP, store pending registration,
-     * and email the verification code.
+     * generate a cryptographically random 6-digit OTP, store pending registration
+     * with a fast constant-time HMAC-SHA256 OTP hash, and dispatch the email cleanly.
      */
     public function maanSignupStore(Request $request)
     {
@@ -55,30 +55,30 @@ class SignupController extends Controller
                 ->with('nahau_panel', 'register');
         }
 
-        // Opportunistically clean up stale abandoned pending registrations older than 24h.
-        PendingRegistration::where('expires_at', '<', now()->subHours(24))->delete();
+        // Opportunistically clean up stale abandoned pending registrations (~10% of requests).
+        if (random_int(1, 10) === 1) {
+            PendingRegistration::where('expires_at', '<', now()->subHours(24))->delete();
+        }
 
         $firstName = trim((string) $request->input('first_name'));
         $lastName = trim((string) $request->input('last_name'));
         $code = $this->generateOtpCode();
 
         try {
-            $pending = PendingRegistration::updateOrCreate(
+            PendingRegistration::updateOrCreate(
                 ['email' => $normalizedEmail],
                 [
                     'first_name' => $firstName,
                     'last_name' => $lastName,
                     'password' => Hash::make((string) $request->input('password')),
-                    'code_hash' => Hash::make($code),
+                    'code_hash' => $this->hashOtp($normalizedEmail, $code),
                     'attempts' => 0,
                     'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
                     'last_sent_at' => now(),
                 ]
             );
 
-            Mail::to($normalizedEmail)->send(
-                new EmailVerificationCodeMail($firstName, $code, self::OTP_EXPIRY_MINUTES)
-            );
+            $this->deliverVerificationEmail($normalizedEmail, $firstName, $code);
         } catch (Throwable $e) {
             report($e);
 
@@ -145,7 +145,6 @@ class SignupController extends Controller
         $pending = PendingRegistration::where('email', $normalizedEmail)->first();
 
         if (! $pending) {
-            // If user already completed verification (e.g., double click), transition cleanly to login.
             if (Maanuser::where('email', $normalizedEmail)->exists()) {
                 $request->session()->forget('nahau_verify_email');
                 $msg = __('Your email is already verified. Please enter your password to sign in.');
@@ -177,7 +176,7 @@ class SignupController extends Controller
             );
         }
 
-        if (! Hash::check($code, $pending->code_hash)) {
+        if (! $this->verifyOtpHash($normalizedEmail, $code, (string) $pending->code_hash)) {
             $pending->increment('attempts');
             $remaining = max(0, self::OTP_MAX_ATTEMPTS - (int) $pending->attempts);
 
@@ -246,15 +245,13 @@ class SignupController extends Controller
         $code = $this->generateOtpCode();
 
         try {
-            $pending->code_hash = Hash::make($code);
+            $pending->code_hash = $this->hashOtp($normalizedEmail, $code);
             $pending->attempts = 0;
             $pending->expires_at = now()->addMinutes(self::OTP_EXPIRY_MINUTES);
             $pending->last_sent_at = now();
             $pending->save();
 
-            Mail::to($normalizedEmail)->send(
-                new EmailVerificationCodeMail($pending->first_name, $code, self::OTP_EXPIRY_MINUTES)
-            );
+            $this->deliverVerificationEmail($normalizedEmail, $pending->first_name, $code);
         } catch (Throwable $e) {
             report($e);
             return $this->verifyFail($request, __('Could not send a new verification email right now. Please try again.'), 500);
@@ -278,11 +275,56 @@ class SignupController extends Controller
     }
 
     /**
+     * Deliver OTP email with minimal user-facing latency:
+     * - Under PHP-FPM / FastCGI (Laravel Cloud, Nginx), dispatches afterResponse() so
+     *   the HTTP JSON response flushes to Android/iOS immediately (~0.4s) while Gmail SMTP
+     *   completes right afterward in the same worker without needing a separate queue daemon.
+     * - In CLI/local server or unit tests, sends directly so errors surface immediately.
+     */
+    private function deliverVerificationEmail(string $email, string $firstName, string $code): void
+    {
+        $mailable = new EmailVerificationCodeMail($firstName, $code, self::OTP_EXPIRY_MINUTES);
+
+        if (function_exists('fastcgi_finish_request') && ! app()->runningUnitTests()) {
+            dispatch(static function () use ($email, $mailable): void {
+                try {
+                    Mail::to($email)->send($mailable);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            })->afterResponse();
+            return;
+        }
+
+        Mail::to($email)->send($mailable);
+    }
+
+    /**
      * Generate a cryptographically secure 6-digit numeric OTP code (000000 - 999999).
      */
     private function generateOtpCode(): string
     {
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Fast, constant-time, unforgeable HMAC-SHA256 hash keyed with APP_KEY (~0.01ms vs ~500ms bcrypt).
+     */
+    private function hashOtp(string $email, string $code): string
+    {
+        return 'hmac:' . hash_hmac('sha256', strtolower(trim($email)) . '|' . $code, (string) config('app.key'));
+    }
+
+    /**
+     * Constant-time OTP verification supporting both HMAC-SHA256 and legacy bcrypt hashes.
+     */
+    private function verifyOtpHash(string $email, string $code, string $storedHash): bool
+    {
+        if (str_starts_with($storedHash, 'hmac:')) {
+            return hash_equals($storedHash, $this->hashOtp($email, $code));
+        }
+
+        return Hash::check($code, $storedHash);
     }
 
     private function verifySuccess(Request $request, string $email, string $message)

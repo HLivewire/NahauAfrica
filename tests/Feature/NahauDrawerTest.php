@@ -81,9 +81,17 @@ class NahauDrawerTest extends TestCase
         });
         $this->assertNotNull($capturedCode);
         $this->assertMatchesRegularExpression('/^\d{6}$/', $capturedCode);
-        // OTP must be stored hashed, never plaintext
+        // OTP must be stored hashed (HMAC-SHA256 keyed with APP_KEY), never plaintext
         $this->assertNotSame($capturedCode, $pending->code_hash);
-        $this->assertTrue(Hash::check($capturedCode, $pending->code_hash));
+        $this->assertStringStartsWith('hmac:', $pending->code_hash);
+        $expectedHash = 'hmac:' . hash_hmac('sha256', $email . '|' . $capturedCode, (string) config('app.key'));
+        $this->assertTrue(hash_equals($expectedHash, $pending->code_hash));
+
+        // Verify email renders cleanly for Android/iOS Gmail (code in subject + HTML + plain text)
+        $mailable = new EmailVerificationCodeMail('Amina', $capturedCode, 10);
+        $mailable->assertHasSubject($capturedCode . ' is your Nahau Africa verification code');
+        $mailable->assertSeeInHtml($capturedCode);
+        $mailable->assertSeeInText($capturedCode);
 
         // 2. Attempting to log in BEFORE verifying must fail and guide user back to verify panel
         $this->from('/')->post('/signin', [
