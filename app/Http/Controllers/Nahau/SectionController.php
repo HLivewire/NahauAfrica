@@ -67,10 +67,11 @@ class SectionController extends Controller
         $type = array_key_exists($request->query('type'), config('nahau.opportunity_types')) ? $request->query('type') : null;
         $list = NahauOpportunity::open()->when($type, fn ($q) => $q->where('type', $type))
             ->orderByRaw('COALESCE(published_at, created_at) DESC')->orderByDesc('id')->get();   // newest first
+        $jobStories = Stories::inCatalog('jobs-careers')->limit(12)->get();
 
         $view = $request->ajax() ? 'nahau.partials.opportunity_list' : 'nahau.opportunities';
 
-        return view($view, ['section' => 'jobs-careers', 'cfg' => config('nahau.sections.jobs-careers'), 'list' => $list, 'type' => $type]);
+        return view($view, ['section' => 'jobs-careers', 'cfg' => config('nahau.sections.jobs-careers'), 'list' => $list, 'type' => $type, 'jobStories' => $jobStories]);
     }
 
     public function opportunity(string $slug)

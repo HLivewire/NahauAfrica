@@ -81,14 +81,6 @@
                         </div>
                     </li>
                 </ul>
-
-                @if(!auth()->check() && !auth('maanuser')->check() && !auth('web')->check())
-                    <div class="nh-drawer-footer d-lg-none">
-                        <div class="nh-drawer-auth-links">
-                            <button type="button" class="nahau-getstarted w-100" data-nahau-open="drawer">{{ __('Get Started') }}</button>
-                        </div>
-                    </div>
-                @endif
             </nav>
 
             {{-- 3. Right Action Controls (Profile Pill for Signed-in / Get Started for Unassigned) --}}
@@ -238,7 +230,6 @@
                         <div class="maan-input-group">
                             <button class="maan-btn">{{ __('SIGN UP') }}</button>
                         </div>
-                        <span>{{ __("Already member?") }} <a href="#signInModal" data-bs-toggle="modal" data-bs-dismiss="modal">{{ __('Sign in here') }}</a></span>
                     </form>
                 </div>
 

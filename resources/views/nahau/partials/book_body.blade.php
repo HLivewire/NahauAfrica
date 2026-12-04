@@ -303,8 +303,9 @@
             <div class="nx-wt-pane" id="pane-parts" role="tabpanel" aria-labelledby="tab-btn-parts">
                 <ul class="nx-wt-parts-list">
                     @foreach($chapters as $c)
+                        @php $partReadUrl = nroute('read', ['slug' => $c->slug]); @endphp
                         <li class="nx-wt-part-item">
-                            <a href="{{ nroute('read', ['slug' => $c->slug]) }}" class="nx-wt-part-link">
+                            <a href="{{ $partReadUrl }}" class="nx-wt-part-link" data-auth="{{ $isLoggedIn ? '1' : '0' }}" data-part-url="{{ $partReadUrl }}" data-no-spin>
                                 <span class="nx-wt-part-num">{{ $c->chapter_no }}</span>
                                 <span>{{ $c->title }}</span>
                             </a>
@@ -366,15 +367,35 @@ document.addEventListener('DOMContentLoaded', function() {
                 setTimeout(function() {
                     startBtn.classList.remove('is-loading');
                     if (typeof window.openNahauAuthModal === 'function') {
-                        window.openNahauAuthModal('login', readUrl);
+                        window.openNahauAuthModal('login', readUrl, true);
                     } else {
                         const loginUrl = startBtn.getAttribute('data-login-url') || ('{{ route("signin.page") }}?return_to=' + encodeURIComponent(readUrl));
                         window.location.href = loginUrl;
                     }
-                }, 400);
+                }, 380);
             }
         });
     }
+
+    // Parts list near summary: guests get smooth delayed auth popup (Sign in + Google + Create account with OTP)
+    document.querySelectorAll('.nx-wt-part-link').forEach(function(partLink) {
+        partLink.addEventListener('click', function(e) {
+            const isLoggedIn = partLink.getAttribute('data-auth') === '1';
+            if (isLoggedIn) return;
+            e.preventDefault();
+            const partUrl = partLink.getAttribute('data-part-url') || partLink.getAttribute('href');
+            const item = partLink.closest('.nx-wt-part-item');
+            if (item) item.style.opacity = '0.6';
+            setTimeout(function() {
+                if (item) item.style.opacity = '';
+                if (typeof window.openNahauAuthModal === 'function') {
+                    window.openNahauAuthModal('login', partUrl, true);
+                } else {
+                    window.location.href = '{{ route("signin.page") }}?return_to=' + encodeURIComponent(partUrl);
+                }
+            }, 350);
+        });
+    });
 
     // Interactive Review Form Logic
     const reviewForm = document.getElementById('nxReviewForm');

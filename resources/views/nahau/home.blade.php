@@ -157,16 +157,33 @@
     </div>
 </div>
 
-<div class="nx-sec">
+<div class="nx-sec nx-latest-sec">
     <div class="nx-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap">
+        <div class="nx-latest-head">
             <h2 class="nx-h2">{{ __('Latest stories') }}</h2>
-            <a class="nx-link" href="{{ nroute('fiction') }}">{{ __('See all stories') }} →</a>
         </div>
         @if($latest->isEmpty())
             <p class="nx-empty">{{ __('No stories match yet. Try another format or search term.') }}</p>
         @else
-            <div class="nx-grid nx-grid--3">@foreach($latest as $s)@include('nahau.partials.card')@endforeach</div>
+            <div class="nx-bento-grid" id="nxLatestGrid" data-nx-bento>
+                @include('nahau.partials.latest_cards', ['stories' => $latest])
+            </div>
+
+            @if(!empty($hasMoreLatest))
+                <div class="nx-more-wrap" id="nxMoreWrap">
+                    <button type="button"
+                            class="nx-more-btn"
+                            id="nxLoadMoreBtn"
+                            data-url="{{ route('api.latest.stories') }}"
+                            data-offset="{{ $latest->count() }}"
+                            data-limit="{{ $latestPageSize ?? 20 }}"
+                            data-loading-text="{{ __('Loading…') }}"
+                            data-no-spin>
+                        <span class="nx-more-spin" aria-hidden="true"></span>
+                        <span class="nx-more-label">{{ __('More') }}</span>
+                    </button>
+                </div>
+            @endif
         @endif
     </div>
 </div>

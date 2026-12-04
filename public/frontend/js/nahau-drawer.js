@@ -4,6 +4,7 @@
   if (!drawer || !overlay) return;
   var lastFocus = null;
   var busy = false;
+  var activeReturnUrl = '';
   var PENDING_VERIFY_KEY = 'nahau_pending_verify_v1';
 
   function current() { return drawer.querySelector('.nahau-panel.is-active'); }
@@ -84,9 +85,12 @@
       drawer.classList.remove('as-modal');
     }
     if (returnUrl) {
+      activeReturnUrl = returnUrl;
       drawer.querySelectorAll('input[name="return_to"]').forEach(function (inp) {
         inp.value = returnUrl;
       });
+    } else if (!asModal) {
+      activeReturnUrl = '';
     }
     drawer.style.setProperty('--d', '.18s');
     drawer.classList.add('is-open');
@@ -336,6 +340,17 @@
     });
   }
 
+  // Forgot password form: capture current page or activeReturnUrl so user resumes where they left off
+  var forgotForm = document.getElementById('nahauForgotForm');
+  if (forgotForm) {
+    forgotForm.addEventListener('submit', function () {
+      var rt = document.getElementById('nahauForgotReturnTo');
+      if (rt && !rt.value.trim()) {
+        rt.value = activeReturnUrl || window.location.href;
+      }
+    });
+  }
+
   // Re-open on server-requested panel OR resume Verify panel if Android/iOS reloaded tab after switching to Gmail
   var start = drawer.getAttribute('data-nahau-start');
   if (start) {
@@ -482,7 +497,7 @@
             if (loginPass) loginPass.value = '';
             if (loginForm) {
               var rt = loginForm.querySelector('input[name="return_to"]');
-              if (rt) rt.value = '';
+              if (rt) rt.value = activeReturnUrl || '';
             }
             showBox(loginNotice, data.message || 'Email verified! Enter your password to sign in.');
 

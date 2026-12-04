@@ -105,6 +105,7 @@ Route::post('/api/set-intended-read', function (\Illuminate\Http\Request $reques
     }
     return response()->json(['ok' => true]);
 });
+Route::get('/api/latest-stories', [\App\Http\Controllers\Nahau\PageController::class, 'latestStories'])->name('api.latest.stories');
 Route::post('/signin',[SigninController::class,'maanSigninLogin'])->middleware('throttle:10,1')->name('signin');
 Route::get('/signout',[SigninController::class, 'maanSignout'])->name('signout');
 // Route login

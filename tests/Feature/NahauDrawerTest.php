@@ -35,8 +35,13 @@ class NahauDrawerTest extends TestCase
             $this->assertStringContainsString($needle, $html);
         }
 
-        // Phone input must NOT be in the registration drawer
+        // Phone input must NOT be in the registration drawer, no "Already member?" in register, no "Editorial standards" in footer
         $this->assertStringNotContainsString('id="nrPhone"', $html);
+        $this->assertStringNotContainsString('Already member?', $html);
+        $this->assertStringNotContainsString('Editorial standards', $html);
+        $this->assertStringNotContainsString('See all stories', $html);
+        // Clean "Log in" link at the bottom of the register panel
+        $this->assertMatchesRegularExpression('/data-panel="register".*?data-nahau-panel="login">Log in<\/a>/s', $html);
 
         // All 3 password inputs in the drawer must have hide/show eye toggle buttons
         $this->assertGreaterThanOrEqual(3, substr_count($html, 'data-nahau-eye'));
@@ -192,22 +197,63 @@ class NahauDrawerTest extends TestCase
             ->assertSessionHas('nahau_panel', 'register')->assertSessionHasErrors('first_name');
     }
 
-    public function test_forgot_password_sends_notification_and_reset_works(): void
+    public function test_forgot_password_sends_notification_and_reset_resumes_return_url(): void
     {
         Notification::fake();
         $email = 'forgot' . uniqid() . '@example.com';
         $u = Maanuser::create(['first_name' => 'F', 'last_name' => 'P', 'phone' => (string) random_int(600000000, 699999999), 'email' => $email, 'password' => bcrypt('oldpass1')]);
 
-        $this->from('/')->post('/forgot-password', ['email' => $email])->assertSessionHas('nahau_panel', 'forgot');
-        Notification::assertSentTo($u, \Illuminate\Auth\Notifications\ResetPassword::class);
+        $returnUrl = '/fiction';
+        $this->from('/')->post('/forgot-password', ['email' => $email, 'return_to' => $returnUrl])
+            ->assertSessionHas('nahau_panel', 'forgot');
+
+        Notification::assertSentTo($u, \App\Notifications\NahauResetPasswordNotification::class, function ($n) use ($returnUrl) {
+            return $n->returnTo === $returnUrl;
+        });
 
         // unknown email answers identically (no account probing)
         $this->from('/')->post('/forgot-password', ['email' => 'nobody@example.com'])->assertSessionHas('nahau_notice');
 
+        // Forgot-password notice must appear inside the Forgot drawer, NOT as top-of-page .nx-notice banner
+        $afterForgotHtml = $this->withSession([
+            'nahau_panel' => 'forgot',
+            'nahau_notice' => 'If that email is registered, a password reset link has been sent to your email.',
+        ])->get('/')->assertOk()->getContent();
+        $this->assertStringNotContainsString('class="nx-notice"', $afterForgotHtml);
+        $this->assertMatchesRegularExpression('/data-panel="forgot".*?a password reset link has been sent/s', $afterForgotHtml);
+
+        // Reset password email must NOT contain copy-paste URL block at the bottom
+        $mailHtml = view('mail.password-reset', [
+            'firstName' => 'F',
+            'resetUrl' => 'https://nahauafrica.com/reset-password/testtoken',
+            'expiresIn' => 60,
+        ])->render();
+        $this->assertStringContainsString('Reset Password', $mailHtml);
+        $this->assertStringNotContainsString('copy and paste this link', $mailHtml);
+
         $token = Password::broker('maanusers')->createToken($u);
-        $this->get('/reset-password/' . $token . '?email=' . $email)->assertOk()->assertSee('Reset your password');
-        $this->post('/reset-password', ['token' => $token, 'email' => $email, 'password' => 'newpass1', 'password_confirmation' => 'newpass1'])
-            ->assertRedirect(route('home'));
+        $resetHtml = $this->get('/reset-password/' . $token . '?email=' . $email . '&return_to=' . urlencode($returnUrl))
+            ->assertOk()
+            ->assertSee('Reset your password')
+            ->assertSee('Nahau Africa')
+            ->assertSee('data-rp-eye')
+            ->getContent();
+        // Standalone reset password page must have NO header or footer
+        $this->assertStringNotContainsString('maan-manu-bar', $resetHtml);
+        $this->assertStringNotContainsString('nx-footer', $resetHtml);
+        $this->assertStringNotContainsString('<footer', $resetHtml);
+
+        $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $email,
+            'return_to' => $returnUrl,
+            'password' => 'newpass1',
+            'password_confirmation' => 'newpass1',
+        ])
+            ->assertRedirect($returnUrl)
+            ->assertSessionHas('nahau_panel', 'login')
+            ->assertSessionHas('_old_input.email', $email);
+
         $this->assertTrue(Hash::check('newpass1', $u->fresh()->password));
         $u->delete();
         DB::table('password_resets')->where('email', $email)->delete();

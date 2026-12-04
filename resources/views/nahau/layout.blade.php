@@ -33,7 +33,7 @@
 @section('main_content')
 <div class="nx @yield('nx_class')" lang="{{ nlocale() }}">
     <a class="nx-skip" href="#nx-main">{{ __('Skip to content') }}</a>
-    @if(session('nahau_notice'))<div class="nx-notice" role="status">{{ session('nahau_notice') }}</div>@endif
+    @if(session('nahau_notice') && !session('nahau_panel'))<div class="nx-notice" role="status">{{ session('nahau_notice') }}</div>@endif
     <div id="nx-main" tabindex="-1">
         @yield('nx')
     </div>

@@ -423,16 +423,17 @@
   layout();
 })();
 
-/* African Heroes carousel: panels slide from one hero to the next; arrows left/right, auto-advances */
+/* African Heroes carousel: panels slide from one hero to the next; locks immediately on Read More click */
 (function () {
   var root = document.querySelector('[data-nx-herocar]');
   if (!root) return;
   var slides = Array.prototype.slice.call(root.querySelectorAll('.nx-xs'));
-  if (slides.length < 2) return;
   var every = parseInt(root.getAttribute('data-interval'), 10) || 6500;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var i = 0, timer = null, visible = true;
+  var i = 0, timer = null, visible = true, locked = false;
+
   function show(n) {
+    if (locked || slides.length < 2) return;
     n = (n + slides.length) % slides.length;
     if (n === i) return;
     slides.forEach(function (s) { s.classList.remove('is-prev'); });
@@ -445,12 +446,40 @@
     setTimeout(function () { old.classList.remove('is-prev'); }, 1300);
   }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
-  function start() { stop(); if (reduce || !visible || document.hidden) return; timer = setInterval(function () { show(i + 1); }, every); }
+  function start() { stop(); if (locked || slides.length < 2 || reduce || !visible || document.hidden) return; timer = setInterval(function () { show(i + 1); }, every); }
+
   var pv = root.querySelector('.nx-xs-prev'), nx = root.querySelector('.nx-xs-next');
-  if (pv) pv.addEventListener('click', function () { show(i - 1); start(); });
-  if (nx) nx.addEventListener('click', function () { show(i + 1); start(); });
+  if (pv) pv.addEventListener('click', function () { if (locked) return; show(i - 1); start(); });
+  if (nx) nx.addEventListener('click', function () { if (locked) return; show(i + 1); start(); });
+
+  // Clicking "Read more" / "Read the book": immediately freeze carousel, show spinner in button, redirect to story
+  root.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('a.nx-xs-btn');
+    if (!btn || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    var url = btn.getAttribute('href');
+    if (!url || url.charAt(0) === '#') return;
+    e.preventDefault();
+    locked = true;
+    stop();
+    root.classList.add('is-navigating');
+    btn.classList.add('is-xs-loading');
+    btn.setAttribute('aria-busy', 'true');
+    setTimeout(function () {
+      window.location.href = url;
+    }, 120);
+  });
+
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; start(); }, { threshold: 0.25 }).observe(root);
   document.addEventListener('visibilitychange', start);
+  window.addEventListener('pageshow', function () {
+    locked = false;
+    root.classList.remove('is-navigating');
+    root.querySelectorAll('a.nx-xs-btn.is-xs-loading').forEach(function (b) {
+      b.classList.remove('is-xs-loading');
+      b.removeAttribute('aria-busy');
+    });
+    start();
+  });
   start();
 })();
 
@@ -481,7 +510,7 @@
   };
   document.addEventListener('submit', function (e) {
     var f = e.target, b = e.submitter || f.querySelector('[type=submit]');
-    if (!b || b.hasAttribute('data-no-spin')) return;
+    if (!b || b.hasAttribute('data-no-spin') || b.classList.contains('nahau-login-btn') || b.querySelector('.nahau-spin')) return;
     on(b); var st = cur = { b: b, f: false };
     setTimeout(function () { if (e.defaultPrevented && !st.f) { off(b); if (cur === st) cur = null; } }, 0);
   }, true);
@@ -491,6 +520,7 @@
     var txt = (a.textContent || '').trim().toLowerCase();
     var isReadBtn = txt.includes('read more') || txt.includes('start reading') || txt.includes('read the book') || a.classList.contains('nx-wt-btn-start');
     if (!isReadBtn && !a.matches(sel)) return;
+    if (a.classList.contains('nx-xs-btn') || a.id === 'nhReaderLogoutLink') return;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     var h = a.getAttribute('href'); 
     if (!h || h.charAt(0) === '#' || a.target === '_blank' || /^(mailto|tel):/.test(h) || a.hasAttribute('data-no-spin')) return;
@@ -675,4 +705,175 @@
 
     window.nhTriggerCardLoading(card, dest);
   });
+})();
+
+/* ---- Bento / Asymmetric Masonry Grid Packer + "+20 More" Paginated Loader ---- */
+(function () {
+  var ROW_UNIT = 8;
+  var ROW_GAP = 22;
+  var rafId = null;
+  var ro = null;
+
+  function packGrid(grid) {
+    if (!grid) return;
+    var items = grid.querySelectorAll(':scope > .nx-bento-item, :scope > .nx-bento-skeleton');
+    if (window.innerWidth < 640) {
+      items.forEach(function (it) { it.style.gridRowEnd = ''; });
+      return;
+    }
+    items.forEach(function (it) {
+      var child = it.firstElementChild;
+      var h = child ? child.getBoundingClientRect().height : it.getBoundingClientRect().height;
+      if (h > 0) {
+        var span = Math.max(1, Math.ceil((h + ROW_GAP) / ROW_UNIT));
+        it.style.gridRowEnd = 'span ' + span;
+      }
+    });
+  }
+
+  function schedulePack(grid) {
+    if (!grid) return;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(function () {
+      rafId = null;
+      packGrid(grid);
+    });
+  }
+
+  function observeItems(grid, nodes) {
+    if (!grid) return;
+    nodes.forEach(function (item) {
+      if (ro) {
+        ro.observe(item);
+        if (item.firstElementChild) ro.observe(item.firstElementChild);
+      }
+      item.querySelectorAll('img').forEach(function (img) {
+        if (!img.complete) {
+          img.addEventListener('load', function () { schedulePack(grid); }, { once: true });
+          img.addEventListener('error', function () { schedulePack(grid); }, { once: true });
+        }
+      });
+    });
+  }
+
+  var grids = Array.prototype.slice.call(document.querySelectorAll('[data-nx-bento]'));
+  if (!grids.length) return;
+
+  if ('ResizeObserver' in window) {
+    ro = new ResizeObserver(function () {
+      grids.forEach(schedulePack);
+    });
+  }
+
+  grids.forEach(function (grid) {
+    if (ro) ro.observe(grid);
+    observeItems(grid, Array.prototype.slice.call(grid.querySelectorAll(':scope > .nx-bento-item')));
+    schedulePack(grid);
+  });
+
+  window.nhPackBentoMasonry = function () {
+    grids.forEach(packGrid);
+  };
+
+  window.addEventListener('resize', function () { grids.forEach(schedulePack); });
+  window.addEventListener('load', function () { grids.forEach(packGrid); });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { grids.forEach(schedulePack); });
+  }
+
+  /* "+20 More" Paginated Showcase Loader */
+  var moreBtn = document.getElementById('nxLoadMoreBtn');
+  var moreWrap = document.getElementById('nxMoreWrap');
+  var latestGrid = document.getElementById('nxLatestGrid');
+  if (moreBtn && latestGrid) {
+    var loadingMore = false;
+    var defaultLabel = (moreBtn.querySelector('.nx-more-label') || {}).textContent || 'More';
+
+    function addSkeletons(count) {
+      var list = [];
+      for (var s = 0; s < count; s++) {
+        var sk = document.createElement('div');
+        sk.className = 'nx-bento-skeleton';
+        sk.setAttribute('aria-hidden', 'true');
+        sk.innerHTML = '<div class="nx-bento-sk-card"><div class="nx-bento-sk-thumb"></div><div class="nx-bento-sk-lines"><span></span><span></span><span></span></div></div>';
+        latestGrid.appendChild(sk);
+        list.push(sk);
+      }
+      packGrid(latestGrid);
+      return list;
+    }
+
+    moreBtn.addEventListener('click', function () {
+      if (loadingMore || moreBtn.disabled) return;
+      var apiUrl = moreBtn.getAttribute('data-url');
+      var offset = parseInt(moreBtn.getAttribute('data-offset') || '20', 10);
+      var limit = parseInt(moreBtn.getAttribute('data-limit') || '20', 10);
+      if (!apiUrl) return;
+
+      loadingMore = true;
+      moreBtn.disabled = true;
+      moreBtn.classList.add('is-more-loading');
+      moreBtn.setAttribute('aria-busy', 'true');
+      var lbl = moreBtn.querySelector('.nx-more-label');
+      if (lbl) lbl.textContent = moreBtn.getAttribute('data-loading-text') || 'Loading…';
+
+      var skels = addSkeletons(window.innerWidth < 640 ? 2 : 3);
+      var sep = apiUrl.indexOf('?') === -1 ? '?' : '&';
+
+      fetch(apiUrl + sep + 'offset=' + encodeURIComponent(offset) + '&limit=' + encodeURIComponent(limit), {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        skels.forEach(function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+        if (data && data.html) {
+          var tmp = document.createElement('div');
+          tmp.innerHTML = data.html;
+          var added = [];
+          while (tmp.firstElementChild) {
+            var node = tmp.firstElementChild;
+            node.classList.add('nx-bento-enter');
+            latestGrid.appendChild(node);
+            added.push(node);
+          }
+          observeItems(latestGrid, added);
+          packGrid(latestGrid);
+          setTimeout(function () { packGrid(latestGrid); }, 120);
+        }
+        if (data && typeof data.next_offset === 'number') {
+          moreBtn.setAttribute('data-offset', String(data.next_offset));
+        }
+        if (!data || !data.has_more || !data.count) {
+          if (moreWrap && moreWrap.parentNode) {
+            moreWrap.parentNode.removeChild(moreWrap);
+          } else {
+            moreBtn.hidden = true;
+          }
+          return;
+        }
+        loadingMore = false;
+        moreBtn.disabled = false;
+        moreBtn.classList.remove('is-more-loading');
+        moreBtn.removeAttribute('aria-busy');
+        if (lbl) lbl.textContent = defaultLabel;
+      })
+      .catch(function () {
+        skels.forEach(function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+        packGrid(latestGrid);
+        loadingMore = false;
+        moreBtn.disabled = false;
+        moreBtn.classList.remove('is-more-loading');
+        moreBtn.removeAttribute('aria-busy');
+        if (lbl) lbl.textContent = defaultLabel;
+      });
+    });
+  }
 })();

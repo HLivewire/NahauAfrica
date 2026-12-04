@@ -2212,8 +2212,38 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     pointer-events: none !important;
     cursor: progress !important;
 }
-.is-loading > *:not(.nx-spin):not(.nx-wt-spinner) {
+.is-loading:not(.nh-rd-link--logout):not(.nahau-login-btn) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner) {
     opacity: 0 !important;
+}
+/* Full-screen dimmed opacity busy overlay (logout / saving, matching dashboard) */
+.nx-busy {
+    position: fixed;
+    inset: 0;
+    z-index: 100050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    background: rgba(15, 23, 42, 0.52);
+    color: #ffffff;
+    font-family: 'DM Sans', 'Jost', system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    backdrop-filter: blur(2.5px);
+    -webkit-backdrop-filter: blur(2.5px);
+}
+.nx-busy.on {
+    display: flex;
+}
+.nx-busy i {
+    display: block;
+    width: 40px;
+    height: 40px;
+    border: 4px solid rgba(255, 255, 255, 0.30);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: nxSpin 0.7s linear infinite;
 }
 .nx-spin {
     position: absolute;
@@ -3187,7 +3217,15 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     background: #F8F7F3 !important;
     padding: 68px 0 78px !important;
     position: relative;
+    z-index: 1;
+    isolation: isolate;
     overflow: visible;
+}
+/* Ensure sticky header always stays cleanly above page sections and card paperclips */
+header,
+.maan-manu-bar,
+.theme-broadcast .maan-manu-bar {
+    z-index: 1030 !important;
 }
 .nx-sections-sec .nx-h2 {
     font-family: var(--nx-serif, 'Playfair Display', Georgia, serif);
@@ -3472,6 +3510,325 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     outline: 2px solid #8C252E;
     outline-offset: 3px;
 }
+/* ==========================================================================
+   African Heroes Portrait Card (Matches Fiction Card Font & Social Strip)
+   ========================================================================== */
+.nx-fiction-card.nx-hero-card {
+    padding: 0 !important;
+    overflow: hidden;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+.nx-hc-portrait {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 4.35;
+    overflow: hidden;
+    background: #111827;
+    position: relative;
+    text-decoration: none;
+}
+.nx-hc-portrait img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center 18% !important;
+    display: block;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nx-hero-card:hover .nx-hc-portrait img {
+    transform: scale(1.03);
+}
+.nx-hc-portrait-fallback {
+    padding: 24px 18px;
+}
+.nx-hc-portrait-fallback b {
+    font-size: 16px;
+}
+.nx-hc-body {
+    padding: 14px 16px 15px;
+    display: flex;
+    flex-direction: column;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+.nx-hc-eyebrow {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #B91C1C;
+    margin: 0 0 5px 0;
+    line-height: 1.3;
+}
+.nx-hero-card .nx-fc-title,
+.nx-hero-card .nx-fc-author-text,
+.nx-hero-card .nx-fc-voters,
+.nx-hero-card .nx-fc-description,
+.nx-hero-card .nx-fc-footer-text {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+
+/* ==========================================================================
+   Hero Carousel v4: Smooth Crossfade + Alternating Ken Burns Zoom-In/Zoom-Out,
+   Strict Text/Portrait Boundary & Read More Spinner
+   ========================================================================== */
+@keyframes nxKbZoomIn {
+    0% { transform: scale(1) translate3d(0, 0, 0); }
+    100% { transform: scale(1.13) translate3d(-1.4%, -1%, 0); }
+}
+@keyframes nxKbZoomOut {
+    0% { transform: scale(1.13) translate3d(1.4%, -1%, 0); }
+    100% { transform: scale(1) translate3d(0, 0, 0); }
+}
+.nx .nx-xs-stage {
+    height: clamp(470px, 44vw, 600px);
+    background: #232427;
+}
+/* Smooth cinematic crossfade between slides (no hard clip-path curtain wipe) */
+.nx .nx-xs {
+    opacity: 0;
+    visibility: hidden;
+    z-index: 0;
+    pointer-events: none;
+    transition: opacity 1.15s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 1.15s;
+}
+.nx .nx-xs.is-prev {
+    opacity: 1;
+    visibility: visible;
+    z-index: 1;
+    pointer-events: none;
+    transition: none;
+}
+.nx .nx-xs.is-active {
+    opacity: 1;
+    visibility: visible;
+    z-index: 2;
+    pointer-events: auto;
+    transition: opacity 1.15s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0s;
+}
+.nx .nx-xs-panel,
+.nx .nx-xs-photo {
+    clip-path: none !important;
+    transition: none !important;
+}
+.nx .nx-xs-copy {
+    left: max(var(--xl), 92px);
+    width: min(42%, 500px);
+    max-width: calc(54% - max(var(--xl), 92px) - 16px);
+    z-index: 4;
+}
+.nx .nx-xs.is-active .nx-xs-copy {
+    opacity: 1;
+    translate: 0 -50%;
+    transition: opacity 0.75s ease 0.25s, translate 0.75s ease 0.25s;
+}
+.nx .nx-xs-copy h2 {
+    font-size: clamp(34px, 4.2vw, 62px);
+    line-height: 1.06;
+}
+.nx .nx-xs-photo {
+    left: 56% !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    overflow: hidden !important;
+    background: var(--pc);
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    z-index: 2;
+}
+.nx .nx-xs-photo img {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    object-fit: cover !important;
+    object-position: center 15% !important;
+    display: block;
+    transform-origin: center 22% !important;
+    will-change: transform;
+}
+/* Alternating slow zoom-in (odd slides) and slow zoom-out (even slides) */
+.nx .nx-xs:nth-child(odd).is-active .nx-xs-photo img,
+.nx .nx-xs:nth-child(odd).is-prev .nx-xs-photo img {
+    animation: nxKbZoomIn 8.5s ease-out forwards !important;
+}
+.nx .nx-xs:nth-child(even).is-active .nx-xs-photo img,
+.nx .nx-xs:nth-child(even).is-prev .nx-xs-photo img {
+    animation: nxKbZoomOut 8.5s ease-out forwards !important;
+}
+.nx .nx-xs-band-in.is-navigating .nx-xs-photo img {
+    animation-play-state: paused !important;
+}
+.nx .nx-xs-band-in.is-navigating .nx-xs-arrow {
+    opacity: 0.45;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .nx .nx-xs,
+    .nx .nx-xs.is-active,
+    .nx .nx-xs.is-prev {
+        transition: none !important;
+    }
+    .nx .nx-xs:nth-child(odd).is-active .nx-xs-photo img,
+    .nx .nx-xs:nth-child(odd).is-prev .nx-xs-photo img,
+    .nx .nx-xs:nth-child(even).is-active .nx-xs-photo img,
+    .nx .nx-xs:nth-child(even).is-prev .nx-xs-photo img {
+        animation: none !important;
+    }
+}
+/* Crisp visible spinner inside Read More button's red icon circle on click */
+.nx .nx-xs-btn.is-xs-loading {
+    opacity: 0.88;
+    pointer-events: none;
+    cursor: progress;
+}
+.nx .nx-xs-btn.is-xs-loading i {
+    transform: none !important;
+}
+.nx .nx-xs-btn.is-xs-loading i::before {
+    width: 18px !important;
+    height: 18px !important;
+    background: transparent !important;
+    -webkit-mask: none !important;
+    mask: none !important;
+    border: 2.5px solid rgba(255, 255, 255, 0.35) !important;
+    border-top-color: #ffffff !important;
+    border-radius: 50% !important;
+    transform: none !important;
+    animation: nxSpin 0.65s linear infinite !important;
+}
+@media (max-width: 1024px) and (min-width: 768px) {
+    .nx .nx-xs-copy {
+        left: 88px;
+        width: calc(52% - 102px);
+        max-width: calc(52% - 102px);
+    }
+    .nx .nx-xs-photo {
+        left: 53% !important;
+    }
+}
+@media (max-width: 767px) {
+    .nx .nx-xs-stage {
+        height: 670px !important;
+    }
+    .nx .nx-xs-photo {
+        left: 0 !important;
+        right: 0 !important;
+        top: 0 !important;
+        bottom: auto !important;
+        height: 330px !important;
+        border-left: 0 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .nx .nx-xs-photo img {
+        object-fit: cover !important;
+        object-position: center 16% !important;
+    }
+    .nx .nx-xs-copy {
+        left: 20px !important;
+        right: 20px !important;
+        width: auto !important;
+        max-width: none !important;
+        top: 352px !important;
+        translate: 0 18px;
+    }
+    .nx .nx-xs.is-active .nx-xs-copy {
+        translate: 0 0;
+    }
+    .nx .nx-xs-copy h2 {
+        font-size: 32px !important;
+    }
+    .nx .nx-xs-sum {
+        font-size: 16px !important;
+        margin: 12px 0 20px !important;
+        -webkit-line-clamp: 4;
+    }
+    .nx .nx-xs-arrow {
+        top: 165px !important;
+    }
+}
+
+/* ==========================================================================
+   Footer Responsive Arrangement Across All Screen Sizes
+   ========================================================================== */
+.nx.nx-footer {
+    padding: 58px 0 28px;
+}
+.nx.nx-footer .cols {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr 1fr;
+    gap: 40px 44px;
+    align-items: start;
+    margin-bottom: 38px;
+}
+.nx.nx-footer .nx-footer-brand {
+    max-width: 360px;
+}
+.nx.nx-footer .nx-footer-desc {
+    line-height: 1.6;
+    font-size: 15px;
+    margin: 0;
+}
+.nx.nx-footer .nx-footer-col ul {
+    display: grid;
+    gap: 10px;
+}
+.nx.nx-footer .nx-footer-col a {
+    font-size: 15px;
+    line-height: 1.4;
+}
+.nx.nx-footer .bottom {
+    border-top: 1px solid #2E2E2E;
+    padding-top: 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px 24px;
+    flex-wrap: wrap;
+}
+.nx.nx-footer .bottom ul {
+    display: flex;
+    align-items: center;
+    gap: 12px 22px;
+    flex-wrap: wrap;
+}
+@media (max-width: 991.98px) {
+    .nx.nx-footer .cols {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 32px 28px;
+    }
+    .nx.nx-footer .nx-footer-brand {
+        grid-column: 1 / -1;
+        max-width: 480px;
+    }
+}
+@media (max-width: 575.98px) {
+    .nx.nx-footer {
+        padding: 44px 0 26px;
+    }
+    .nx.nx-footer .cols {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 28px 20px;
+        margin-bottom: 28px;
+    }
+    .nx.nx-footer .nx-footer-brand {
+        grid-column: 1 / -1;
+    }
+    .nx.nx-footer .bottom {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    .nx.nx-footer .bottom ul {
+        gap: 10px 18px;
+    }
+}
+@media (max-width: 340px) {
+    .nx.nx-footer .cols {
+        grid-template-columns: 1fr !important;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
     .nx-paper-sheet,
     .nx-paper-front,
@@ -3480,5 +3837,204 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     .nx-paper-watermark {
         transition: none !important;
         transform: none !important;
+    }
+}
+
+/* ==========================================================================
+   Latest Stories Showcase: Bento / Asymmetric Masonry Grid, Category Badges
+   & Paginated "+20 More" Loader
+   ========================================================================== */
+.nx-latest-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.nx-latest-head .nx-h2 {
+    margin: 0;
+}
+
+/* Mobile-first: clean 1-column stack with zero horizontal overflow */
+.nx-bento-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    width: 100%;
+    max-width: 100%;
+    align-items: start;
+}
+.nx-bento-item,
+.nx-bento-skeleton {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+.nx-bento-item > .nx-fiction-card {
+    height: auto !important;
+    min-height: 0 !important;
+}
+
+/* Tablet (2 columns) & Desktop (3 columns): dense asymmetric Bento Masonry */
+@media (min-width: 640px) {
+    .nx-bento-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 20px;
+        row-gap: 0;
+        grid-auto-rows: 8px;
+        grid-auto-flow: dense;
+    }
+    .nx-bento-item,
+    .nx-bento-skeleton {
+        padding-bottom: 22px;
+    }
+}
+@media (min-width: 1024px) {
+    .nx-bento-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 22px;
+        row-gap: 0;
+        grid-auto-rows: 8px;
+        grid-auto-flow: dense;
+    }
+}
+
+/* Subtle entrance animation for dynamically appended "+20 More" cards */
+@keyframes nxBentoFadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.nx-bento-enter {
+    animation: nxBentoFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Category badges on Fiction & Relationships cards */
+.nx-fc-cat-badge {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 5px;
+    line-height: 1.4;
+}
+.nx-fc-cat-badge--fiction {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+.nx-fc-cat-badge--relationships {
+    background: #FDF2F8;
+    color: #9D174D;
+    border: 1px solid #FBCFE8;
+}
+
+/* "More" Pagination Button + Loading Spinner */
+.nx-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 28px;
+}
+.nx-more-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 170px;
+    height: 48px;
+    padding: 0 32px;
+    border-radius: 999px;
+    border: 1.5px solid #111827;
+    background: #111827;
+    color: #FFFFFF;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: 0 4px 14px rgba(17, 24, 39, 0.14);
+}
+.nx-more-btn:hover:not(:disabled) {
+    background: #E60000;
+    border-color: #E60000;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(230, 0, 0, 0.22);
+}
+.nx-more-btn:focus-visible {
+    outline: 3px solid #E60000;
+    outline-offset: 3px;
+}
+.nx-more-btn:disabled,
+.nx-more-btn.is-more-loading {
+    opacity: 0.78;
+    cursor: progress;
+    pointer-events: none;
+}
+.nx-more-spin {
+    display: none;
+    width: 17px;
+    height: 17px;
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #FFFFFF;
+    border-radius: 50%;
+    animation: nxSpin 0.65s linear infinite;
+    flex-shrink: 0;
+}
+.nx-more-btn.is-more-loading .nx-more-spin {
+    display: inline-block;
+}
+
+/* Shimmer loading skeleton cards while "+20 More" fetches */
+@keyframes nxShimmer {
+    0% { background-position: -220px 0; }
+    100% { background-position: 220px 0; }
+}
+.nx-bento-sk-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+.nx-bento-sk-thumb {
+    width: 84px;
+    height: 118px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    background: linear-gradient(90deg, #F3F4F6 25%, #E5E7EB 50%, #F3F4F6 75%);
+    background-size: 440px 100%;
+    animation: nxShimmer 1.2s ease-in-out infinite;
+}
+.nx-bento-sk-lines {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 4px;
+}
+.nx-bento-sk-lines span {
+    display: block;
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #F3F4F6 25%, #E5E7EB 50%, #F3F4F6 75%);
+    background-size: 440px 100%;
+    animation: nxShimmer 1.2s ease-in-out infinite;
+}
+.nx-bento-sk-lines span:nth-child(1) { width: 78%; height: 15px; }
+.nx-bento-sk-lines span:nth-child(2) { width: 52%; }
+.nx-bento-sk-lines span:nth-child(3) { width: 92%; height: 34px; }
+@media (prefers-reduced-motion: reduce) {
+    .nx-bento-enter,
+    .nx-bento-sk-thumb,
+    .nx-bento-sk-lines span {
+        animation: none !important;
     }
 }

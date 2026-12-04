@@ -74,7 +74,7 @@
 
         <!-- Logout with premium icon & loading spinner -->
         <div class="nh-rd-footer">
-            <a href="{{ route('signout') }}" class="nh-rd-link nh-rd-link--logout" id="nhReaderLogoutLink" role="menuitem" data-busy="{{ __('Signing out…') }}">
+            <a href="{{ route('signout') }}" class="nh-rd-link nh-rd-link--logout" id="nhReaderLogoutLink" role="menuitem" data-busy="{{ __('Signing out…') }}" data-no-spin>
                 <span class="nh-rd-link-icon nh-rd-icon--logout">
                     <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
                 </span>
@@ -328,28 +328,71 @@
 .nh-rd-footer {
     padding: 2px 0 0;
 }
-.nh-rd-link--logout {
-    color: #DC2626;
+.nh-rd-link--logout,
+.nh-rd-link--logout:visited,
+.nh-rd-link--logout:active,
+.nh-rd-link--logout:focus {
+    color: #DC2626 !important;
+    background: transparent;
     position: relative;
 }
+.nh-rd-link--logout .nh-rd-link-text {
+    color: #DC2626 !important;
+    opacity: 1 !important;
+}
+.nh-rd-link--logout .nh-rd-icon--logout {
+    background: #FEF2F2 !important;
+    color: #DC2626 !important;
+    opacity: 1 !important;
+}
+.nh-rd-link--logout .nh-rd-icon--logout i {
+    color: #DC2626 !important;
+}
 .nh-rd-link--logout:hover {
-    background: #FEF2F2;
-    color: #B91C1C;
+    background: #FEF2F2 !important;
+    color: #B91C1C !important;
+}
+.nh-rd-link--logout:hover .nh-rd-link-text {
+    color: #B91C1C !important;
+}
+.nh-rd-link--logout:hover .nh-rd-icon--logout {
+    background: #DC2626 !important;
+    color: #ffffff !important;
+}
+.nh-rd-link--logout:hover .nh-rd-icon--logout i {
+    color: #ffffff !important;
+}
+.nh-rd-link--logout.is-loading {
+    background: #FEF2F2 !important;
+    opacity: 0.78 !important;
+    pointer-events: none !important;
+}
+.nh-rd-link--logout.is-loading > * {
+    opacity: 1 !important;
+}
+.nh-rd-link--logout.is-loading .nh-rd-icon--logout {
+    background: #FEE2E2 !important;
+    color: #DC2626 !important;
+}
+.nh-rd-link--logout.is-loading .nh-rd-icon--logout i,
+.nh-rd-link--logout.is-loading .nh-rd-link-text {
+    color: #DC2626 !important;
 }
 
 /* Logout spinner inside the link */
 .nh-rd-spinner {
     display: none;
-    width: 14px;
-    height: 14px;
-    border: 2px solid rgba(220, 38, 38, 0.25);
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(220, 38, 38, 0.28);
     border-top-color: #DC2626;
     border-radius: 50%;
-    animation: nh-rd-spin 0.6s linear infinite;
+    animation: nh-rd-spin 0.65s linear infinite;
     margin-left: auto;
+    flex-shrink: 0;
 }
 .nh-rd-link--logout.is-loading .nh-rd-spinner {
-    display: inline-block;
+    display: inline-block !important;
 }
 @keyframes nh-rd-spin {
     to { transform: rotate(360deg); }
@@ -404,14 +447,17 @@
         }
     });
 
-    // Logout spinner and screen overlay
+    // Logout spinner and dimmed opacity screen overlay (matches Dashboard logout)
     document.addEventListener('click', function(e) {
         var logout = e.target.closest('#nhReaderLogoutLink');
         if (logout) {
             logout.classList.add('is-loading');
+            var busyText = logout.getAttribute('data-busy') || 'Signing out…';
+            var textEl = logout.querySelector('.nh-rd-link-text');
+            if (textEl) textEl.textContent = busyText;
             var o = document.querySelector('.nx-busy') || document.body.appendChild(Object.assign(document.createElement('div'), { className: 'nx-busy', innerHTML: '<i></i><span></span>' }));
             o.setAttribute('role', 'status');
-            o.querySelector('span').textContent = logout.getAttribute('data-busy') || 'Signing out…';
+            o.querySelector('span').textContent = busyText;
             o.classList.add('on');
         }
     });

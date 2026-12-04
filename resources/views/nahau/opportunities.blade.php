@@ -24,6 +24,21 @@
             @endforeach
         </div>
         <div id="nx-opp-results" aria-live="polite">@include('nahau.partials.opportunity_list')</div>
+
+        @if(isset($jobStories) && $jobStories->isNotEmpty())
+        <div class="nx-jobs-stories-block" style="margin-top:46px;padding-top:34px;border-top:1px solid #E5E7EB">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:20px">
+                <h2 class="nx-h2" style="margin:0;font-size:clamp(22px,2.4vw,28px)">{{ __('Working-life & Career Stories') }}</h2>
+                <a class="nx-link" href="{{ nroute('jobs-careers') }}?view=stories">{{ __('See all job stories') }} →</a>
+            </div>
+            <div class="nx-grid nx-grid--3">
+                @foreach($jobStories as $s)
+                    @include('nahau.partials.card')
+                @endforeach
+            </div>
+        </div>
+        @endif
+
         <div class="nx-employer" id="employer">
             <div><h3 style="font-size:26px;margin-bottom:6px">{{ __('Hiring or offering training?') }}</h3><p style="color:#4A4A4A">{{ __('Share a genuine opportunity. We verify every advert before it goes live.') }}</p></div>
             <button class="nx-btn nx-btn--dark" type="button" data-nx-toggle="#nx-opp-form" aria-expanded="{{ $errors->any() || session('nahau_opp_ok') ? 'true':'false' }}">{{ __('Submit an opportunity') }}</button>

@@ -3,7 +3,7 @@
 namespace App\Models;
 
 
-use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
+use App\Notifications\NahauResetPasswordNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -35,7 +35,7 @@ class Maanuser extends Authenticatable
 
     public function sendPasswordResetNotification($token)
     {
-        // Uses the named route password.reset (see routes/web.php), so it follows APP_URL / the request host.
-        $this->notify(new ResetPasswordNotification($token));
+        $returnTo = session('nahau_reset_return_to');
+        $this->notify(new NahauResetPasswordNotification($token, is_string($returnTo) ? $returnTo : null));
     }
 }
