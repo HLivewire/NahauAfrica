@@ -207,7 +207,7 @@ class SignupController extends Controller
             $lockedPending->delete();
         });
 
-        $request->session()->forget(['nahau_verify_email', 'url.intended']);
+        $request->session()->forget('nahau_verify_email');
 
         $successMsg = __('Email verified! Enter your password to sign in.');
         return $this->verifySuccess($request, $normalizedEmail, $successMsg);

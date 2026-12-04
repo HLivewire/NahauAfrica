@@ -84,13 +84,20 @@
     } else {
       drawer.classList.remove('as-modal');
     }
-    if (returnUrl) {
-      activeReturnUrl = returnUrl;
+    var resolvedReturn = returnUrl || '';
+    if (!resolvedReturn && !/\/(signin|signup|login|reset-password|forgot-password)(\/|$)/i.test(window.location.pathname)) {
+      resolvedReturn = window.location.href;
+    }
+    if (resolvedReturn) {
+      activeReturnUrl = resolvedReturn;
       drawer.querySelectorAll('input[name="return_to"]').forEach(function (inp) {
-        inp.value = returnUrl;
+        inp.value = resolvedReturn;
       });
-    } else if (!asModal) {
-      activeReturnUrl = '';
+      drawer.querySelectorAll('a.nahau-google').forEach(function (lnk) {
+        var base = lnk.getAttribute('data-base-href') || lnk.getAttribute('href').split('?')[0];
+        lnk.setAttribute('data-base-href', base);
+        lnk.setAttribute('href', base + '?return_to=' + encodeURIComponent(resolvedReturn));
+      });
     }
     drawer.style.setProperty('--d', '.18s');
     drawer.classList.add('is-open');

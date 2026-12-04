@@ -35,11 +35,12 @@ class NahauDrawerTest extends TestCase
             $this->assertStringContainsString($needle, $html);
         }
 
-        // Phone input must NOT be in the registration drawer, no "Already member?" in register, no "Editorial standards" in footer
+        // Phone input must NOT be in the registration drawer, no "Already member?" in register, no "Editorial standards" in footer, no pink category badge on fiction cards
         $this->assertStringNotContainsString('id="nrPhone"', $html);
         $this->assertStringNotContainsString('Already member?', $html);
         $this->assertStringNotContainsString('Editorial standards', $html);
         $this->assertStringNotContainsString('See all stories', $html);
+        $this->assertStringNotContainsString('nx-fc-cat-badge', $html);
         // Clean "Log in" link at the bottom of the register panel
         $this->assertMatchesRegularExpression('/data-panel="register".*?data-nahau-panel="login">Log in<\/a>/s', $html);
 
@@ -132,11 +133,21 @@ class NahauDrawerTest extends TestCase
         $this->assertSame('Amina', $user->first_name);
         $this->assertSame('Juma', $user->last_name);
 
-        // 5. Logging in with pre-filled email + password redirects directly to reader dashboard
-        $this->post('/signin', [
+        // 5. Logging in from homepage redirects back to homepage (NOT dashboard)
+        $this->from('/')->post('/signin', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('account.dashboard'));
+        ])->assertRedirect('/');
+
+        $this->assertAuthenticatedAs($user, 'maanuser');
+
+        // 6. Logging in after clicking "Start reading" redirects straight to the reading page
+        auth('maanuser')->logout();
+        $this->from('/fiction')->post('/signin', [
+            'email' => $email,
+            'password' => $password,
+            'return_to' => '/read/sample-story',
+        ])->assertRedirect('/read/sample-story');
 
         $this->assertAuthenticatedAs($user, 'maanuser');
 

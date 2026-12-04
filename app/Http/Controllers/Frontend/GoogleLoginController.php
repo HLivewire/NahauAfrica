@@ -35,6 +35,14 @@ class GoogleLoginController extends Controller
                 ->with(['message' => __('Google sign-in is not available yet. Please use your email and password.'), 'type' => 'warning']);
         }
 
+        $returnTo = trim((string) (request()->query('return_to') ?: url()->previous()));
+        if ($returnTo !== '' && ! preg_match('#/(signin|signup|login|logout|reset-password|forgot-password|auth/google)#i', $returnTo)) {
+            $host = parse_url($returnTo, PHP_URL_HOST);
+            if (str_starts_with($returnTo, '/') || ($host && strtolower($host) === strtolower(request()->getHost()))) {
+                request()->session()->put('url.intended', $returnTo);
+            }
+        }
+
         return $this->driver()->redirect();
     }
 
@@ -68,6 +76,6 @@ class GoogleLoginController extends Controller
         Auth::guard('maanuser')->login($user);
         request()->session()->regenerate();
 
-        return redirect()->intended(route('maanuser.index'));
+        return redirect()->intended(route('home'));
     }
 }

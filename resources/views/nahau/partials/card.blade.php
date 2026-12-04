@@ -179,9 +179,6 @@
 
                 {{-- Book Information --}}
                 <div class="nx-fc-content">
-                    <div class="nx-fc-cat-badge nx-fc-cat-badge--{{ $sec }}">
-                        {{ nsection($sec, 'name') }}@if($formatText) · {{ __($formatText) }}@endif
-                    </div>
                     <div class="nx-fc-header">
                         <a href="{{ $bookUrl }}" class="nx-fc-title" @if(($s->language ?? 'en') !== nlocale()) hreflang="{{ $s->language }}" @endif>
                             {{ $cardTitle }}

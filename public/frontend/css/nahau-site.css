@@ -3628,9 +3628,13 @@ header,
         animation: none !important;
     }
 }
-/* Crisp visible spinner inside Read More button's red icon circle on click */
+/* Crisp visible rotating spinner inside Read More button's red icon circle on click */
+@keyframes nxXsSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
 .nx .nx-xs-btn.is-xs-loading {
-    opacity: 0.88;
+    opacity: 0.9;
     pointer-events: none;
     cursor: progress;
 }
@@ -3638,16 +3642,21 @@ header,
     transform: none !important;
 }
 .nx .nx-xs-btn.is-xs-loading i::before {
-    width: 18px !important;
-    height: 18px !important;
+    content: '' !important;
+    display: block !important;
+    width: 19px !important;
+    height: 19px !important;
+    box-sizing: border-box !important;
     background: transparent !important;
     -webkit-mask: none !important;
+    -webkit-mask-image: none !important;
     mask: none !important;
+    mask-image: none !important;
     border: 2.5px solid rgba(255, 255, 255, 0.35) !important;
     border-top-color: #ffffff !important;
     border-radius: 50% !important;
-    transform: none !important;
-    animation: nxSpin 0.65s linear infinite !important;
+    animation: nxXsSpin 0.65s linear infinite !important;
+    will-change: transform;
 }
 @media (max-width: 1024px) and (min-width: 768px) {
     .nx .nx-xs-copy {

@@ -460,21 +460,26 @@
   if (pv) pv.addEventListener('click', function () { if (locked) return; show(i - 1); start(); });
   if (nx) nx.addEventListener('click', function () { if (locked) return; show(i + 1); start(); });
 
-  // Clicking "Read more" / "Read the book": immediately freeze carousel, show spinner in button, redirect to story
+  // Clicking "Read more" / "Read the book": immediately freeze carousel, spin loader in button, then redirect
   root.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('a.nx-xs-btn');
     if (!btn || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     var url = btn.getAttribute('href');
     if (!url || url.charAt(0) === '#') return;
     e.preventDefault();
+    if (btn.classList.contains('is-xs-loading')) return;
     locked = true;
     stop();
     root.classList.add('is-navigating');
     btn.classList.add('is-xs-loading');
     btn.setAttribute('aria-busy', 'true');
-    setTimeout(function () {
-      window.location.href = url;
-    }, 120);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          window.location.href = url;
+        }, 140);
+      });
+    });
   });
 
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; start(); }, { threshold: 0.25 }).observe(root);

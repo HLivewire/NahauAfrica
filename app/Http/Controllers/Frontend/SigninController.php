@@ -14,7 +14,7 @@ class SigninController extends Controller
     {
         $email = strtolower(trim((string) $request->input('email')));
         $password = (string) $request->input('password');
-        $returnUrl = $request->input('return_to') ?: session()->pull('url.intended');
+        $returnUrl = $this->resolveReturnUrl($request);
 
         // Staff (admin / super admin / editors / writers) sign in first and go straight to modern dashboard.
         $staff = \App\Models\User::where('email', $email)->first();
@@ -32,10 +32,7 @@ class SigninController extends Controller
         if (Auth::guard('maanuser')->attempt($credentials)) {
             $request->session()->regenerate();
             Session::flash('message', 'Welcome back to Nahau Africa!');
-            if ($returnUrl) {
-                return redirect($returnUrl);
-            }
-            return redirect()->intended(route('account.dashboard'));
+            return redirect($returnUrl ?: route('home'));
         }
 
         // If the user started registering but hasn't verified their 6-digit email OTP yet, guide them back to Verify.
@@ -61,5 +58,49 @@ class SigninController extends Controller
         request()->session()->invalidate();
         request()->session()->regenerateToken();
         return redirect('/')->with('message', 'Umetoka kwa usalama. Karibu tena!')->with('type', 'success');
+    }
+
+    private function resolveReturnUrl(Request $request): ?string
+    {
+        $candidates = [
+            $request->input('return_to'),
+            session()->pull('url.intended'),
+            url()->previous(),
+        ];
+
+        $allowedHosts = array_filter([
+            strtolower($request->getHost()),
+            strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST)),
+        ]);
+
+        foreach ($candidates as $raw) {
+            $url = trim((string) $raw);
+            if ($url === '') {
+                continue;
+            }
+            $path = $url;
+            $query = '';
+            $frag = '';
+            if (! str_starts_with($url, '/')) {
+                $parsed = parse_url($url);
+                if (! is_array($parsed) || empty($parsed['host']) || ! in_array(strtolower($parsed['host']), $allowedHosts, true)) {
+                    continue;
+                }
+                $path = $parsed['path'] ?? '/';
+                $query = isset($parsed['query']) ? ('?' . $parsed['query']) : '';
+                $frag = isset($parsed['fragment']) ? ('#' . $parsed['fragment']) : '';
+            } elseif (str_starts_with($url, '//')) {
+                continue;
+            }
+
+            $cleanPath = '/' . ltrim((string) parse_url($path, PHP_URL_PATH), '/');
+            if (preg_match('#^/(signin|signup|login|logout|signout|forgot-password|reset-password|auth/google)(/|$)#i', $cleanPath)) {
+                continue;
+            }
+
+            return str_starts_with($url, '/') ? $url : ($path . $query . $frag);
+        }
+
+        return null;
     }
 }
