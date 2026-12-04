@@ -121,6 +121,12 @@ class NahauAdminController extends Controller
         $d = $this->def($res);
         $q = $d['model']::query();
 
+        if ($res === 'carousel') {
+            $rows = \App\Models\NahauSlide::with('hero')->orderBy('slot')->orderByDesc('id')->paginate(15);
+
+            return view('nahau-admin.carousel', compact('d', 'res', 'rows'));
+        }
+
         if (\App\Nahau\Panel::isAdmin()) {
             if ($res === 'opportunities') {
                 $rows = $q->orderByDesc('id')->paginate(25);
@@ -264,6 +270,138 @@ class NahauAdminController extends Controller
         return redirect()->route('admin.nahau.index', 'authors')->with('success', $msg);
     }
 
+    /** Deduplicated story/hero options for the full-page Carousel Studio. */
+    protected function carouselOptions(): array
+    {
+        $heroModels = \App\Models\NahauHero::orderBy('name')->get();
+        $linkedHeroNewsIds = $heroModels->pluck('news_id')->filter()->map(fn ($id) => (int) $id)->all();
+
+        $heroes = $heroModels->map(fn ($h) => [
+            'key' => 'hero:' . $h->id,
+            'label' => $h->name . ($h->active ? '' : ' (inactive)'),
+        ])->values()->all();
+
+        // Also include African Hero stories written in Story Studio / News that don't have a nahau_heroes row
+        $extraHeroStories = News::query()
+            ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
+            ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
+            ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+            ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+            ->where('newscategories.slug', 'african-heroes')
+            ->when(! empty($linkedHeroNewsIds), fn ($q) => $q->whereNotIn('news.id', $linkedHeroNewsIds))
+            ->where(function ($w) {
+                $w->whereNull('m.series_id')
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+            })
+            ->select('news.id', 'news.title', 'ser.title as series_title')
+            ->orderByDesc('news.id')
+            ->get();
+
+        foreach ($extraHeroStories as $eh) {
+            $heroes[] = [
+                'key' => 'news:' . $eh->id,
+                'label' => ($eh->series_title ?: $eh->title) . ' (African Heroes)',
+            ];
+        }
+
+        // All Fiction & Relationships stories (one entry per book/story, never duplicate chapters)
+        $stories = News::query()
+            ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
+            ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
+            ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+            ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+            ->whereIn('newscategories.slug', ['fiction', 'relationships'])
+            ->where(function ($w) {
+                $w->whereNull('m.series_id')
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+            })
+            ->select('news.id', 'news.title', 'ser.title as series_title', 'newscategories.slug as section_slug')
+            ->orderByDesc('news.id')
+            ->get()
+            ->map(fn ($st) => [
+                'id' => $st->id,
+                'label' => ($st->series_title ?: $st->title) . ' (' . ($st->section_slug === 'relationships' ? 'Relationships' : 'Fiction') . ')',
+            ])
+            ->values()
+            ->all();
+
+        return ['heroes' => $heroes, 'stories' => $stories];
+    }
+
+    protected function saveCarousel(Request $r, \App\Models\NahauSlide $row)
+    {
+        $d = $r->validate([
+            'kind' => 'required|in:hero,book',
+            'hero_target' => 'required_if:kind,hero|nullable|string|max:40',
+            'news_id' => 'required_if:kind,book|nullable|integer|exists:news,id',
+            'kicker' => 'nullable|string|max:60',
+            'headline' => 'nullable|string|max:160',
+            'summary' => 'nullable|string|max:320',
+            'color' => 'nullable|in:dark,cream,gray',
+            'image' => 'nullable|image|max:4096',
+            'days' => 'required|integer|min:4|max:365',
+        ], [
+            'days.min' => 'A slide must stay at least 4 days.',
+            'hero_target.required_if' => 'Please choose an African Hero story.',
+            'news_id.required_if' => 'Please choose a Fiction or Relationships story.',
+        ]);
+
+        $heroId = null;
+        $newsId = null;
+
+        if ($d['kind'] === 'hero') {
+            $target = (string) ($d['hero_target'] ?? '');
+            if (str_starts_with($target, 'hero:')) {
+                $hid = (int) substr($target, 5);
+                abort_unless(\App\Models\NahauHero::whereKey($hid)->exists(), 422);
+                $heroId = $hid;
+            } elseif (str_starts_with($target, 'news:')) {
+                $nid = (int) substr($target, 5);
+                abort_unless(News::whereKey($nid)->exists(), 422);
+                $newsId = $nid;
+            } else {
+                return back()->withInput()->withErrors(['hero_target' => 'Please choose a valid African Hero story.']);
+            }
+        } else {
+            $newsId = (int) $d['news_id'];
+        }
+
+        $payload = [
+            'kind' => $d['kind'],
+            'hero_id' => $heroId,
+            'news_id' => $newsId,
+            'kicker' => $d['kind'] === 'book' ? (trim((string) ($d['kicker'] ?? '')) ?: null) : null,
+            'headline' => trim((string) ($d['headline'] ?? '')) ?: null,
+            'summary' => trim((string) ($d['summary'] ?? '')) ?: null,
+            'color' => $d['color'] ?? 'dark',
+            'days' => (int) $d['days'],
+        ];
+
+        if ($r->hasFile('image')) {
+            $payload['image'] = imageUpload($r->file('image'), 'public/uploads/images/nahau/', $row->image ?: null, uniqid('nahau_'));
+        }
+
+        $payload['active'] = $row->exists
+            ? $row->active
+            : (\App\Models\NahauSlide::live()->count() < \App\Models\NahauSlide::MAX_ACTIVE ? 1 : 0);
+
+        if (! $row->exists) {
+            $payload['slot'] = (int) \App\Models\NahauSlide::max('slot') + 1;
+        }
+
+        $start = $row->starts_at ?: now();
+        $payload['starts_at'] = $start;
+        $payload['ends_at'] = $start->copy()->addDays((int) $d['days']);
+
+        $row->fill($payload)->save();
+
+        if ($r->expectsJson()) {
+            return response()->json(['message' => 'Carousel slide saved', 'redirect' => route('admin.nahau.index', 'carousel')]);
+        }
+
+        return redirect()->route('admin.nahau.index', 'carousel')->with('success', 'Carousel slide saved.');
+    }
+
     public function create(Request $r, string $res)
     {
         abort_if($this->adminVisibilityOnly($res), 403);
@@ -278,8 +416,17 @@ class NahauAdminController extends Controller
         }
         if ($res === 'carousel') {
             $row->active = 1;
+            $row->kind = 'book';
             $row->color = 'dark';
             $row->days = 7;
+            $opts = $this->carouselOptions();
+
+            return view('nahau-admin.carousel-studio', [
+                'row' => $row,
+                'heroes' => $opts['heroes'],
+                'stories' => $opts['stories'],
+                'colors' => \App\Models\NahauSlide::COLORS,
+            ]);
         }
         if ($res === 'opportunities' && $r->query('from')) {
             $s = \App\Models\NahauOpportunitySubmission::find($r->query('from'));
@@ -307,6 +454,17 @@ class NahauAdminController extends Controller
         abort_unless($d['edit'], 404);
         $row = $d['model']::findOrFail($id);
 
+        if ($res === 'carousel') {
+            $opts = $this->carouselOptions();
+
+            return view('nahau-admin.carousel-studio', [
+                'row' => $row,
+                'heroes' => $opts['heroes'],
+                'stories' => $opts['stories'],
+                'colors' => \App\Models\NahauSlide::COLORS,
+            ]);
+        }
+
         return $this->form($r, $d, $res, $row);
     }
 
@@ -315,6 +473,9 @@ class NahauAdminController extends Controller
         abort_if($this->adminVisibilityOnly($res), 403);
         $d = $this->def($res);
         abort_unless($d['create'], 404);
+        if ($res === 'carousel') {
+            return $this->saveCarousel($r, new \App\Models\NahauSlide);
+        }
 
         return $this->save($r, $res, $d, new $d['model']);
     }
@@ -324,6 +485,9 @@ class NahauAdminController extends Controller
         abort_if($this->adminVisibilityOnly($res), 403);
         $d = $this->def($res);
         abort_unless($d['edit'], 404);
+        if ($res === 'carousel') {
+            return $this->saveCarousel($r, \App\Models\NahauSlide::findOrFail($id));
+        }
 
         return $this->save($r, $res, $d, $d['model']::findOrFail($id));
     }
@@ -458,6 +622,9 @@ class NahauAdminController extends Controller
         } elseif (in_array($res, ['pages', 'team'], true) && $field === 'visible') {
             $payload['status_label'] = $row->visible ? 'Visible' : 'Hidden';
             $payload['status_tone'] = $row->visible ? 'ok' : '';
+        } elseif ($res === 'carousel' && $field === 'active') {
+            $payload['days_left'] = $row->days_left;
+            $payload['days_tone'] = ! $row->active ? '' : ($row->expired() ? 'er' : ($row->daysLeft() <= \App\Models\NahauSlide::WARN_DAYS ? 'wr' : 'ok'));
         }
 
         return response()->json($payload);

@@ -42,6 +42,11 @@ class NahauSlide extends Model
 
     public const COLORS = ['dark' => 'Dark', 'cream' => 'Cream', 'gray' => 'Gray'];
 
+    public function getCategoryLabelAttribute(): string
+    {
+        return $this->kind === 'hero' ? 'African Hero' : 'Story';
+    }
+
     public function getTitleAttribute(): string
     {
         return $this->headline ?: $this->resolvedTitle();
@@ -50,7 +55,7 @@ class NahauSlide extends Model
     public function getDaysLeftAttribute(): string
     {
         if (! $this->active) {
-            return 'Inactive';
+            return 'Hidden';
         }
 
         return $this->expired() ? 'Expired' : $this->daysLeft().' '.($this->daysLeft() === 1 ? 'day' : 'days').' left';
@@ -58,6 +63,53 @@ class NahauSlide extends Model
 
     public function resolvedTitle(): string
     {
-        return $this->kind === 'hero' ? (string) $this->hero?->name : (string) \App\Models\News::find($this->news_id)?->title;
+        if ($this->kind === 'hero' && $this->hero_id && $this->hero) {
+            return (string) $this->hero->name;
+        }
+        if ($this->news_id) {
+            $meta = NahauStoryMeta::where('news_id', $this->news_id)->first();
+            if ($meta && $meta->series_id) {
+                $serTitle = NahauSeries::where('id', $meta->series_id)->value('title');
+                if ($serTitle) {
+                    return (string) $serTitle;
+                }
+            }
+
+            return (string) News::where('id', $this->news_id)->value('title');
+        }
+
+        return '';
+    }
+
+    public function resolvedCover(): ?string
+    {
+        if ($this->image) {
+            $u = nimage($this->image);
+            if ($u) {
+                return $u;
+            }
+        }
+        if ($this->kind === 'hero' && $this->hero_id && $this->hero) {
+            if ($this->hero->portrait && ($u = nimage($this->hero->portrait))) {
+                return $u;
+            }
+            if ($this->hero->news_id && ($n = News::find($this->hero->news_id))) {
+                return nimage($n);
+            }
+        }
+        if ($this->news_id) {
+            $meta = NahauStoryMeta::where('news_id', $this->news_id)->first();
+            if ($meta && $meta->series_id) {
+                $serCover = NahauSeries::where('id', $meta->series_id)->value('cover');
+                if ($serCover) {
+                    return media_url($serCover);
+                }
+            }
+            if ($n = News::find($this->news_id)) {
+                return nimage($n);
+            }
+        }
+
+        return null;
     }
 }

@@ -16,7 +16,56 @@ class PageController extends Controller
     private const SHOWCASE_SECTIONS = ['fiction', 'relationships', 'african-heroes'];
     private const LATEST_PAGE_SIZE = 20;
 
-    public function home()
+    private function buildCarouselSlide(\App\Models\NahauSlide $sl, bool $publishedOnly = true): ?array
+    {
+        if ($sl->kind === 'hero') {
+            $h = $sl->hero;
+            $st = null;
+            if ($h && $h->news_id) {
+                $st = Stories::query($publishedOnly)->where('news.id', $h->news_id)->first();
+            } elseif ($sl->news_id) {
+                $st = Stories::query($publishedOnly)->where('news.id', $sl->news_id)->first();
+            }
+            if (! $st) {
+                return null;
+            }
+            $img = ($sl->image ? nimage($sl->image) : null)
+                ?: ($h && $h->portrait ? nimage($h->portrait) : null)
+                ?: ($st->series_cover ? media_url($st->series_cover) : null)
+                ?: nimage($st);
+            $kicker = __('African Heroes');
+            $title = $sl->headline ?: ($h ? $h->name : Stories::title($st));
+            $sum = $sl->summary ?: ($h && $h->spotlight_summary ? $h->spotlight_summary : ($st->series_description ?: ($st->dek ?: ($st->summary ?? ''))));
+            $cta = __('Read more');
+        } else {
+            $st = Stories::query($publishedOnly)->where('news.id', $sl->news_id)->first();
+            if (! $st) {
+                return null;
+            }
+            $img = ($sl->image ? nimage($sl->image) : null)
+                ?: ($st->series_cover ? media_url($st->series_cover) : null)
+                ?: nimage($st);
+            $kicker = $sl->kicker ?: ($st->section === 'relationships' ? __('Relationships') : __('Fiction'));
+            $title = $sl->headline ?: Stories::title($st);
+            $sum = $sl->summary ?: ($st->series_description ?: ($st->dek ?: ($st->summary ?? '')));
+            $cta = __('Read more');
+        }
+
+        return [
+            'id' => $sl->id,
+            'slot' => $sl->slot,
+            'color' => $sl->color ?: 'dark',
+            'kind' => $sl->kind,
+            'kicker' => $kicker,
+            'title' => $title,
+            'img' => $img,
+            'sum' => \Illuminate\Support\Str::limit(strip_tags((string) $sum), 320),
+            'url' => Stories::url($st),
+            'cta' => $cta,
+        ];
+    }
+
+    public function home(Request $request)
     {
         // Jobs & Careers live independently in the Jobs section — never mixed into Latest stories.
         $featured = Stories::inCatalog()->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS)->where('m.featured', 1)->first()
@@ -39,33 +88,26 @@ class PageController extends Controller
             return $a;
         });
 
-        // Home carousel: up to 4 active slides (heroes or books), each for a set number of days (App\Models\NahauSlide).
-        $slides = \App\Models\NahauSlide::live()->orderBy('slot')->limit(\App\Models\NahauSlide::MAX_ACTIVE)->get()->map(function ($sl) {
-            if ($sl->kind === 'hero') {
-                $h = $sl->hero;
-                $st = $h ? Stories::query()->where('news.id', $h->news_id)->first() : null;
-                if (! $h || ! $st) {
-                    return null;
-                }
-                $img = ($sl->image ? nimage($sl->image) : null) ?: ($h->portrait ? nimage($h->portrait) : null) ?: nimage($st);
-                $kicker = __('African Heroes');
-                $title = $sl->headline ?: $h->name;
-                $sum = $sl->summary ?: ($h->spotlight_summary ?: ($st->summary ?? ''));
-            } else {
-                $st = Stories::query()->where('news.id', $sl->news_id)->first();
-                if (! $st) {
-                    return null;
-                }
-                $img = ($sl->image ? nimage($sl->image) : null) ?: nimage($st);
-                $kicker = $sl->kicker ?: __('Book');
-                $title = $sl->headline ?: $st->title;
-                $sum = $sl->summary ?: ($st->dek ?: ($st->summary ?? ''));
-            }
+        // Home carousel: up to 4 active slides (heroes or stories), each for a set number of days (App\Models\NahauSlide).
+        $slides = \App\Models\NahauSlide::with('hero')->live()->orderBy('slot')->limit(\App\Models\NahauSlide::MAX_ACTIVE)->get()
+            ->map(fn ($sl) => $this->buildCarouselSlide($sl, true))
+            ->filter()
+            ->values();
 
-            return ['slot' => $sl->slot, 'color' => $sl->color, 'kind' => $sl->kind, 'kicker' => $kicker, 'title' => $title, 'img' => $img,
-                'sum' => \Illuminate\Support\Str::limit(strip_tags((string) $sum), 320), 'url' => Stories::url($st),
-                'cta' => $sl->kind === 'book' ? __('Read the book') : __('Read more')];
-        })->filter()->values();
+        // Preview redirect support (?slide=ID): bring the requested slide to index 0 so it displays immediately
+        $previewSlideId = (int) $request->query('slide', 0);
+        if ($previewSlideId > 0) {
+            $existingIdx = $slides->search(fn ($s) => (int) ($s['id'] ?? 0) === $previewSlideId);
+            if ($existingIdx !== false) {
+                $target = $slides->pull($existingIdx);
+                $slides = $slides->prepend($target)->values();
+            } elseif (auth('web')->check()) {
+                $previewRow = \App\Models\NahauSlide::with('hero')->find($previewSlideId);
+                if ($previewRow && ($built = $this->buildCarouselSlide($previewRow, false))) {
+                    $slides = $slides->prepend($built)->values();
+                }
+            }
+        }
 
         return view('nahau.home', compact('featured', 'latest', 'latestTotal', 'hasMoreLatest', 'latestPageSize', 'series', 'chapters', 'voices', 'slides'));
     }
