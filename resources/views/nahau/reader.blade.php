@@ -520,37 +520,81 @@ document.addEventListener('DOMContentLoaded', function() {
         p.appendChild(badge);
     });
 
-    // 7. Reading Progress Tracker & Heartbeat
-    let maxProgress = 0;
+    // 7. Reading Progress Tracker, Auto-Resume ("pale pale alipoishia") & Reliable Exit Heartbeat
+    const savedResumePct = {{ (int) ($resumeProgress ?? 0) }};
+    let lastSentPct = savedResumePct;
     let beatTimer = null;
     const beatUrl = "{{ route('engage.beat', $story->id) }}";
+    const csrfTok = '{{ csrf_token() }}';
 
-    function sendBeat(p) {
-        if (p <= maxProgress && maxProgress > 0) return;
-        maxProgress = Math.max(maxProgress, p);
+    function currentScrollPct() {
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        if (docHeight <= 0) return 10;
+        return Math.max(1, Math.min(100, Math.round((window.scrollY / docHeight) * 100)));
+    }
+
+    function sendBeat(p, useBeacon) {
+        p = Math.max(1, Math.min(100, Math.round(p)));
+        if (!useBeacon && p === lastSentPct) return;
+        lastSentPct = p;
+        if (useBeacon && navigator.sendBeacon) {
+            try {
+                const fd = new FormData();
+                fd.append('_token', csrfTok);
+                fd.append('p', String(p));
+                navigator.sendBeacon(beatUrl, fd);
+                return;
+            } catch (e) {}
+        }
         fetch(beatUrl, {
             method: 'POST',
+            keepalive: !!useBeacon,
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                'X-CSRF-TOKEN': csrfTok
             },
-            body: JSON.stringify({ p: maxProgress })
+            body: JSON.stringify({ p: p })
         }).catch(function() {});
     }
 
-    // Initial beat on page load (visitor started reading)
-    sendBeat(10);
+    // Resume exact scroll spot where reader stopped (e.g., clicked "Continue" from Read Later)
+    if (savedResumePct > 5 && savedResumePct < 95) {
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                if (docHeight > 120) {
+                    const targetY = Math.round((savedResumePct / 100) * docHeight);
+                    window.scrollTo({ top: targetY, behavior: 'smooth' });
+                    const pill = document.createElement('div');
+                    pill.textContent = '{{ __("Resumed where you left off") }} (' + savedResumePct + '%)';
+                    pill.setAttribute('role', 'status');
+                    pill.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.22);z-index:9999;transition:opacity 0.4s ease;pointer-events:none;';
+                    document.body.appendChild(pill);
+                    setTimeout(function() { pill.style.opacity = '0'; setTimeout(function() { pill.remove(); }, 450); }, 3200);
+                }
+            }, 220);
+        });
+    } else if (savedResumePct === 0) {
+        // Initial beat on first read so story is immediately tracked as in-progress
+        sendBeat(5, false);
+    }
 
     window.addEventListener('scroll', function() {
         if (beatTimer) clearTimeout(beatTimer);
         beatTimer = setTimeout(function() {
-            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-            if (docHeight > 0) {
-                const currentPct = Math.min(100, Math.round((window.scrollY / docHeight) * 100));
-                sendBeat(currentPct);
-            }
-        }, 1000);
+            sendBeat(currentScrollPct(), false);
+        }, 800);
     }, { passive: true });
+
+    // Save exact position when user closes tab, switches app on phone, or navigates back
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') {
+            sendBeat(currentScrollPct(), true);
+        }
+    });
+    window.addEventListener('pagehide', function() {
+        sendBeat(currentScrollPct(), true);
+    });
 });
 </script>
 </body>

@@ -9,7 +9,7 @@
 <div class="ph rise">
   <div>
     <h2>Welcome back, {{ $firstName }}</h2>
-    <p>Manage your library, follow favorite authors, and track your authoring workflow.</p>
+    <p>Continue reading stories you stopped partway through and track your writing pipeline.</p>
   </div>
   <div class="sp"></div>
   <div class="pha">
@@ -20,27 +20,13 @@
   </div>
 </div>
 
-{{-- KPI Summary Chips --}}
-<div class="chips rise" style="margin:0 0 24px 0">
-  <a class="chip2" href="{{ route('account.favourites') }}" style="color:inherit;text-decoration:none">
-    <div class="bl" style="background:var(--pri-soft);color:var(--pri)">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-    </div>
-    <div><b>{{ number_format($favs) }}</b><span>Favourites</span></div>
-  </a>
-
+{{-- KPI Summary Chips (Read Later & My Stories only) --}}
+<div class="chips rise" style="margin:0 0 24px 0;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr))">
   <a class="chip2" href="{{ route('account.later') }}" style="color:inherit;text-decoration:none">
     <div class="bl" style="background:var(--org-bg);color:var(--org)">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
     </div>
     <div><b>{{ number_format($later) }}</b><span>Read Later</span></div>
-  </a>
-
-  <a class="chip2" href="{{ route('account.follows') }}" style="color:inherit;text-decoration:none">
-    <div class="bl" style="background:var(--grn-bg);color:var(--grn)">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-    </div>
-    <div><b>{{ number_format($follows) }}</b><span>Following</span></div>
   </a>
 
   <a class="chip2" href="{{ route('account.mine') }}" style="color:inherit;text-decoration:none">
@@ -51,17 +37,56 @@
   </a>
 </div>
 
-{{-- Main Dashboard Grid (Cleaned: No reading activity graphs) --}}
-<div class="dgrid rise" style="margin-bottom:24px;grid-template-columns:1fr 1fr">
-  {{-- Card 1: My Library Overview --}}
+{{-- Main Dashboard Grid --}}
+<div class="dgrid rise" style="margin-bottom:24px;grid-template-columns:1.35fr 1fr">
+  {{-- Card 1: Read Later / Continue Reading --}}
   <div class="card">
-    <h4 style="margin-bottom:4px">My Library Breakdown</h4>
-    <p class="sub-t" style="margin-bottom:16px">Saved stories, reading lists, and followed voices.</p>
-    <div id="cLib"></div>
-    <div style="display:flex;gap:14px;margin-top:14px;flex-wrap:wrap">
-      <a href="{{ route('account.favourites') }}" class="btn sm sec" style="border-radius:9999px;font-size:12px">View Favourites ({{ $favs }})</a>
-      <a href="{{ route('account.later') }}" class="btn sm sec" style="border-radius:9999px;font-size:12px">View Read Later ({{ $later }})</a>
+    <div class="sechd" style="margin-bottom:14px">
+      <div>
+        <h4 style="margin-bottom:2px">Read Later</h4>
+        <p class="sub-t" style="margin:0">Stories you stopped partway through — pick up right where you left off.</p>
+      </div>
+      <div class="sp"></div>
+      <a href="{{ route('account.later') }}" class="btn sm sec" style="border-radius:9999px;font-size:12px">View All ({{ $later }})</a>
     </div>
+
+    @if(isset($readLaterItems) && $readLaterItems->isNotEmpty())
+      <div style="display:flex;flex-direction:column;gap:12px">
+        @foreach($readLaterItems as $item)
+          @php
+            $st = $item->story;
+            $img = nimage($st);
+            $pct = max(0, min(100, (int) ($item->progress ?? 0)));
+          @endphp
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border-col, #E5E7EB);border-radius:12px;background:var(--hov, #F9FAFB)">
+            <div style="width:42px;height:58px;border-radius:7px;background-size:cover;background-position:center;background-color:#E5E7EB;flex-shrink:0;@if($img) background-image:url('{{ $img }}') @endif"></div>
+            <div style="min-width:0;flex:1">
+              <b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg, #111827)">{{ $item->title }}</b>
+              <div style="font-size:12px;color:var(--mut);margin-top:2px">
+                @if($item->resume_chapter)
+                  <span>{{ $item->resume_chapter }}</span> ·
+                @endif
+                <span>{{ $pct > 0 ? $pct . '% read' : 'Saved to read' }}</span>
+              </div>
+              @if($pct > 0)
+                <div style="margin-top:6px;height:5px;border-radius:999px;background:rgba(15,23,42,0.1);overflow:hidden;max-width:190px">
+                  <div style="height:100%;width:{{ $pct }}%;background:var(--pri);border-radius:999px"></div>
+                </div>
+              @endif
+            </div>
+            <a class="btn sm" href="{{ $item->resume_url }}" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:5px;border-radius:9999px;padding:7px 14px;font-weight:700;flex-shrink:0">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Continue</span>
+            </a>
+          </div>
+        @endforeach
+      </div>
+    @else
+      <div class="empty" style="padding:32px 16px;text-align:center">
+        <p style="font-size:13.5px;color:var(--mut);margin:0 0 12px">You have no unfinished stories yet. Start reading any story and it will be tracked here automatically.</p>
+        <a href="{{ nroute('fiction') }}" class="btn sm sec" style="border-radius:9999px">Explore Stories</a>
+      </div>
+    @endif
   </div>
 
   {{-- Card 2: My Stories & Publishing Pipeline --}}
@@ -96,8 +121,9 @@
 @push('scripts')
 <script>
 (function(){
-  NH.donut(document.getElementById('cLib'),[['Favourites',{{ $favs }}],['Read Later',{{ $later }}],['Following',{{ $follows }}]]);
-  NH.gauge(document.getElementById('cSub'),{{ $subsTotal ? (int) round($subsOk / $subsTotal * 100) : 0 }});
+  if (window.NH && typeof NH.gauge === 'function') {
+    NH.gauge(document.getElementById('cSub'), {{ $subsTotal ? (int) round($subsOk / $subsTotal * 100) : 0 }});
+  }
 })();
 </script>
 @endpush

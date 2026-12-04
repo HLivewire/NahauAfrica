@@ -130,40 +130,44 @@
             </div>
             @endif
 
-            {{-- Following Section: 4 Overlapping Avatar Circles + "and X others" --}}
+            {{-- Following Section: Full List of All Followed Users on Profile --}}
             <div class="nx-author-following-preview" style="margin-top:24px;padding-top:16px;border-top:1px solid rgba(0,0,0,0.08)">
                 <div class="nx-author-following-title" style="font-size:13px;font-weight:700;color:var(--mut, #6B7280);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">
                     {{ __('Following') }} ({{ $followingCount ?? 0 }})
                 </div>
 
                 @if(!empty($following) && $following->isNotEmpty())
-                    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px">
-                        {{-- Stacked Overlapping Pictures --}}
-                        <div class="nx-stacked-avatars" style="display:flex;align-items:center">
-                            @foreach($following->take(4) as $idx => $flw)
-                                @php
-                                    $targetAuthor = $flw->author;
-                                    $flwUser = $targetAuthor ? \App\Models\Maanuser::where('email', $targetAuthor->email)->first() : null;
-                                    $flwPhoto = ($targetAuthor && $targetAuthor->photo) ? media_url($targetAuthor->photo) : (($flwUser && $flwUser->photo) ? media_url($flwUser->photo) : null);
-                                    $flwName = $targetAuthor?->name ?: ($flwUser ? $flwUser->first_name . ' ' . $flwUser->last_name : 'Author');
-                                @endphp
-                                <a href="{{ $targetAuthor ? nroute('author', ['slug' => $targetAuthor->slug]) : '#' }}" title="{{ $flwName }}" style="display:inline-block;width:38px;height:38px;border-radius:50%;border:2.5px solid #ffffff;margin-left:{{ $idx > 0 ? '-12px' : '0' }};position:relative;z-index:{{ 5 - $idx }};box-shadow:0 2px 6px rgba(0,0,0,0.18);overflow:hidden;background:#e5e7eb;transition:transform 0.15s ease" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+                    <div style="display:flex;flex-direction:column;gap:10px" id="nxAuthorFollowingList">
+                        @foreach($following as $idx => $flw)
+                            @php
+                                $targetAuthor = $flw->author;
+                                $flwUser = $targetAuthor ? \App\Models\Maanuser::where('email', $targetAuthor->email)->first() : null;
+                                $flwPhoto = ($targetAuthor && $targetAuthor->photo) ? media_url($targetAuthor->photo) : (($flwUser && $flwUser->photo) ? media_url($flwUser->photo) : null);
+                                $flwName = $targetAuthor?->name ?: ($flwUser ? trim($flwUser->first_name . ' ' . $flwUser->last_name) : 'Author');
+                                $flwUrl = $targetAuthor ? nroute('author', ['slug' => $targetAuthor->slug]) : '#';
+                            @endphp
+                            <a href="{{ $flwUrl }}" class="nx-flw-item {{ $idx >= 6 ? 'nx-flw-extra' : '' }}" style="{{ $idx >= 6 ? 'display:none;' : 'display:flex;' }}align-items:center;gap:10px;text-decoration:none;color:inherit;padding:6px 8px;border-radius:10px;transition:background 0.15s ease" onmouseover="this.style.background='rgba(0,0,0,0.04)'" onmouseout="this.style.background='transparent'">
+                                <span style="width:36px;height:36px;border-radius:50%;overflow:hidden;flex-shrink:0;background:#111827;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700">
                                     @if($flwPhoto)
                                         <img src="{{ $flwPhoto }}" alt="{{ $flwName }}" style="width:100%;height:100%;object-fit:cover;display:block">
                                     @else
-                                        <div style="width:100%;height:100%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#374151;background:#f3f4f6">{{ strtoupper(substr($flwName, 0, 1)) }}</div>
+                                        {{ strtoupper(mb_substr($flwName, 0, 1)) }}
                                     @endif
-                                </a>
-                            @endforeach
-                        </div>
-
-                        {{-- Remaining Count: "and X others" --}}
-                        @if($followingCount > 4)
-                            <span style="font-size:13.5px;font-weight:700;color:var(--fg, #111827)">
-                                {{ __('and') }} {{ $followingCount - 4 }} {{ __('others') }}
-                            </span>
-                        @endif
+                                </span>
+                                <span style="min-width:0;flex:1">
+                                    <strong style="display:block;font-size:13.5px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ $flwName }}</strong>
+                                    @if($targetAuthor && $targetAuthor->slug)
+                                        <small style="display:block;font-size:11.5px;color:#6B7280">{{ '@' . $targetAuthor->slug }}</small>
+                                    @endif
+                                </span>
+                            </a>
+                        @endforeach
                     </div>
+                    @if($followingCount > 6)
+                        <button type="button" onclick="document.querySelectorAll('#nxAuthorFollowingList .nx-flw-extra').forEach(function(e){e.style.display='flex'});this.remove();" style="margin-top:10px;border:1px solid #E5E7EB;background:#fff;color:#111827;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
+                            {{ __('Show all') }} ({{ $followingCount }})
+                        </button>
+                    @endif
                 @else
                     <p style="font-size:13px;color:var(--mut, #9CA3AF);margin:0">
                         {{ __('Not following anyone yet.') }}

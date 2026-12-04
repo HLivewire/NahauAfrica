@@ -52,7 +52,7 @@
                         <div class="nx-pwa-popover" id="nxPwaPopover" role="dialog" aria-label="{{ __('Install Nahau Africa App') }}" hidden>
                             <div class="nx-pwa-pop-header">
                                 <div class="nx-pwa-pop-icon">
-                                    <img src="{{ asset('frontend/img/pwa/icon-192.png') }}" alt="{{ __('Nahau Africa') }}" width="44" height="44">
+                                    <img src="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6" alt="{{ __('Nahau Africa') }}" width="44" height="44" style="object-fit:contain;padding:4px">
                                 </div>
                                 <div class="nx-pwa-pop-titlewrap">
                                     <h4 class="nx-pwa-pop-title">Nahau Africa</h4>

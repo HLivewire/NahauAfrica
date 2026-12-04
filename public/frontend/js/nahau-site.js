@@ -438,12 +438,20 @@
     if (n === i) return;
     slides.forEach(function (s) { s.classList.remove('is-prev'); });
     var old = slides[i];
+    var next = slides[n];
+    // Restart Ken Burns cleanly from 0% on the incoming slide every cycle
+    var nextImg = next.querySelector('.nx-xs-photo img');
+    if (nextImg) {
+      nextImg.style.animation = 'none';
+      void nextImg.offsetWidth;
+      nextImg.style.animation = '';
+    }
     old.classList.remove('is-active'); old.classList.add('is-prev'); old.setAttribute('aria-hidden', 'true');
     var a = old.querySelector('a'); if (a) a.tabIndex = -1;
     i = n;
-    slides[i].classList.add('is-active'); slides[i].removeAttribute('aria-hidden');
-    a = slides[i].querySelector('a'); if (a) a.removeAttribute('tabindex');
-    setTimeout(function () { old.classList.remove('is-prev'); }, 1300);
+    next.classList.add('is-active'); next.removeAttribute('aria-hidden');
+    a = next.querySelector('a'); if (a) a.removeAttribute('tabindex');
+    setTimeout(function () { old.classList.remove('is-prev'); }, 1250);
   }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
   function start() { stop(); if (locked || slides.length < 2 || reduce || !visible || document.hidden) return; timer = setInterval(function () { show(i + 1); }, every); }

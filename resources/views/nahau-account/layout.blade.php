@@ -7,18 +7,14 @@
     $allNotes = $notes ?? ReaderNotes::for($u, 12);
     $unreadN = ReaderNotes::unread($allNotes);
     $cnt = [
-        'fav' => \App\Models\NahauFavorite::where('maanuser_id', $u->id)->count(),
-        'later' => \App\Models\NahauReadingList::where('maanuser_id', $u->id)->count(),
-        'follows' => \App\Models\NahauFollow::where('maanuser_id', $u->id)->count(),
+        'later' => \App\Http\Controllers\Nahau\AccountController::readLaterCount($u),
         'mine' => \App\Models\NahauSubmission::where('email', $u->email)->count(),
     ];
     $nav = [
         ['s' => 'Home'],
         ['home', 'Dashboard', route('account.dashboard'), 'dashboard', null],
         ['s' => 'My Library'],
-        ['heart', 'Favourites', route('account.favourites'), 'favourites', $cnt['fav']],
         ['bookmark', 'Read Later', route('account.later'), 'later', $cnt['later']],
-        ['users', 'Following', route('account.follows'), 'follows', $cnt['follows']],
         ['s' => 'Writing'],
         ['file', 'My Stories', route('account.mine'), 'mine', $cnt['mine']],
         ['s' => 'Account'],
@@ -35,14 +31,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>@yield('title', 'Account') · NahauAfrica</title>
-<link rel="icon" type="image/png" href="{{ asset('adminassets/img/nahau/favicon-180.png') }}"><link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+<link rel="icon" type="image/png" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6"><link rel="shortcut icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('adminassets/css/nahau-admin.css') }}?v={{ @filemtime(public_path('adminassets/css/nahau-admin.css')) }}">
 <script>try{var t=localStorage.getItem('nh_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
 </head>
-<body>
-<script>try{if(localStorage.getItem('nh_col')==='1')document.body.classList.add('sb-c')}catch(e){}</script>
 <body>
 <script>try{if(localStorage.getItem('nh_col')==='1')document.body.classList.add('sb-c')}catch(e){}</script>
 <header class="tb">
@@ -101,7 +95,6 @@
     @endif
   @endforeach
   </nav>
-  <a class="ni backlink" href="{{ nroute('home', [], $lg) }}" title="Back to Site">{!! Icons::svg('globe') !!}<span class="lb">Back to Site</span></a>
   <div class="sf"><button id="collapseBtn" aria-label="Punguza sidebar"><svg class="ic" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg><span>Collapsed View</span></button></div>
 </aside>
 <div class="scrim" id="scrim"></div>

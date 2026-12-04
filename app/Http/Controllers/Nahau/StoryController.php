@@ -134,8 +134,12 @@ class StoryController extends Controller
         $chapterIds = $series ? Stories::query()->where('m.series_id', $series->id)->pluck('id')->toArray() : [$story->id];
         $stats = \App\Nahau\Engage::bookStats($chapterIds);
         $starsCount = $stats['count'] ?: $votesCount;
+        $resumeProgress = \App\Nahau\Engage::resumeProgress($story->id, $me?->id);
+        if ($me && $resumeProgress === 0) {
+            \App\Nahau\Engage::beat($story->id, 5);
+        }
 
-        return view('nahau.reader', compact('story', 'author', 'series', 'chapters', 'next', 'prev', 'comments', 'commentsCount', 'recommended', 'isFollowing', 'isVoted', 'votesCount', 'starsCount', 'inLibrary', 'isHero'));
+        return view('nahau.reader', compact('story', 'author', 'series', 'chapters', 'next', 'prev', 'comments', 'commentsCount', 'recommended', 'isFollowing', 'isVoted', 'votesCount', 'starsCount', 'inLibrary', 'isHero', 'resumeProgress'));
     }
 
     public function author(string $slug)

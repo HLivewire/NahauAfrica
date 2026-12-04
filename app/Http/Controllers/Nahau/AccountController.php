@@ -55,36 +55,223 @@ class AccountController extends Controller
         return new LengthAwarePaginator($items->forPage($cur, $per)->values(), $items->count(), $per, $cur, ['path' => request()->url(), 'query' => request()->query()]);
     }
 
+    private static ?array $readingColsCache = null;
+
+    /**
+     * Collect all stories the signed-in reader stopped partway through (in-progress)
+     * plus explicitly saved Read Later stories, deduplicated per book/series and ordered
+     * by most recently read/saved. Completed stories (>= 90% on final chapter) are
+     * excluded unless explicitly saved in Read Later.
+     */
+    public static function readLaterItems(Maanuser $u)
+    {
+        $reqKey = 'nh_read_later_' . $u->id;
+        if (request() && request()->attributes->has($reqKey)) {
+            return request()->attributes->get($reqKey);
+        }
+
+        if (static::$readingColsCache === null) {
+            $hasReading = Schema::hasTable('nahau_reading');
+            static::$readingColsCache = [
+                'reading' => $hasReading,
+                'user' => $hasReading && Schema::hasColumn('nahau_reading', 'maanuser_id'),
+                'last' => $hasReading && Schema::hasColumn('nahau_reading', 'last_progress'),
+                'dismiss' => $hasReading && Schema::hasColumn('nahau_reading', 'dismissed_at'),
+                'reads' => Schema::hasTable('nahau_reads'),
+            ];
+        }
+        $cols = static::$readingColsCache;
+
+        $savedRows = NahauReadingList::where('maanuser_id', $u->id)
+            ->orderByDesc('created_at')
+            ->get()
+            ->keyBy('news_id');
+
+        $readingRows = collect();
+        if ($cols['reading'] && $cols['user']) {
+            $hasLastCol = $cols['last'];
+            $hasDismissCol = $cols['dismiss'];
+            $q = DB::table('nahau_reading')
+                ->where('maanuser_id', $u->id)
+                ->orderByDesc('last_seen_at')
+                ->limit(150);
+            if ($hasDismissCol) {
+                $q->whereNull('dismissed_at');
+            }
+            $readingRows = $q->get()->map(function ($row) use ($hasLastCol) {
+                $row->effective_progress = $hasLastCol && (int) ($row->last_progress ?? 0) > 0
+                    ? (int) $row->last_progress
+                    : (int) ($row->progress ?? 0);
+                return $row;
+            });
+        }
+
+        // Also include historical nahau_reads that aren't dismissed or completed yet
+        $dismissedIds = ($cols['reading'] && $cols['dismiss'] && $cols['user'])
+            ? DB::table('nahau_reading')->where('maanuser_id', $u->id)->whereNotNull('dismissed_at')->pluck('news_id')->all()
+            : [];
+
+        $readHistoryRows = $cols['reads']
+            ? DB::table('nahau_reads')
+                ->where('maanuser_id', $u->id)
+                ->select('news_id', DB::raw('max(created_at) as last_seen_at'))
+                ->groupBy('news_id')
+                ->orderByDesc('last_seen_at')
+                ->limit(100)
+                ->get()
+            : collect();
+
+        $allCandidateIds = collect()
+            ->merge($readingRows->pluck('news_id'))
+            ->merge($savedRows->keys())
+            ->merge($readHistoryRows->pluck('news_id'))
+            ->unique()
+            ->values();
+
+        if ($allCandidateIds->isEmpty()) {
+            $empty = collect();
+            if (request()) {
+                request()->attributes->set($reqKey, $empty);
+            }
+            return $empty;
+        }
+
+        $storiesById = Stories::query()
+            ->whereIn('news.id', $allCandidateIds)
+            ->get()
+            ->keyBy('id');
+
+        if ($storiesById->isEmpty()) {
+            return collect();
+        }
+
+        // Precompute series chapter totals & last chapter IDs so we know if a series is finished
+        $seriesIds = $storiesById->pluck('series_id')->filter()->unique()->values();
+        $seriesStats = collect();
+        if ($seriesIds->isNotEmpty()) {
+            $seriesStats = DB::table('nahau_story_meta')
+                ->join('news', 'news.id', '=', 'nahau_story_meta.news_id')
+                ->whereIn('nahau_story_meta.series_id', $seriesIds)
+                ->where('news.status', 1)
+                ->select('nahau_story_meta.series_id', 'nahau_story_meta.news_id', 'nahau_story_meta.chapter_no')
+                ->orderBy('nahau_story_meta.chapter_no')
+                ->get()
+                ->groupBy('series_id')
+                ->map(fn ($grp) => (object) [
+                    'total' => $grp->count(),
+                    'last_news_id' => (int) ($grp->last()->news_id ?? 0),
+                ]);
+        }
+
+        // Build unified timeline of candidate events (most recent first)
+        $readingByNews = $readingRows->keyBy('news_id');
+        $historyByNews = $readHistoryRows->keyBy('news_id');
+
+        $grouped = [];
+        foreach ($allCandidateIds as $nid) {
+            $nid = (int) $nid;
+            $story = $storiesById->get($nid);
+            if (! $story) {
+                continue;
+            }
+
+            $isSaved = $savedRows->has($nid);
+            $rd = $readingByNews->get($nid);
+            $hist = $historyByNews->get($nid);
+
+            if (! $isSaved && in_array($nid, $dismissedIds, true)) {
+                continue;
+            }
+
+            $progress = $rd ? (int) $rd->effective_progress : 0;
+            $maxProg = $rd ? (int) ($rd->progress ?? 0) : 0;
+            $ts = $rd?->last_seen_at
+                ?? ($savedRows->get($nid)?->created_at?->toDateTimeString())
+                ?? ($hist?->last_seen_at)
+                ?? now()->toDateTimeString();
+
+            $bookKey = $story->series_id ? ('series_' . $story->series_id) : ('news_' . $story->id);
+
+            // Check completion: finished >= 90% on final chapter (or standalone story) and not explicitly bookmarked
+            $seriesInfo = $story->series_id ? $seriesStats->get($story->series_id) : null;
+            $isFinalChapter = ! $seriesInfo || ((int) $seriesInfo->last_news_id === $nid);
+            $isCompleted = $isFinalChapter && $maxProg >= \App\Nahau\Engage::DONE_AT;
+
+            if ($isCompleted && ! $isSaved) {
+                // Mark series/book finished if newer than any earlier chapter
+                if (! isset($grouped[$bookKey]) || $ts > $grouped[$bookKey]->sort_at) {
+                    $grouped[$bookKey] = (object) ['_completed' => true, 'sort_at' => $ts];
+                }
+                continue;
+            }
+
+            $chapterLabel = null;
+            if ($story->series_id) {
+                $totalCh = $seriesInfo?->total ?? 1;
+                $chNo = (int) ($story->chapter_no ?: 1);
+                $chapterLabel = 'Chapter ' . $chNo . ($totalCh > 1 ? ' of ' . $totalCh : '');
+            }
+
+            $resumeUrl = $story->slug
+                ? nroute('read', ['slug' => $story->slug]) . '?resume=1'
+                : Stories::url($story);
+
+            $entry = (object) [
+                '_completed' => false,
+                'story' => $story,
+                'news_id' => $story->id,
+                'series_id' => $story->series_id,
+                'title' => $story->series_title ?: $story->title,
+                'chapter_title' => $story->title,
+                'resume_chapter' => $chapterLabel,
+                'resume_url' => $resumeUrl,
+                'progress' => $progress,
+                'is_saved' => $isSaved,
+                'sort_at' => (string) $ts,
+                'last_seen_at' => \Illuminate\Support\Carbon::parse($ts),
+            ];
+
+            if (! isset($grouped[$bookKey]) || $entry->sort_at > $grouped[$bookKey]->sort_at) {
+                $grouped[$bookKey] = $entry;
+            }
+        }
+
+        $result = collect($grouped)
+            ->reject(fn ($e) => ! empty($e->_completed))
+            ->sortByDesc('sort_at')
+            ->values();
+        if (request()) {
+            request()->attributes->set($reqKey, $result);
+        }
+        return $result;
+    }
+
+    public static function readLaterCount(Maanuser $u): int
+    {
+        return static::readLaterItems($u)->count();
+    }
+
     public function dashboard(Request $r)
     {
         $u = $this->me();
-        $range = in_array((int) $r->query('range'), [7, 30, 90], true) ? (int) $r->query('range') : 30;
-        $from = now()->subDays($range - 1)->startOfDay();
-        $byDay = $this->reads()->whereBetween('day', [$from->toDateString(), now()->toDateString()])
-            ->select('day', DB::raw('count(*) as c'), DB::raw('count(distinct news_id) as s'))->groupBy('day')->get()->keyBy('day');
-        $labels = $a = $b = [];
-        for ($t = $from->copy(); $t <= now(); $t->addDay()) {
-            $row = $byDay[$t->toDateString()] ?? null;
-            $labels[] = $t->format('d M'); $a[] = (int) ($row->c ?? 0); $b[] = (int) ($row->s ?? 0);
-        }
-        $monthReads = (int) $this->reads()->whereYear('day', now()->year)->whereMonth('day', now()->month)->distinct()->count('news_id');
-        $goal = max(1, (int) ($u->reading_goal ?: 6));
-        $week = collect(range(6, 0))->map(fn ($i) => (int) $this->reads()->where('day', now()->subDays($i)->toDateString())->count())->all();
         $subs = NahauSubmission::where('email', $u->email)->get();
+        $author = $this->getOrCreateAuthor($u);
+        $authoredSeriesCount = NahauSeries::where('author_id', $author->id)->count();
+        $publishedCount = $subs->whereIn('status', ['accepted'])->count()
+            + NahauSeries::where('author_id', $author->id)->whereNotNull('published_at')->count();
+        $totalWorks = $subs->count() + $authoredSeriesCount;
         $notes = ReaderNotes::for($u, 12);
-        $recent = $this->reads()->join('news', 'news.id', '=', 'nahau_reads.news_id')->select('news.id', 'news.title', DB::raw('max(nahau_reads.created_at) as at'))
-            ->groupBy('news.id', 'news.title')->orderByDesc('at')->limit(5)->get();
-        $meta = DB::table('nahau_story_meta as m')->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')->whereIn('m.news_id', $recent->pluck('id'))->select('m.news_id', 'm.language', 'a.name as author')->get()->keyBy('news_id');
+        $readLaterAll = static::readLaterItems($u);
 
         return view('nahau-account.dashboard', [
-            'u' => $u, 'range' => $range, 'labels' => $labels, 'a' => $a, 'b' => $b, 'week' => $week,
-            'readTotal' => (int) $this->reads()->distinct()->count('news_id'), 'goal' => $goal, 'monthReads' => $monthReads,
-            'goalPct' => min(100, (int) round($monthReads / $goal * 100)),
-            'favs' => NahauFavorite::where('maanuser_id', $u->id)->count(), 'later' => NahauReadingList::where('maanuser_id', $u->id)->count(),
-            'follows' => NahauFollow::where('maanuser_id', $u->id)->count(),
-            'subsTotal' => $subs->count(), 'subsOk' => $subs->whereIn('status', ['accepted'])->count(), 'subsOpen' => $subs->whereIn('status', ['new', 'under_review', 'revisions'])->count(),
-            'notes' => $notes, 'unread' => ReaderNotes::unread($notes), 'recent' => $recent, 'meta' => $meta,
-            'newStories' => Stories::query()->where('news.date', '>=', now()->subDays(7)->toDateString())->count(),
+            'u' => $u,
+            'later' => $readLaterAll->count(),
+            'readLaterItems' => $readLaterAll->take(5),
+            'subsTotal' => $totalWorks,
+            'subsOk' => $publishedCount,
+            'subsOpen' => $subs->whereIn('status', ['new', 'under_review', 'revisions'])->count(),
+            'notes' => $notes,
+            'unread' => ReaderNotes::unread($notes),
         ]);
     }
 
@@ -111,24 +298,14 @@ class AccountController extends Controller
     public function later()
     {
         $u = $this->me();
-        // 1. Explicitly saved to reading list
-        $savedIds = NahauReadingList::where('maanuser_id', $u->id)->latest()->pluck('news_id');
-        // 2. In-progress reads (ambazo hakuzimaliza kusoma, kaishia njiani)
-        $readIds = $this->reads()
-            ->select('news_id', DB::raw('max(created_at) as at'))
-            ->groupBy('news_id')
-            ->orderByDesc('at')
-            ->limit(100)
-            ->pluck('news_id');
-
-        $mergedIds = $readIds->merge($savedIds)->unique()->values();
+        $items = static::readLaterItems($u);
 
         return view('nahau-account.stories', [
-            'title' => 'Soma Baadaye (In-Progress Reads)',
-            'sub' => 'Hadithi au visa vya mashujaa ulivyoviacha njiani, bonyeza "Endelea Kusoma" uendelee pale ulipoishia.',
-            'stories' => $this->storiesByIds($mergedIds),
-            'empty' => 'Huna hadithi uliyoishia kusoma njiani. Anza kusoma hadithi au riwaya yoyote!',
-            'action' => 'later'
+            'title' => 'Read Later',
+            'sub' => 'Stories you started reading or saved for later. Click Continue to pick up right where you stopped.',
+            'stories' => $this->paged($items, 12),
+            'empty' => 'No unfinished stories yet. Start reading any story and it will appear here so you can continue right where you left off.',
+            'action' => 'later',
         ]);
     }
 
@@ -139,69 +316,7 @@ class AccountController extends Controller
 
     public function follows()
     {
-        $u = $this->me();
-        $myAuthor = $this->getOrCreateAuthor($u);
-
-        // 1. Authors the user is actively following
-        $followedIds = NahauFollow::where('maanuser_id', $u->id)->pluck('author_id')->all();
-
-        $followingAuthors = NahauAuthor::whereIn('id', $followedIds)
-            ->whereNotNull('email')
-            ->get()->each(function ($a) {
-                $a->following = true;
-                $a->stories_count = DB::table('nahau_story_meta')->where('author_id', $a->id)->count();
-                $a->followers_count = NahauFollow::where('author_id', $a->id)->count();
-            });
-
-        // 2. Followers (People who follow the current user / author) with mutual follow-back status
-        $followerRows = NahauFollow::where('author_id', $myAuthor->id)->with('maanuser')->latest()->get();
-        $myFollowers = $followerRows->map(function ($flw) use ($followedIds) {
-            $m = $flw->maanuser;
-            if (! $m) return null;
-            $mAuthor = NahauAuthor::where('email', $m->email)->first();
-            if (! $mAuthor) {
-                $mAuthor = $this->getOrCreateAuthor($m);
-            }
-            if ($m->photo && $mAuthor->photo !== $m->photo) {
-                $mAuthor->photo = $m->photo;
-                $mAuthor->save();
-            }
-            $isFollowingBack = in_array($mAuthor->id, $followedIds, true);
-            return (object) [
-                'user' => $m,
-                'author' => $mAuthor,
-                'is_following_back' => $isFollowingBack,
-                'created_at' => $flw->created_at,
-            ];
-        })->filter()->values();
-
-        // 3. Genuine registered users with DB accounts to discover & follow (strictly exclude sample authors where email is null, and exclude myself)
-        $discoverMaanusers = Maanuser::whereNotNull('email')
-            ->where('id', '!=', $u->id)
-            ->get();
-
-        $discoverAuthors = $discoverMaanusers->map(function ($mu) use ($followedIds) {
-            $a = NahauAuthor::where('email', $mu->email)->first();
-            if (! $a) {
-                $a = $this->getOrCreateAuthor($mu);
-            }
-            if ($mu->photo && $a->photo !== $mu->photo) {
-                $a->photo = $mu->photo;
-                $a->save();
-            }
-            $a->following = in_array($a->id, $followedIds, true);
-            $a->stories_count = DB::table('nahau_story_meta')->where('author_id', $a->id)->count();
-            $a->followers_count = NahauFollow::where('author_id', $a->id)->count();
-            return $a;
-        })->filter(function ($a) use ($followedIds) {
-            return ! in_array($a->id, $followedIds, true);
-        })->values();
-
-        return view('nahau-account.follows', [
-            'followingAuthors' => $followingAuthors,
-            'myFollowers' => $myFollowers,
-            'discoverAuthors' => $discoverAuthors,
-        ]);
+        return redirect()->route('account.profile')->withFragment('following');
     }
 
     public function followToggle(int $author)
@@ -234,6 +349,42 @@ class AccountController extends Controller
         }
         abort_unless(Stories::query()->where('news.id', $news)->exists(), 404);
         $row = NahauReadingList::where('maanuser_id', $u->id)->where('news_id', $news)->first();
+
+        // When explicitly removing from Read Later page, also dismiss in-progress tracking for this book
+        if ($r->input('dismiss') === '1') {
+            $seriesId = DB::table('nahau_story_meta')->where('news_id', $news)->value('series_id');
+            $bookNewsIds = $seriesId
+                ? DB::table('nahau_story_meta')->where('series_id', $seriesId)->pluck('news_id')->all()
+                : [$news];
+
+            NahauReadingList::where('maanuser_id', $u->id)->whereIn('news_id', $bookNewsIds)->delete();
+
+            if (Schema::hasTable('nahau_reading') && Schema::hasColumn('nahau_reading', 'dismissed_at') && Schema::hasColumn('nahau_reading', 'maanuser_id')) {
+                foreach ($bookNewsIds as $bnid) {
+                    $existing = DB::table('nahau_reading')->where('maanuser_id', $u->id)->where('news_id', $bnid)->first();
+                    if ($existing) {
+                        DB::table('nahau_reading')->where('id', $existing->id)->update(['dismissed_at' => now()]);
+                    } else {
+                        DB::table('nahau_reading')->insert([
+                            'news_id' => $bnid,
+                            'maanuser_id' => $u->id,
+                            'visitor' => 'u:' . $u->id,
+                            'progress' => 0,
+                            'last_progress' => 0,
+                            'started_at' => now(),
+                            'last_seen_at' => now(),
+                            'dismissed_at' => now(),
+                        ]);
+                    }
+                }
+            }
+
+            if ($r->expectsJson()) {
+                return response()->json(['later' => false]);
+            }
+            return back()->with('ok', __('Removed from Read Later.'));
+        }
+
         $row ? $row->delete() : NahauReadingList::create(['maanuser_id' => $u->id, 'news_id' => $news]);
         if ($r->expectsJson()) {
             return response()->json(['later' => ! $row]);
@@ -789,6 +940,22 @@ class AccountController extends Controller
         $u = $this->me();
         $author = $this->getOrCreateAuthor($u);
         $followers = NahauFollow::where('author_id', $author->id)->with('maanuser')->latest()->get();
+
+        // All users / authors followed by this account (moved from dashboard to Profile)
+        $followedRows = NahauFollow::where('maanuser_id', $u->id)->with('author')->latest()->get();
+        $followingAuthors = $followedRows->map(function ($flw) {
+            $a = $flw->author;
+            if (! $a) {
+                return null;
+            }
+            $mu = $a->email ? Maanuser::where('email', $a->email)->first() : null;
+            $a->display_photo = ($a->photo ? media_url($a->photo) : null) ?: (($mu && $mu->photo) ? media_url($mu->photo) : null);
+            $a->stories_count = DB::table('nahau_story_meta')->where('author_id', $a->id)->count();
+            $a->followers_count = NahauFollow::where('author_id', $a->id)->count();
+            $a->followed_at = $flw->created_at;
+            return $a;
+        })->filter()->values();
+
         $myPublishedStories = Stories::query(false)->where('m.author_id', $author->id)->get();
         $countries = [
             'Tanzania', 'Kenya', 'Uganda', 'Rwanda', 'Burundi', 'DR Congo',
@@ -802,6 +969,7 @@ class AccountController extends Controller
             'u' => $u,
             'author' => $author,
             'followers' => $followers,
+            'followingAuthors' => $followingAuthors,
             'myPublishedStories' => $myPublishedStories,
             'countries' => $countries,
         ]);

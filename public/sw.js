@@ -1,11 +1,12 @@
-const CACHE_NAME = 'nahau-pwa-v5';
+const CACHE_NAME = 'nahau-pwa-v6';
 const PRECACHE_ASSETS = [
   '/offline.html',
   '/manifest.json',
-  '/frontend/img/pwa/icon-192.png',
-  '/frontend/img/pwa/icon-512.png',
-  '/frontend/img/pwa/icon-maskable-192.png',
-  '/frontend/img/pwa/icon-maskable-512.png',
+  '/frontend/img/pwa/icon-192.png?v=6',
+  '/frontend/img/pwa/icon-512.png?v=6',
+  '/frontend/img/pwa/icon-maskable-192.png?v=6',
+  '/frontend/img/pwa/icon-maskable-512.png?v=6',
+  '/uploads/images/logo/broadcast_favicon.png',
   '/frontend/img/pwa/anthem-logo.png',
   '/frontend/img/pwa/nahau-emblem.png'
 ];

@@ -26,12 +26,91 @@ class Engage
         }
         $progress = max(0, min(100, $progress));
         $v = self::visitor();
-        $row = DB::table('nahau_reading')->where('news_id', $newsId)->where('visitor', $v)->first();
-        if ($row) {
-            DB::table('nahau_reading')->where('id', $row->id)->update(['progress' => max($row->progress, $progress), 'last_seen_at' => now()]);
-        } else {
-            DB::table('nahau_reading')->insert(['news_id' => $newsId, 'visitor' => $v, 'progress' => $progress, 'started_at' => now(), 'last_seen_at' => now()]);
+        $userId = auth('maanuser')->id();
+        $hasUserCol = Schema::hasColumn('nahau_reading', 'maanuser_id');
+        $hasLastCol = Schema::hasColumn('nahau_reading', 'last_progress');
+        $hasDismissCol = Schema::hasColumn('nahau_reading', 'dismissed_at');
+
+        $row = null;
+        if ($userId && $hasUserCol) {
+            $row = DB::table('nahau_reading')
+                ->where('news_id', $newsId)
+                ->where('maanuser_id', $userId)
+                ->first();
         }
+        if (! $row) {
+            $row = DB::table('nahau_reading')
+                ->where('news_id', $newsId)
+                ->where('visitor', $v)
+                ->first();
+        }
+
+        if ($row) {
+            $upd = [
+                'progress' => max((int) $row->progress, $progress),
+                'last_seen_at' => now(),
+            ];
+            if ($userId && $hasUserCol && empty($row->maanuser_id)) {
+                $upd['maanuser_id'] = $userId;
+            }
+            if ($hasLastCol) {
+                $upd['last_progress'] = $progress;
+            }
+            if ($hasDismissCol) {
+                $upd['dismissed_at'] = null;
+            }
+            DB::table('nahau_reading')->where('id', $row->id)->update($upd);
+        } else {
+            $ins = [
+                'news_id' => $newsId,
+                'visitor' => $v,
+                'progress' => $progress,
+                'started_at' => now(),
+                'last_seen_at' => now(),
+            ];
+            if ($hasUserCol) {
+                $ins['maanuser_id'] = $userId;
+            }
+            if ($hasLastCol) {
+                $ins['last_progress'] = $progress;
+            }
+            DB::table('nahau_reading')->insert($ins);
+        }
+    }
+
+    /** Return saved scroll percentage (0..100) for resuming where the reader stopped. */
+    public static function resumeProgress(int $newsId, ?int $userId = null): int
+    {
+        if (! Schema::hasTable('nahau_reading')) {
+            return 0;
+        }
+        $userId = $userId ?? auth('maanuser')->id();
+        $hasUserCol = Schema::hasColumn('nahau_reading', 'maanuser_id');
+        $hasLastCol = Schema::hasColumn('nahau_reading', 'last_progress');
+
+        $row = null;
+        if ($userId && $hasUserCol) {
+            $row = DB::table('nahau_reading')
+                ->where('news_id', $newsId)
+                ->where('maanuser_id', $userId)
+                ->orderByDesc('last_seen_at')
+                ->first();
+        }
+        if (! $row) {
+            $row = DB::table('nahau_reading')
+                ->where('news_id', $newsId)
+                ->where('visitor', self::visitor())
+                ->first();
+        }
+        if (! $row) {
+            return 0;
+        }
+
+        $val = $hasLastCol && (int) ($row->last_progress ?? 0) > 0
+            ? (int) $row->last_progress
+            : (int) ($row->progress ?? 0);
+
+        return max(0, min(100, $val));
     }
 
     /** reading now / finished / stopped (left before the end) / rating summary */

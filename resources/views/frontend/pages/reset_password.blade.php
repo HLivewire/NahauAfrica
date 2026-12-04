@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <title>{{ __('Reset your password') }} — Nahau Africa</title>
-    <link rel="icon" type="image/png" href="{{ settings()->favicon ? media_url(settings()->favicon) : asset('adminassets/img/nahau/nahau-brand-logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
