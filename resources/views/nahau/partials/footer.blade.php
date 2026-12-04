@@ -22,12 +22,17 @@
                 </ul>
             </div>
         </div>
+        @php
+            $hiddenPages = \Illuminate\Support\Facades\Schema::hasColumn('nahau_pages', 'visible')
+                ? \App\Models\NahauPage::where('visible', 0)->pluck('slug')->all()
+                : [];
+        @endphp
         <div class="bottom">
             <span class="nx-footer-copy">© {{ date('Y') }} Nahau Africa</span>
             <ul>
-                <li><a href="{{ nroute('privacy') }}">{{ __('Privacy notice') }}</a></li>
-                <li><a href="{{ nroute('terms') }}">{{ __('Terms of use') }}</a></li>
-                <li><a href="{{ nroute('copyright') }}">{{ __('Copyright') }}</a></li>
+                @if(!in_array('privacy', $hiddenPages, true))<li><a href="{{ nroute('privacy') }}">{{ __('Privacy notice') }}</a></li>@endif
+                @if(!in_array('terms', $hiddenPages, true))<li><a href="{{ nroute('terms') }}">{{ __('Terms of use') }}</a></li>@endif
+                @if(!in_array('copyright', $hiddenPages, true))<li><a href="{{ nroute('copyright') }}">{{ __('Copyright') }}</a></li>@endif
                 @foreach(($socials ?? []) as $social)<li><a href="{{ $social->url }}" rel="noopener" aria-label="{{ $social->name ?? 'Social' }}"><i class="{{ $social->icon_code }}"></i></a></li>@endforeach
             </ul>
         </div>

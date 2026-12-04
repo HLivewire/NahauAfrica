@@ -86,20 +86,27 @@ class StoryController extends Controller
     /** Full-screen reading page for a book (fiction, relationships, heroes). */
     public function read(string $slug)
     {
+        $isAdminPreview = false;
         $story = Stories::find('fiction', $slug) ?: Stories::query()->where('m.slug', $slug)->first();
+        if (! $story && auth('web')->check()) {
+            $story = Stories::query(false)->where('m.slug', $slug)->first();
+            $isAdminPreview = (bool) $story;
+        }
         abort_unless($story, 404);
 
-        \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
+        if (! $isAdminPreview) {
+            \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
+        }
 
         $author = $story->author_id ? NahauAuthor::find($story->author_id) : null;
         $series = $story->series_id ? NahauSeries::find($story->series_id) : null;
-        $chapters = $series ? Stories::query()->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect([$story]);
+        $chapters = $series ? Stories::query(! $isAdminPreview)->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect([$story]);
 
         $next = null;
         $prev = null;
         if ($story->series_id) {
-            $next = Stories::query()->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no + 1)->first();
-            $prev = Stories::query()->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no - 1)->first();
+            $next = Stories::query(! $isAdminPreview)->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no + 1)->first();
+            $prev = Stories::query(! $isAdminPreview)->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no - 1)->first();
         }
 
         $comments = \App\Models\Newscomment::where('news_id', $story->id)->latest()->take(10)->get();

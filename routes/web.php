@@ -149,17 +149,37 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
         Route::get('{log}', 'show')->whereNumber('log')->name('.show');
     });
 
-    Route::prefix('stories')->name('stories')->middleware('role:super-admin,admin,editor,section-editor,translator,contributor,reporter')->controller(\App\Http\Controllers\Admin\StoriesAdminController::class)->group(function () {
-        Route::get('/', 'index');
-        Route::get('create', 'create')->name('.create');
-        Route::post('/', 'store')->name('.store');
-        Route::get('{id}/edit', 'edit')->whereNumber('id')->name('.edit');
-        Route::put('{id}', 'update')->whereNumber('id')->name('.update');
-        Route::delete('{id}', 'destroy')->whereNumber('id')->name('.destroy');
+    Route::prefix('stories')->name('stories')->middleware('role:super-admin,admin,editor,section-editor,translator,contributor,reporter')->group(function () {
+        Route::controller(\App\Http\Controllers\Admin\StoriesAdminController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('create', 'create')->name('.create');
+            Route::post('/', 'store')->name('.store');
+            Route::get('{id}/edit', 'edit')->whereNumber('id')->name('.edit');
+            Route::put('{id}', 'update')->whereNumber('id')->name('.update');
+            Route::patch('{id}/visibility', 'toggleVisibility')->whereNumber('id')->name('.visibility');
+            Route::get('{id}/preview', 'preview')->whereNumber('id')->name('.preview');
+            Route::delete('{id}', 'destroy')->whereNumber('id')->name('.destroy');
+        });
+
+        Route::prefix('studio')->name('.studio.')->controller(\App\Http\Controllers\Admin\AdminStoryStudioController::class)->group(function () {
+            Route::get('/', 'mine')->name('mine');
+            Route::get('create', 'storyCreate')->name('create');
+            Route::get('{id}/edit', 'storyEdit')->whereNumber('id')->name('edit');
+            Route::post('save-details', 'storySaveDetails')->name('saveDetails');
+            Route::post('{id}/part/create', 'partCreate')->whereNumber('id')->name('partCreate');
+            Route::get('{id}/part/{partId}', 'partWrite')->whereNumber(['id', 'partId'])->name('partWrite');
+            Route::post('part/{partId}/save', 'partSave')->whereNumber('partId')->name('partSave');
+            Route::post('part/{partId}/publish', 'partPublish')->whereNumber('partId')->name('partPublish');
+            Route::delete('part/{partId}', 'partDelete')->whereNumber('partId')->name('partDelete');
+            Route::delete('{id}', 'storyDelete')->whereNumber('id')->name('delete');
+            Route::get('{id}/preview/{partId?}', 'storyReaderPreview')->whereNumber('id')->name('readerPreview');
+        });
     });
 
     Route::prefix('nahau')->name('nahau.')->middleware('role:super-admin,admin,editor,section-editor,translator')->controller(\App\Http\Controllers\Admin\NahauAdminController::class)->group(function () {
         Route::get('/','dashboard')->name('dashboard');
+        Route::get('authors/invite','authorInviteForm')->name('authors.inviteForm');
+        Route::post('authors/invite','authorInviteStore')->name('authors.inviteStore');
         Route::get('{res}','index')->name('index');
         Route::get('{res}/create','create')->name('create');
         Route::post('{res}','store')->name('store');

@@ -180,7 +180,7 @@ td{padding:12px;border-bottom:1px solid var(--bd);font-size:13px;vertical-align:
 tbody tr{transition:background .15s}tbody tr:hover{background:var(--hov)}
 td .t{font-weight:700}td .s{color:var(--mut);font-size:12px}
 .cb{width:16px;height:16px;accent-color:var(--pri)}
-.bdg{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:4px;padding:2px 8px;background:var(--hov);color:var(--mut)}
+.bdg{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:4px;padding:2px 8px;background:var(--hov);color:var(--mut);white-space:nowrap}
 .bdg.ok{background:var(--grn-bg);color:var(--grn)}.bdg.wr{background:var(--org-bg);color:var(--org)}.bdg.er{background:var(--red-bg);color:var(--red)}.bdg.in{background:var(--cy-bg);color:var(--cy)}.bdg.pr{background:var(--pri-soft);color:var(--pri)}
 .bdg.sw{background:var(--pri-soft);color:var(--pri)}.bdg.en{background:#F1E6FF;color:#7B3FE4}
 :root[data-theme="dark"] .bdg.en{background:#2C1A52;color:#C3A3FF}
@@ -589,4 +589,64 @@ a.nrow2{text-decoration:none}a.nrow2:hover b{color:var(--pri)}
         font-size: 12.5px !important;
         padding: 8px 12px !important;
     }
+}
+
+/* ---- Inline Visibility Radio Control (Visible / Hidden) ---- */
+.nh-vis-radio {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--hov);
+    border: 1px solid var(--bd);
+    white-space: nowrap;
+    transition: opacity .15s var(--ease);
+}
+.nh-vis-radio.is-busy {
+    opacity: .55;
+    pointer-events: none;
+}
+.nh-vr-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--mut);
+    cursor: pointer;
+    user-select: none;
+    transition: background .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.nh-vr-opt input[type="radio"] {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--grn);
+}
+.nh-vr-opt.nh-vr-hid input[type="radio"] {
+    accent-color: var(--mut);
+}
+.nh-vr-opt.nh-vr-vis:has(input:checked) {
+    background: var(--card);
+    color: var(--grn);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.nh-vr-opt.nh-vr-hid:has(input:checked) {
+    background: var(--card);
+    color: var(--tx);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.nh-author-link-cell {
+    color: var(--tx);
+    font-weight: 700;
+    text-decoration: none;
+    transition: color .15s ease;
+}
+.nh-author-link-cell:hover {
+    color: var(--pri);
+    text-decoration: underline;
 }

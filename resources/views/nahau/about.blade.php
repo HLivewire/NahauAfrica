@@ -28,7 +28,7 @@
         <p style="margin-top:16px"><a class="nx-link" href="{{ nroute('standards') }}">{{ __('Read the full editorial standards') }} →</a></p></div>
     <div style="display:flex;flex-direction:column;gap:16px">@foreach($standards as $t)<div class="nx-tick"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#FF0000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span>{{ __($t) }}</span></div>@endforeach</div>
 </div></div>
-<div class="nx-wrap" style="padding-top:72px;padding-bottom:24px"><h2 class="nx-h2">{{ __('Our team') }}</h2>
+<div class="nx-wrap" id="team" style="padding-top:72px;padding-bottom:24px"><h2 class="nx-h2">{{ __('Our team') }}</h2>
     <div class="nx-grid nx-grid--3">
     @forelse($team as $m)<div class="nx-person"><div class="nx-avatar">@if($m->photo)<img loading="lazy" decoding="async" src="{{ media_url($m->photo) }}" alt="">@else{{ mb_strtoupper(mb_substr($m->name,0,1)) }}@endif</div><div><div style="font-weight:600;font-size:18px">{{ $m->name }}</div><div class="nx-meta" style="font-size:15px">{{ $m->role }}</div></div></div>
     @empty @foreach(['Founder & Editor-in-Chief','Fiction Editor','Features & Research Editor'] as $r)<div class="nx-person"><div class="nx-avatar"></div><div><div style="font-weight:600;font-size:18px">[{{ __('Name') }}]</div><div class="nx-meta" style="font-size:15px">{{ __($r) }}</div></div></div>@endforeach @endforelse

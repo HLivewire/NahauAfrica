@@ -8,7 +8,7 @@ class NahauOpportunity extends Model
 {
     protected $table = 'nahau_opportunities';
     protected $guarded = [];
-    protected $casts = ['closing_date' => 'date', 'verified_on' => 'date', 'featured' => 'boolean', 'published_at' => 'datetime'];
+    protected $casts = ['opening_date' => 'date', 'closing_date' => 'date', 'verified_on' => 'date', 'featured' => 'boolean', 'visible' => 'boolean', 'published_at' => 'datetime'];
 
     public const WORK_MODES = ['full-time' => 'Full-time', 'part-time' => 'Part-time', 'remote' => 'Remote', 'hybrid' => 'Hybrid'];
 
@@ -36,12 +36,13 @@ class NahauOpportunity extends Model
         return $this->hasMany(NahauOpportunityReport::class, 'opportunity_id');
     }
 
-    /** Public list: published, verified, not past 23:59 EAT on the closing date, fewer than 3 reports. */
+    /** Public list: published, visible, verified, not past 23:59 EAT on the closing date, fewer than 3 reports. */
     public function scopeOpen($q)
     {
         $today = now('Africa/Dar_es_Salaam')->toDateString();
 
         return $q->where('status', 'published')
+            ->where('visible', 1)
             ->whereNotNull('verified_by')->whereNotNull('verified_on')
             ->whereDate('closing_date', '>=', $today)
             ->has('reports', '<', self::HIDE_AFTER_REPORTS);

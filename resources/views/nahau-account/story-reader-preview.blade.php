@@ -265,6 +265,7 @@
 </head>
 <body>
 @php
+    $rPrefix = $studioPrefix ?? 'account.story';
     $isDraft = ($part->status == 0);
     $authorInitial = strtoupper(mb_substr($authorName, 0, 1));
     $authorUrl = nroute('author', ['slug' => $author->slug]);
@@ -310,7 +311,7 @@
             </div>
             @foreach($chapters as $ch)
                 @php $isChActive = ($ch->id == $part->id); @endphp
-                <a href="{{ route('account.story.readerPreview', [$series->id, $ch->id]) }}" class="nx-rp-menu-item {{ $isChActive ? 'current' : '' }}">
+                <a href="{{ route($rPrefix . '.readerPreview', [$series->id, $ch->id]) }}" class="nx-rp-menu-item {{ $isChActive ? 'current' : '' }}">
                     <span>{{ $ch->title }}</span>
                     @if($isChActive)
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#0D9488" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -322,7 +323,7 @@
 
     {{-- Top-Right Edit Part Button --}}
     <div>
-        <a href="{{ route('account.story.partWrite', [$series->id, $part->id]) }}" class="nx-rp-edit-btn" title="Continue editing this chapter">
+        <a href="{{ route($rPrefix . '.partWrite', [$series->id, $part->id]) }}" class="nx-rp-edit-btn" title="Continue editing this chapter">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 20h9"/>
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
@@ -390,7 +391,7 @@
     <div class="nx-bottom-nav">
         <div>
             @if($prevChapter)
-                <a href="{{ route('account.story.readerPreview', [$series->id, $prevChapter->id]) }}" class="btn sec" style="border-radius:9999px;display:inline-flex;align-items:center;gap:6px">
+                <a href="{{ route($rPrefix . '.readerPreview', [$series->id, $prevChapter->id]) }}" class="btn sec" style="border-radius:9999px;display:inline-flex;align-items:center;gap:6px">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
                     <span>Previous: {{ $prevChapter->title }}</span>
                 </a>
@@ -398,12 +399,12 @@
         </div>
 
         <div style="display:flex;align-items:center;gap:12px">
-            <a href="{{ route('account.story.edit', ['id' => $series->id, 'tab' => 'contents']) }}" class="btn sec" style="border-radius:9999px">
+            <a href="{{ route($rPrefix . '.edit', ['id' => $series->id, 'tab' => 'contents']) }}" class="btn sec" style="border-radius:9999px">
                 Table of Contents
             </a>
 
             @if($nextChapter)
-                <a href="{{ route('account.story.readerPreview', [$series->id, $nextChapter->id]) }}" class="btn" style="background:#111827;color:#fff;border-radius:9999px;display:inline-flex;align-items:center;gap:6px">
+                <a href="{{ route($rPrefix . '.readerPreview', [$series->id, $nextChapter->id]) }}" class="btn" style="background:#111827;color:#fff;border-radius:9999px;display:inline-flex;align-items:center;gap:6px">
                     <span>Next: {{ $nextChapter->title }}</span>
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                 </a>

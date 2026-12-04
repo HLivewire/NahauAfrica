@@ -4,7 +4,7 @@
 
     // Resolve Series & Chapters
     $series = $story->series_id ? \App\Models\NahauSeries::find($story->series_id) : null;
-    $chapters = $series ? Stories::query()->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect();
+    $chapters = $series ? Stories::query(empty($preview))->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect();
     $firstChapter = $chapters->first() ?: $story;
     $isLoggedIn = auth('maanuser')->check() || auth('web')->check();
 

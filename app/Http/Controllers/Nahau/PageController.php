@@ -102,7 +102,10 @@ class PageController extends Controller
 
     public function about()
     {
-        return view('nahau.about', ['team' => NahauTeam::orderBy('sort')->get(), 'standards' => NahauPage::where('slug', 'editorial-standards')->first()]);
+        return view('nahau.about', [
+            'team' => NahauTeam::where('visible', 1)->orderBy('sort')->get(),
+            'standards' => NahauPage::where('slug', 'editorial-standards')->first(),
+        ]);
     }
 
     public function contact()
@@ -112,7 +115,11 @@ class PageController extends Controller
 
     public function policy(string $page)
     {
-        $p = NahauPage::where('slug', $page)->firstOrFail();
+        $q = NahauPage::where('slug', $page);
+        if (! auth('web')->check()) {
+            $q->where('visible', 1);
+        }
+        $p = $q->firstOrFail();
 
         return view('nahau.policy', compact('p'));
     }

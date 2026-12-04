@@ -76,7 +76,11 @@ class SectionController extends Controller
 
     public function opportunity(string $slug)
     {
-        $o = NahauOpportunity::open()->where('slug', $slug)->firstOrFail();
+        $o = NahauOpportunity::open()->where('slug', $slug)->first();
+        if (! $o && auth('web')->check()) {
+            $o = NahauOpportunity::where('slug', $slug)->where('status', 'published')->first();
+        }
+        abort_unless($o, 404);
 
         return view('nahau.opportunity', ['o' => $o, 'section' => 'jobs-careers', 'cfg' => config('nahau.sections.jobs-careers')]);
     }

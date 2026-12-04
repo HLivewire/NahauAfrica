@@ -63,6 +63,15 @@ class InvitationController extends Controller
             'is_approve' => 1,
         ])->save();
 
+        // Sync linked Author profile: switch status from "Invitation sent" -> "Active"
+        \App\Models\NahauAuthor::where('user_id', $user->id)
+            ->orWhere('email', $user->email)
+            ->update([
+                'invitation_status' => null,
+                'show_on_home' => 1,
+                'user_id' => $user->id,
+            ]);
+
         \App\Nahau\Audit::log('invitation_accepted', $user, 'Invitation accepted and password set for: ' . $user->email);
 
         return redirect('/')->withInput(['email' => $user->email])

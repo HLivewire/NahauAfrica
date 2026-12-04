@@ -22,14 +22,14 @@ class Stories
             ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
             ->leftJoin('users as u', 'u.id', '=', 'news.reporter_id')
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
-            ->when($publishedOnly, fn ($q) => $q->where('news.status', 1))
+            ->when($publishedOnly, fn ($q) => $q->where('news.status', 1)->whereRaw('COALESCE(m.visible, 1) = 1'))
             ->whereIn('newscategories.slug', array_keys(config('nahau.sections')))
             ->select([
                 'news.id', 'news.title', 'news.summary', 'news.description', 'news.image', 'news.date', 'news.tags',
                 'news.viewers', 'news.meta_description', 'news.updated_at',
                 'newscategories.slug as section',
                 'm.slug', 'm.format', 'm.label', 'm.language', 'm.dek', 'm.reading_minutes', 'm.author_id',
-                'm.series_id', 'm.chapter_no', 'm.translation_of', 'm.featured', 'm.image_alt', 'm.image_caption',
+                'm.series_id', 'm.chapter_no', 'm.translation_of', 'm.featured', 'm.visible', 'm.image_alt', 'm.image_caption',
                 'm.image_credit', 'm.price', 'm.sponsored_by', 'm.corrections', 'm.related_1', 'm.related_2', 'm.related_3',
                 'a.name as author_name', 'a.slug as author_slug', 'a.photo as author_photo',
                 'ser.title as series_title',

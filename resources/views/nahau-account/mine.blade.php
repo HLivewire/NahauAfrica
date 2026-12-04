@@ -1,9 +1,11 @@
-@extends('nahau-account.layout')
+@extends($studioLayout ?? 'nahau-account.layout')
 @section('title', 'My Stories')
 @section('content')
 @php
     use App\Nahau\Icons;
     use Illuminate\Support\Str;
+    $rPrefix = $studioPrefix ?? 'account.story';
+    $deleteBase = $studioDeleteBaseUrl ?? url('account/story');
 
     // Aggregate all stories
     $seriesCount = $mySeries->count();
@@ -25,12 +27,19 @@
 
 {{-- Header --}}
 <div class="ph rise">
-    <div>
-        <h2>Writing: My Stories</h2>
-        <p>Manage your novels, series chapters, editorial status, and publishing pipeline.</p>
+    <div style="display:flex;align-items:center;gap:14px">
+        @if(!empty($studioBackUrl))
+            <a href="{{ $studioBackUrl }}" class="btn sm sec" style="border-radius:9999px;padding:6px 12px" title="Back to {{ $studioBackLabel ?? 'All Stories' }}">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </a>
+        @endif
+        <div>
+            <h2>Writing: My Stories</h2>
+            <p>Manage your novels, series chapters, editorial status, and publishing pipeline.</p>
+        </div>
     </div>
     <div class="sp"></div>
-    <a class="btn" href="{{ route('account.story.create') }}" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:8px;border-radius:9999px;padding:9px 22px;font-weight:700">
+    <a class="btn" href="{{ route($rPrefix . '.create') }}" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:8px;border-radius:9999px;padding:9px 22px;font-weight:700">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         <span>Add New Story</span>
     </a>
@@ -94,7 +103,7 @@
             <p style="font-size:13.5px;color:var(--mut);max-width:440px;margin:0 auto 20px auto;line-height:1.5">
                 Start your first novel or short story and share your authentic voice with readers across Africa and beyond.
             </p>
-            <a class="btn" href="{{ route('account.story.create') }}" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:9px 24px">
+            <a class="btn" href="{{ route($rPrefix . '.create') }}" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:9px 24px">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 <span>Add New Story</span>
             </a>
@@ -173,7 +182,7 @@
                                 </span>
                             </div>
 
-                            <a href="{{ route('account.story.edit', ['id' => $ser->id, 'tab' => 'contents']) }}" class="nx-pipe-title">
+                            <a href="{{ route($rPrefix . '.edit', ['id' => $ser->id, 'tab' => 'contents']) }}" class="nx-pipe-title">
                                 {{ $ser->title }}
                             </a>
 
@@ -203,18 +212,18 @@
                     {{-- Action Buttons --}}
                     <div class="nx-pipe-actions">
                         @if($isOngoing)
-                            <a href="{{ route('account.story.edit', ['id' => $ser->id, 'tab' => 'contents']) }}" class="btn sm" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:7px 16px">
+                            <a href="{{ route($rPrefix . '.edit', ['id' => $ser->id, 'tab' => 'contents']) }}" class="btn sm" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:7px 16px">
                                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                                 <span>Continue Edit</span>
                             </a>
                         @else
-                            <a href="{{ route('account.story.edit', ['id' => $ser->id, 'tab' => 'contents']) }}" class="btn sm soft" style="display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:7px 16px">
+                            <a href="{{ route($rPrefix . '.edit', ['id' => $ser->id, 'tab' => 'contents']) }}" class="btn sm soft" style="display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:7px 16px">
                                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                                 <span>Edit</span>
                             </a>
                         @endif
 
-                        <a href="{{ route('account.story.readerPreview', $ser->id) }}" target="_blank" class="btn sm sec" style="border-radius:9999px;padding:7px 14px" title="View as reader">
+                        <a href="{{ route($rPrefix . '.readerPreview', $ser->id) }}" target="_blank" class="btn sm sec" style="border-radius:9999px;padding:7px 14px" title="View as reader">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             <span>Preview</span>
                         </a>
@@ -455,7 +464,7 @@ function submitDelete(id) {
         });
     }
 
-    fetch('{{ url("account/story") }}/' + id, {
+    fetch('{{ $deleteBase }}/' + id, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

@@ -3,21 +3,36 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\NahauAuthor;
+use App\Models\NahauHero;
+use App\Models\NahauSeries;
 use App\Models\NahauStoryMeta;
 use App\Models\News;
 use App\Models\Newscategory;
 use App\Models\Newssubcategory;
+use App\Nahau\Audit;
 use App\Nahau\Panel;
+use App\Nahau\Stories;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-/** All stories (Fiction, Relationships, Jobs, African Heroes): one list, one modal form for the story and its extra details. */
+/**
+ * All stories (Fiction, Relationships, African Heroes — never Jobs).
+ * Displays ONE row per story/book (never duplicate chapter rows).
+ */
 class StoriesAdminController extends Controller
 {
+    /** Story sections only (Jobs & Careers belong exclusively in Opportunities). */
+    private const STORY_SECTIONS = ['fiction', 'relationships', 'african-heroes'];
+
     private function sections(): array
     {
-        return collect(config('nahau.sections'))->mapWithKeys(fn ($s, $k) => [$k => $s['name']['en']])->all();
+        return collect(config('nahau.sections'))
+            ->only(self::STORY_SECTIONS)
+            ->mapWithKeys(fn ($s, $k) => [$k => $s['name']['en']])
+            ->all();
     }
 
     private function base()
@@ -27,9 +42,36 @@ class StoriesAdminController extends Controller
             ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
             ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
             ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
-            ->whereIn('newscategories.slug', array_keys($this->sections()))
-            ->select('news.id', 'news.title', 'news.status', 'news.date', 'news.viewers', 'news.image', 'news.user_id', 'newscategories.name as section',
-                'm.language', 'm.featured', 'a.name as author_name');
+            ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+            ->whereIn('newscategories.slug', self::STORY_SECTIONS)
+            ->where(function ($w) {
+                // One row per book/story: standalone stories OR the canonical first chapter of a series
+                $w->whereNull('m.series_id')
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+            })
+            ->select([
+                'news.id',
+                'news.title',
+                'news.status',
+                'news.date',
+                'news.viewers',
+                'news.image',
+                'news.user_id',
+                'newscategories.name as section',
+                'newscategories.slug as section_slug',
+                'm.language',
+                'm.featured',
+                'm.slug',
+                'm.series_id',
+                DB::raw('COALESCE(m.visible, 1) as visible'),
+                'a.name as author_name',
+                'ser.title as series_title',
+                'ser.cover as series_cover',
+                'ser.published_at as series_published_at',
+                DB::raw('COALESCE((SELECT SUM(n2.viewers) FROM news n2 JOIN nahau_story_meta m2 ON m2.news_id = n2.id WHERE m2.series_id = m.series_id), news.viewers) as total_viewers'),
+                DB::raw('CASE WHEN m.series_id IS NOT NULL THEN COALESCE((SELECT MAX(n2.status) FROM news n2 JOIN nahau_story_meta m2 ON m2.news_id = n2.id WHERE m2.series_id = m.series_id), news.status) ELSE news.status END as effective_status'),
+            ]);
+
         if (in_array(Panel::letter(), ['W', 'C'], true)) {   // a Writer / Contributor only sees their own work
             $q->where('news.user_id', auth()->id());
         }
@@ -41,20 +83,103 @@ class StoriesAdminController extends Controller
     {
         $q = $this->base();
         if ($s = trim((string) $r->query('q'))) {
-            $q->where('news.title', 'like', "%{$s}%");
+            $q->where(function ($w) use ($s) {
+                $w->where('news.title', 'like', "%{$s}%")
+                    ->orWhere('ser.title', 'like', "%{$s}%")
+                    ->orWhere('a.name', 'like', "%{$s}%");
+            });
         }
-        if (in_array($r->query('status'), ['0', '1'], true)) {
-            $q->where('news.status', (int) $r->query('status'));
+        if ($r->query('status') === '1') {
+            $q->where(function ($w) {
+                $w->where(function ($s1) {
+                    $s1->whereNull('m.series_id')->where('news.status', 1);
+                })->orWhere(function ($s2) {
+                    $s2->whereNotNull('m.series_id')
+                        ->whereRaw('EXISTS (SELECT 1 FROM news n2 JOIN nahau_story_meta m2 ON m2.news_id = n2.id WHERE m2.series_id = m.series_id AND n2.status = 1)');
+                });
+            });
+        } elseif ($r->query('status') === '0') {
+            $q->where(function ($w) {
+                $w->where(function ($s1) {
+                    $s1->whereNull('m.series_id')->where('news.status', 0);
+                })->orWhere(function ($s2) {
+                    $s2->whereNotNull('m.series_id')
+                        ->whereRaw('NOT EXISTS (SELECT 1 FROM news n2 JOIN nahau_story_meta m2 ON m2.news_id = n2.id WHERE m2.series_id = m.series_id AND n2.status = 1)');
+                });
+            });
         }
         if (in_array($r->query('lang'), ['sw', 'en'], true)) {
             $q->where('m.language', $r->query('lang'));
         }
         if ($sec = $r->query('section')) {
-            $q->where('newscategories.slug', $sec);
+            if (in_array($sec, self::STORY_SECTIONS, true)) {
+                $q->where('newscategories.slug', $sec);
+            }
         }
         $rows = $q->orderByDesc('news.date')->orderByDesc('news.id')->paginate(20)->withQueryString();
 
-        return view('nahau-admin.stories', ['rows' => $rows, 'sections' => $this->sections(), 'f' => $r->only('q', 'status', 'lang', 'section')]);
+        return view('nahau-admin.stories', [
+            'rows' => $rows,
+            'sections' => $this->sections(),
+            'f' => $r->only('q', 'status', 'lang', 'section'),
+        ]);
+    }
+
+    /**
+     * Toggle public visibility (Visible / Hidden) for a story (and all chapters if part of a series).
+     * Administrator controls visibility without approving/rejecting editorial status.
+     */
+    public function toggleVisibility(Request $r, int $id)
+    {
+        abort_unless(in_array(Panel::letter(), ['A', 'E'], true), 403);
+        $news = News::findOrFail($id);
+        $meta = Stories::ensureMeta($news);
+        $vis = $r->boolean('value') ? 1 : 0;
+
+        if ($meta->series_id) {
+            NahauStoryMeta::where('series_id', $meta->series_id)->update(['visible' => $vis]);
+        } else {
+            $meta->visible = $vis;
+            $meta->save();
+        }
+
+        Audit::log('story_visibility', $news, ($vis ? 'Visible' : 'Hidden').': '.$news->title);
+
+        return response()->json([
+            'ok' => true,
+            'visible' => $vis,
+            'message' => $vis ? 'Story is now visible on the site' : 'Story is now hidden from the site',
+        ]);
+    }
+
+    /**
+     * Preview a story exactly as readers see it (works even if hidden or waiting approval),
+     * allowing the Administrator to inspect the story and click "Start reading".
+     */
+    public function preview(int $id)
+    {
+        $story = Stories::query(false)->where('news.id', $id)->first();
+        abort_unless($story, 404);
+
+        $key = $story->section;
+        $cfg = config("nahau.sections.$key") ?: config('nahau.sections.fiction');
+        $translation = null;
+        $related = collect();
+        $author = $story->author_id ? NahauAuthor::find($story->author_id) : null;
+        $hero = $key === 'african-heroes' ? NahauHero::where('news_id', $story->id)->first() : null;
+        $series = $story->series_id ? NahauSeries::find($story->series_id) : null;
+        $nav = null;
+        if ($series) {
+            $chapters = Stories::query(false)->where('m.series_id', $series->id)->reorder('m.chapter_no')->get();
+            $i = $chapters->search(fn ($c) => $c->id === $story->id);
+            $nav = ['series' => $series, 'total' => $chapters->count(), 'prev' => $i > 0 ? $chapters[$i - 1] : null, 'next' => $chapters[$i + 1] ?? null];
+        }
+        $corrections = collect(preg_split('/\R/', (string) $story->corrections))->filter()->map(fn ($l) => array_map('trim', explode('|', $l, 2)));
+        $preview = true;
+
+        $view = $hero ? 'nahau.hero' : 'nahau.story';
+
+        return view($view, compact('story', 'key', 'cfg', 'translation', 'related', 'author', 'hero', 'nav', 'corrections', 'preview'));
     }
 
     private function form(Request $r, ?News $news)
@@ -64,8 +189,8 @@ class StoriesAdminController extends Controller
         $data = [
             'news' => $news, 'meta' => $meta, 'section' => $section, 'sections' => $this->sections(),
             'labels' => array_combine(config('nahau.labels'), config('nahau.labels')),
-            'authors' => \App\Models\NahauAuthor::orderBy('name')->pluck('name', 'id')->all(),
-            'series' => \App\Models\NahauSeries::orderBy('title')->pluck('title', 'id')->all(),
+            'authors' => NahauAuthor::orderBy('name')->pluck('name', 'id')->all(),
+            'series' => NahauSeries::orderBy('title')->pluck('title', 'id')->all(),
             'others' => $this->base()->when($news, fn ($q) => $q->where('news.id', '!=', $news->id))->orderByDesc('news.id')->limit(300)->pluck('news.title', 'news.id')->all(),
             'canPublish' => in_array(Panel::letter(), ['A', 'E'], true),
         ];
@@ -77,11 +202,12 @@ class StoriesAdminController extends Controller
 
     public function create(Request $r)
     {
-        return $this->form($r, null);
+        return redirect()->route('admin.stories.studio.mine');
     }
 
     public function edit(Request $r, int $id)
     {
+        abort_if(Panel::isAdmin(), 403);
         $news = $this->base()->where('news.id', $id)->firstOrFail();
 
         return $this->form($r, News::findOrFail($news->id));
@@ -94,7 +220,8 @@ class StoriesAdminController extends Controller
 
     public function update(Request $r, int $id)
     {
-        $this->base()->where('news.id', $id)->firstOrFail();   // respects "own stories only"
+        abort_if(Panel::isAdmin(), 403);
+        $this->base()->where('news.id', $id)->firstOrFail();
 
         return $this->save($r, News::findOrFail($id));
     }
@@ -139,7 +266,7 @@ class StoriesAdminController extends Controller
         }
         $feat = $publish && $r->boolean('featured');
         if ($feat) {
-            NahauStoryMeta::where('news_id', '!=', $news->id)->update(['featured' => false]);   // only one featured story
+            NahauStoryMeta::where('news_id', '!=', $news->id)->update(['featured' => false]);
         }
         $meta->fill([
             'slug' => $slug, 'format' => $d['format'] ?? null, 'label' => $d['label'], 'language' => $d['language'], 'dek' => Str::limit(trim($d['summary']), 215, ''),
@@ -155,7 +282,8 @@ class StoriesAdminController extends Controller
 
     public function destroy(int $id)
     {
-        abort_unless(in_array(Panel::letter(), ['A', 'E'], true), 403);
+        abort_if(Panel::isAdmin(), 403);
+        abort_unless(in_array(Panel::letter(), ['E'], true), 403);
         $news = News::findOrFail($this->base()->where('news.id', $id)->firstOrFail()->id);
         NahauStoryMeta::where('news_id', $news->id)->delete();
         $news->delete();

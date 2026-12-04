@@ -31,6 +31,7 @@ class UserInvitationMail extends Mailable
         return $this->subject($subject)
             ->from($fromAddress, $fromName)
             ->view('mail.user-invitation')
+            ->text('mail.user-invitation-text')
             ->with([
                 'user' => $this->user,
                 'inviteUrl' => $this->inviteUrl,

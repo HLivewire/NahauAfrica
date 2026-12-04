@@ -8,4 +8,5 @@ class NahauPage extends Model
 {
     protected $table = 'nahau_pages';
     protected $guarded = [];
+    protected $casts = ['visible' => 'boolean'];
 }

@@ -1,8 +1,10 @@
-@extends('nahau-account.layout')
+@extends($studioLayout ?? 'nahau-account.layout')
 @section('title', $series->title ?: 'Story Studio')
 @section('content')
 @php
     use App\Nahau\Icons;
+    $rPrefix = $studioPrefix ?? 'account.story';
+    $mineRoute = $studioMineRoute ?? 'account.mine';
     $coverUrl = $series->cover ? media_url($series->cover) : null;
     $authorName = $author->name;
     $isNew = ($series->title === 'Untitled Story');
@@ -17,7 +19,7 @@
 {{-- Top Wattpad-Style Studio Header --}}
 <div class="card rise" style="padding:14px 20px;margin-bottom:20px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
     <div style="display:flex;align-items:center;gap:14px">
-        <a href="{{ route('account.mine') }}" class="btn sm sec" style="padding:6px 12px;border-radius:9999px" title="Back to My Stories">
+        <a href="{{ route($mineRoute) }}" class="btn sm sec" style="padding:6px 12px;border-radius:9999px" title="Back to My Stories">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
         </a>
         <div>
@@ -29,7 +31,7 @@
     </div>
 
     <div style="display:flex;align-items:center;gap:10px">
-        <a href="{{ route('account.mine') }}" class="btn sm sec" style="padding:8px 22px;border-radius:9999px;font-weight:700">
+        <a href="{{ route($mineRoute) }}" class="btn sm sec" style="padding:8px 22px;border-radius:9999px;font-weight:700">
             Cancel
         </a>
         <button type="button" id="btnTopSaveContinue" class="btn sm" style="background:#111827;color:#fff;padding:8px 24px;border-radius:9999px;font-weight:700;display:inline-flex;align-items:center;gap:8px">
@@ -57,7 +59,7 @@
         {{-- TAB 1: STORY DETAILS                                              --}}
         {{-- ================================================================= --}}
         <div class="studio-pane {{ $activeTab === 'details' ? 'active' : '' }}" id="pane-details">
-            <form id="formStoryDetails" method="post" action="{{ route('account.story.saveDetails') }}" enctype="multipart/form-data">
+            <form id="formStoryDetails" method="post" action="{{ route($rPrefix . '.saveDetails') }}" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="id" value="{{ $series->id }}">
 
@@ -174,7 +176,7 @@
 
                             {{-- Bottom Step Action --}}
                             <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:14px;padding-top:16px;border-top:1px solid var(--border-col, #E5E7EB)">
-                                <a href="{{ route('account.mine') }}" class="btn sec" style="border-radius:9999px">Cancel</a>
+                                <a href="{{ route($mineRoute) }}" class="btn sec" style="border-radius:9999px">Cancel</a>
                                 <button type="submit" class="btn" style="background:#111827;color:#fff;border-radius:9999px;padding:10px 28px;font-weight:700">
                                     Save & Continue →
                                 </button>
@@ -212,7 +214,7 @@
 
                     {{-- View as reader button below cover --}}
                     <div style="margin-top:14px;width:230px">
-                        <a href="{{ route('account.story.readerPreview', $series->id) }}" target="_blank" class="btn" style="width:100%;background:#F97316;color:#fff;border-radius:8px;padding:10px 16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 2px 8px rgba(249,115,22,0.3)">
+                        <a href="{{ route($rPrefix . '.readerPreview', $series->id) }}" target="_blank" class="btn" style="width:100%;background:#F97316;color:#fff;border-radius:8px;padding:10px 16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 2px 8px rgba(249,115,22,0.3)">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             <span>View as reader</span>
                         </a>
@@ -230,7 +232,7 @@
                         </div>
 
                         {{-- New Part Button --}}
-                        <form method="post" action="{{ route('account.story.partCreate', $series->id) }}">
+                        <form method="post" action="{{ route($rPrefix . '.partCreate', $series->id) }}">
                             @csrf
                             <button type="submit" class="btn sm" style="background:#F97316;color:#fff;border-radius:9999px;padding:8px 22px;font-weight:700;display:inline-flex;align-items:center;gap:6px">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -245,7 +247,7 @@
                             <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#9CA3AF" stroke-width="1.8" style="margin-bottom:8px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                             <h4 style="font-size:16px;color:#111827;margin:0 0 6px 0">No parts yet</h4>
                             <p style="font-size:13px;color:var(--mut);margin:0 0 16px 0">Add your first part/chapter to begin writing this story.</p>
-                            <form method="post" action="{{ route('account.story.partCreate', $series->id) }}">
+                            <form method="post" action="{{ route($rPrefix . '.partCreate', $series->id) }}">
                                 @csrf
                                 <button type="submit" class="btn sm" style="background:#F97316;color:#fff;border-radius:9999px;padding:8px 22px;font-weight:700">
                                     + Add Chapter One
@@ -270,7 +272,7 @@
                                         </span>
 
                                         <div style="min-width:0;flex:1">
-                                            <a href="{{ route('account.story.partWrite', [$series->id, $c->id]) }}" style="font-size:15px;font-weight:700;color:var(--fg, #111827);text-decoration:none;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                                            <a href="{{ route($rPrefix . '.partWrite', [$series->id, $c->id]) }}" style="font-size:15px;font-weight:700;color:var(--fg, #111827);text-decoration:none;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                                                 {{ $c->title }}
                                             </a>
                                             <span style="font-size:12px;color:var(--mut)">
@@ -301,7 +303,7 @@
 
                                     {{-- Actions: Edit & More Menu --}}
                                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-                                        <a href="{{ route('account.story.partWrite', [$series->id, $c->id]) }}" class="btn sm soft" style="font-weight:700">
+                                        <a href="{{ route($rPrefix . '.partWrite', [$series->id, $c->id]) }}" class="btn sm soft" style="font-weight:700">
                                             Edit
                                         </a>
 
@@ -310,11 +312,11 @@
                                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="12" r="2"/></svg>
                                             </button>
                                             <div class="part-menu-pop" style="display:none;position:absolute;right:0;top:38px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.12);width:160px;z-index:100;overflow:hidden">
-                                                <a href="{{ route('account.story.readerPreview', [$series->id, $c->id]) }}" target="_blank" style="display:flex;align-items:center;gap:8px;padding:10px 14px;color:#111827;text-decoration:none;font-size:13px;font-weight:600;border-bottom:1px solid #F3F4F6">
+                                                <a href="{{ route($rPrefix . '.readerPreview', [$series->id, $c->id]) }}" target="_blank" style="display:flex;align-items:center;gap:8px;padding:10px 14px;color:#111827;text-decoration:none;font-size:13px;font-weight:600;border-bottom:1px solid #F3F4F6">
                                                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                                     View as reader
                                                 </a>
-                                                <form method="post" action="{{ route('account.story.partDelete', $c->id) }}" id="formDeletePart-{{ $c->id }}">
+                                                <form method="post" action="{{ route($rPrefix . '.partDelete', $c->id) }}" id="formDeletePart-{{ $c->id }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="button" onclick="confirmDeletePart('formDeletePart-{{ $c->id }}', '{{ addslashes($c->title) }}')" style="width:100%;text-align:left;background:none;border:none;padding:10px 14px;color:#DC2626;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px">
@@ -399,7 +401,7 @@
                             @foreach($chapters->where('status', 0) as $dc)
                                 <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid #E5E7EB;border-radius:8px;margin-bottom:8px">
                                     <b>{{ $dc->title }}</b>
-                                    <form method="post" action="{{ route('account.story.partPublish', $dc->id) }}">
+                                    <form method="post" action="{{ route($rPrefix . '.partPublish', $dc->id) }}">
                                         @csrf
                                         <button type="submit" class="btn sm" style="background:#111827;color:#fff;border-radius:9999px;padding:6px 18px;font-weight:700">
                                             Publish this chapter
@@ -413,7 +415,7 @@
 
                 {{-- Live Reader Preview Box --}}
                 <div style="text-align:center">
-                    <a href="{{ route('account.story.readerPreview', $series->id) }}" target="_blank" class="btn" style="background:#F97316;color:#fff;padding:12px 32px;border-radius:9999px;font-weight:700;box-shadow:0 4px 12px rgba(249,115,22,0.3);display:inline-flex;align-items:center;gap:8px">
+                    <a href="{{ route($rPrefix . '.readerPreview', $series->id) }}" target="_blank" class="btn" style="background:#F97316;color:#fff;padding:12px 32px;border-radius:9999px;font-weight:700;box-shadow:0 4px 12px rgba(249,115,22,0.3);display:inline-flex;align-items:center;gap:8px">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span>Preview Story as Reader</span>
                     </a>
@@ -620,7 +622,7 @@ document.addEventListener('DOMContentLoaded', function() {
             } else if (activePane && activePane.id === 'pane-contents') {
                 switchStudioTab('publish');
             } else {
-                window.location.href = '{{ route("account.mine") }}';
+                window.location.href = '{{ route($mineRoute) }}';
             }
         });
     }

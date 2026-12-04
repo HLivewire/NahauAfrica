@@ -230,6 +230,35 @@
             text-decoration: none;
             font-weight: 700;
         }
+        .inv-busy {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(2px);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            color: #FFFFFF;
+            font-size: 14.5px;
+            font-weight: 700;
+        }
+        .inv-busy.on {
+            display: flex;
+        }
+        .inv-spin {
+            width: 34px;
+            height: 34px;
+            border: 3.5px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #FFFFFF;
+            border-radius: 50%;
+            animation: invSpin 0.7s linear infinite;
+        }
+        @keyframes invSpin {
+            to { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
@@ -312,10 +341,15 @@
                 </ul>
 
                 <button type="submit" class="btn-submit" id="btnSubmit">
-                    Create Password & Sign In ➔
+                    Save &amp; Continue to Sign In
                 </button>
             </form>
         </div>
+    </div>
+
+    <div class="inv-busy" id="invBusy" role="status" aria-live="polite">
+        <div class="inv-spin"></div>
+        <span>Saving password…</span>
     </div>
 
     <div class="inv-footer">
@@ -373,6 +407,15 @@
                 }
             });
         });
+        var invForm = document.getElementById('invForm');
+        var invBusy = document.getElementById('invBusy');
+        var btnSubmit = document.getElementById('btnSubmit');
+        if (invForm) {
+            invForm.addEventListener('submit', function() {
+                if (btnSubmit) btnSubmit.disabled = true;
+                if (invBusy) invBusy.classList.add('on');
+            });
+        }
     })();
     </script>
 </body>

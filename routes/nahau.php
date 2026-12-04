@@ -45,6 +45,7 @@ foreach (['en' => '', 'sw' => 'sw'] as $loc => $prefix) {
         foreach (['privacy', 'terms', 'copyright', 'standards'] as $p) {
             Route::get($pages[$p][$loc], [PageController::class, 'policy'])->defaults('page', $p === 'standards' ? 'editorial-standards' : $p)->name($p);
         }
+        Route::get('policy/{page}', [PageController::class, 'policy'])->where('page', '[a-z0-9\-]+')->name('policy');
 
         // Story / hero profile: /{section}/{slug}
         $sectionSlugs = collect($sections)->map(fn ($s) => $s['slug'][$loc])->implode('|');

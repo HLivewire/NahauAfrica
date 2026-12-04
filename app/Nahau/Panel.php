@@ -93,7 +93,6 @@ class Panel
             ['s' => 'Content'],
             ['file', 'Stories', [
                 ['Hadithi zote', route('admin.stories'), 'AESTWC', 'news'],
-                ['Series (Novels)', $n('series'), 'AESW', 'series'],
             ]],
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],

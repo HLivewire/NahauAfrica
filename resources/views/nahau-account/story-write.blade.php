@@ -357,6 +357,7 @@
 </head>
 <body>
 @php
+    $rPrefix = $studioPrefix ?? 'account.story';
     $coverUrl = $series->cover ? media_url($series->cover) : null;
     $partImage = null;
     if (!empty($part->image)) {
@@ -373,7 +374,7 @@
 <header class="nx-writer-bar">
     <div class="nx-wb-left">
         {{-- Back arrow to Table of Contents --}}
-        <a href="{{ route('account.story.edit', ['id' => $series->id, 'tab' => 'contents']) }}" class="nx-back-btn" title="Back to Table of Contents">
+        <a href="{{ route($rPrefix . '.edit', ['id' => $series->id, 'tab' => 'contents']) }}" class="nx-back-btn" title="Back to Table of Contents">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
@@ -415,7 +416,7 @@
                         $isCurrent = ($ch->id == $part->id);
                         $chDate = $ch->updated_at ? $ch->updated_at->format('M d, Y') : now()->format('M d, Y');
                     @endphp
-                    <a href="{{ route('account.story.partWrite', [$series->id, $ch->id]) }}" class="nx-cm-item {{ $isCurrent ? 'current' : '' }}">
+                    <a href="{{ route($rPrefix . '.partWrite', [$series->id, $ch->id]) }}" class="nx-cm-item {{ $isCurrent ? 'current' : '' }}">
                         <div style="min-width:0;flex:1">
                             <div class="nx-cm-title">{{ $ch->title }}</div>
                             <div class="nx-cm-sub">{{ $ch->status == 1 ? 'Published' : 'Draft' }} - {{ $chDate }}</div>
@@ -427,7 +428,7 @@
                 @endforeach
 
                 <div style="padding:10px 16px;border-top:1px solid var(--wr-border);margin-top:4px">
-                    <form method="post" action="{{ route('account.story.partCreate', $series->id) }}">
+                    <form method="post" action="{{ route($rPrefix . '.partCreate', $series->id) }}">
                         @csrf
                         <button type="submit" class="nx-btn-pill dark" style="width:100%;background:var(--wr-accent);justify-content:center;padding:8px 14px">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -449,7 +450,7 @@
             <span id="saveBtnText">Save</span>
         </button>
 
-        <a href="{{ route('account.story.readerPreview', [$series->id, $part->id]) }}" target="_blank" class="nx-btn-pill outline" title="View as reader">
+        <a href="{{ route($rPrefix . '.readerPreview', [$series->id, $part->id]) }}" target="_blank" class="nx-btn-pill outline" title="View as reader">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             <span>Preview</span>
         </a>
@@ -459,15 +460,15 @@
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="12" r="2"/></svg>
             </button>
             <div id="moreOptionsMenu" style="display:none;position:absolute;right:0;top:calc(100% + 8px);width:190px;background:var(--wr-bg);border:1.5px solid var(--wr-border);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,0.12);padding:6px 0;z-index:1100">
-                <a href="{{ route('account.story.readerPreview', [$series->id, $part->id]) }}" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:var(--wr-fg);text-decoration:none">
+                <a href="{{ route($rPrefix . '.readerPreview', [$series->id, $part->id]) }}" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:var(--wr-fg);text-decoration:none">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     <span>View as reader</span>
                 </a>
-                <a href="{{ route('account.story.edit', ['id' => $series->id, 'tab' => 'details']) }}" style="display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:var(--wr-fg);text-decoration:none">
+                <a href="{{ route($rPrefix . '.edit', ['id' => $series->id, 'tab' => 'details']) }}" style="display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:var(--wr-fg);text-decoration:none">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                     <span>Story Details</span>
                 </a>
-                <form method="post" action="{{ route('account.story.partDelete', $part->id) }}" onsubmit="return confirm('Are you sure you want to delete this chapter? This action cannot be undone.');">
+                <form method="post" action="{{ route($rPrefix . '.partDelete', $part->id) }}" onsubmit="return confirm('Are you sure you want to delete this chapter? This action cannot be undone.');">
                     @csrf
                     @method('DELETE')
                     <button type="submit" style="width:100%;text-align:left;background:none;border:none;display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:#DC2626;cursor:pointer">
@@ -523,7 +524,7 @@
             <button type="button" id="btnClosePublishModal" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--wr-mut)">&times;</button>
         </div>
 
-        <form method="post" action="{{ route('account.story.partPublish', $part->id) }}" id="formPublishChapter">
+        <form method="post" action="{{ route($rPrefix . '.partPublish', $part->id) }}" id="formPublishChapter">
             @csrf
             <input type="hidden" name="title" id="pubHiddenTitle" value="{{ $part->title }}">
             <input type="hidden" name="description" id="pubHiddenBody" value="{{ $part->description }}">
@@ -563,7 +564,7 @@
 <script>
 (function() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-    const saveUrl = "{{ route('account.story.partSave', $part->id) }}";
+    const saveUrl = "{{ route($rPrefix . '.partSave', $part->id) }}";
 
     const titleInput = document.getElementById('partTitleInput');
     const bodyEditor = document.getElementById('partBodyEditor');

@@ -16,12 +16,13 @@ class SigninController extends Controller
         $password = (string) $request->input('password');
         $returnUrl = $this->resolveReturnUrl($request);
 
-        // Staff (admin / super admin / editors / writers) sign in first and go straight to modern dashboard.
+        // Staff (admin / super admin / editors / authors / writers) sign in first and go straight to their role dashboard.
         $staff = \App\Models\User::where('email', $email)->first();
         if ($staff && (int) $staff->is_active !== 0 && \Illuminate\Support\Facades\Hash::check($password, $staff->password)) {
             Auth::guard('web')->login($staff);
             $request->session()->regenerate();
-            if ($returnUrl) {
+            $returnPath = $returnUrl ? rtrim((string) parse_url($returnUrl, PHP_URL_PATH), '/') : '';
+            if ($returnUrl && ! in_array($returnPath, ['', '/', '/en', '/sw'], true)) {
                 return redirect($returnUrl);
             }
             return redirect()->intended(route('admin.dashboard'));

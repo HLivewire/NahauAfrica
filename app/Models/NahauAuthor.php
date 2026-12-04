@@ -8,4 +8,5 @@ class NahauAuthor extends Model
 {
     protected $table = 'nahau_authors';
     protected $guarded = [];
+    protected $casts = ['show_on_home' => 'boolean'];
 }

@@ -52,15 +52,15 @@ class NahauAdminController extends Controller
                 ['story_text', 'Story (write it here)', 'textarea', 'nullable|max:200000', null, 'Write the story here, or upload a PDF below. A blank line starts a new paragraph.'],
                 ['story_pdf', 'Or upload the story as a PDF', 'file', 'nullable|file|mimes:pdf|max:20480', null, 'Optional. Readers see the PDF on the hero page.'],
                 ['portrait', 'Portrait', 'image', 'nullable|image|max:4096'], ['portrait_credit', 'Portrait credit and licence', 'text', 'nullable|max:200'], ['sources', 'Sources (one per line: title | URL)', 'textarea', 'nullable']]],
-            'opportunities' => ['title' => 'Opportunities', 'model' => \App\Models\NahauOpportunity::class, 'cols' => ['title', 'type', 'employer', 'closing_date', 'status'],
-                'tabs' => ['Msingi' => ['title', 'type', 'work_mode', 'employer', 'location', 'terms', 'description', 'closing_date'], 'Maelezo ya kazi' => ['about', 'responsibilities', 'qualifications', 'benefits'],
+            'opportunities' => ['title' => 'Opportunities', 'model' => \App\Models\NahauOpportunity::class, 'cols' => ['title', 'type', 'employer', 'closing_date', 'status', 'visible'],
+                'tabs' => ['Msingi' => ['title', 'type', 'work_mode', 'employer', 'location', 'terms', 'description', 'opening_date', 'closing_date'], 'Maelezo ya kazi' => ['about', 'responsibilities', 'qualifications', 'benefits'],
                     'Kuomba' => ['apply_link', 'apply_notes', 'employer_logo', 'employer_about'], 'Uchapishaji' => ['verified_by', 'verified_on', 'status', 'featured']],
                 'fields' => [
                 ['title', 'Title', 'text', 'required|max:160'], ['type', 'Type (job, internship, training, grant)', 'select', 'required', fn () => config('nahau.opportunity_types')],
                 ['work_mode', 'Work mode', 'select', 'nullable|in:full-time,part-time,remote,hybrid', fn () => \App\Models\NahauOpportunity::WORK_MODES],
                 ['employer', 'Employer or organisation', 'text', 'required|max:160'], ['location', 'Location', 'text', 'required|max:120'],
                 ['terms', 'Pay or duration (optional, e.g. TZS 200,000 a month, 3 months)', 'text', 'nullable|max:120', null, 'Leave empty when the job does not state it. It is then hidden everywhere.'],
-                ['description', 'Short summary shown on the card (max 300)', 'textarea', 'required|max:300'], ['closing_date', 'Closing date', 'date', 'required|date'],
+                ['description', 'Short summary shown on the card (max 300)', 'textarea', 'required|max:300'], ['opening_date', 'Opening date', 'date', 'nullable|date'], ['closing_date', 'Closing date', 'date', 'required|date'],
                 ['about', 'About the position', 'textarea', 'nullable|max:5000', null, 'Write it freely. A new line starts a new paragraph.'],
                 ['responsibilities', 'Key responsibilities', 'textarea', 'nullable|max:5000', null, 'One responsibility per line. Each line becomes a bullet.'],
                 ['qualifications', 'Qualifications and requirements', 'textarea', 'nullable|max:5000', null, 'One requirement per line. Each line becomes a bullet.'],
@@ -69,7 +69,7 @@ class NahauAdminController extends Controller
                 ['apply_notes', 'Application requirements', 'textarea', 'nullable|max:3000', null, 'For example: CV, cover letter, two references.'],
                 ['employer_logo', 'Employer logo', 'image', 'nullable|image|max:2048'], ['employer_about', 'About the employer', 'textarea', 'nullable|max:2000'],
                 ['verified_by', 'Verified by', 'text', 'nullable|max:120'], ['verified_on', 'Verified on', 'date', 'nullable|date'],
-                ['status', 'Status', 'select', 'required', fn () => ['draft' => 'Draft', 'published' => 'Published', 'hidden' => 'Hidden']], ['featured', 'Featured', 'checkbox', 'nullable']]],
+                ['status', 'Status', 'select', 'required', fn () => ['draft' => 'Draft', 'published' => 'Published', 'rejected' => 'Rejected', 'hidden' => 'Hidden']], ['featured', 'Featured', 'checkbox', 'nullable']]],
             'submissions' => ['title' => 'Story submissions', 'model' => \App\Models\NahauSubmission::class, 'create' => false, 'cols' => ['reference', 'name', 'title', 'section', 'status', 'created_at'], 'fields' => [
                 ['status', 'Status', 'select', 'required', fn () => ['new' => 'New', 'under_review' => 'Under review', 'revisions' => 'Revisions requested', 'accepted' => 'Accepted', 'declined' => 'Declined']], ['notes', 'Editor notes', 'textarea', 'nullable']],
                 'show' => ['reference', 'name', 'email', 'section', 'language', 'title', 'summary', 'body', 'original', 'consent', 'published_before']],
@@ -79,10 +79,10 @@ class NahauAdminController extends Controller
                 ['status', 'Status', 'select', 'required', fn () => ['new' => 'New', 'verifying' => 'Verifying', 'listed' => 'Listed', 'declined' => 'Declined']]], 'show' => ['organisation', 'contact_person', 'email', 'phone', 'website', 'title', 'type', 'location', 'terms', 'description', 'apply_link', 'closing_date']],
             'reviews' => ['title' => 'Reader reviews', 'model' => \App\Models\NahauReview::class, 'create' => false, 'edit' => false, 'moderate' => true, 'cols' => ['story', 'reader', 'stars_label', 'body', 'visible'], 'fields' => []],
             'subscribers' => ['title' => 'Newsletter subscribers', 'model' => \App\Models\NahauSubscriber::class, 'create' => false, 'edit' => false, 'cols' => ['email', 'language', 'confirmed_at', 'unsubscribed_at'], 'fields' => []],
-            'pages' => ['title' => 'Policy pages', 'model' => \App\Models\NahauPage::class, 'cols' => ['slug', 'title_en', 'title_sw'], 'fields' => [
+            'pages' => ['title' => 'Policy pages', 'model' => \App\Models\NahauPage::class, 'cols' => ['slug', 'title_en', 'title_sw', 'visible'], 'fields' => [
                 ['slug', 'Slug', 'text', 'required|alpha_dash'], ['title_en', 'Title (English)', 'text', 'required'], ['title_sw', 'Title (Kiswahili)', 'text', 'nullable'],
                 ['body_en', 'Text (English, HTML)', 'textarea', 'nullable'], ['body_sw', 'Text (Kiswahili, HTML)', 'textarea', 'nullable']]],
-            'team' => ['title' => 'Team members', 'model' => \App\Models\NahauTeam::class, 'cols' => ['name', 'role', 'sort'], 'fields' => [
+            'team' => ['title' => 'Team members', 'model' => \App\Models\NahauTeam::class, 'cols' => ['name', 'role', 'sort', 'visible'], 'fields' => [
                 ['name', 'Name', 'text', 'required'], ['role', 'Role', 'text', 'required'], ['photo', 'Photo', 'image', 'nullable|image|max:4096'], ['sort', 'Order', 'number', 'nullable|integer']]],
             // Extra fields for a news row that sits in a Nahau section. Edited via /admin/nahau/stories/{news}
             'stories' => ['title' => 'Story details', 'model' => NahauStoryMeta::class, 'create' => false, 'cols' => ['slug', 'format', 'label', 'language', 'featured'], 'fields' => [
@@ -106,6 +106,11 @@ class NahauAdminController extends Controller
         return $d + ['create' => true, 'edit' => true, 'show' => []];
     }
 
+    protected function adminVisibilityOnly(string $res): bool
+    {
+        return \App\Nahau\Panel::isAdmin() && in_array($res, ['opportunities', 'pages', 'team'], true);
+    }
+
     public function dashboard()
     {
         return redirect()->route('admin.dashboard');
@@ -115,6 +120,36 @@ class NahauAdminController extends Controller
     {
         $d = $this->def($res);
         $q = $d['model']::query();
+
+        if (\App\Nahau\Panel::isAdmin()) {
+            if ($res === 'opportunities') {
+                $rows = $q->orderByDesc('id')->paginate(25);
+
+                return view('nahau-admin.opportunities', compact('d', 'res', 'rows'));
+            }
+            if ($res === 'authors') {
+                $rows = $q->leftJoin('users as u', function ($j) {
+                    $j->on('u.id', '=', 'nahau_authors.user_id')
+                        ->orOn('u.email', '=', 'nahau_authors.email');
+                })
+                    ->select('nahau_authors.*', 'u.invitation_token as user_invitation_token')
+                    ->orderByDesc('nahau_authors.id')
+                    ->paginate(25);
+
+                return view('nahau-admin.authors', compact('d', 'res', 'rows'));
+            }
+            if ($res === 'pages') {
+                $rows = $q->orderBy('id')->paginate(25);
+
+                return view('nahau-admin.pages', compact('d', 'res', 'rows'));
+            }
+            if ($res === 'team') {
+                $rows = $q->orderBy('sort')->orderBy('id')->paginate(25);
+
+                return view('nahau-admin.team', compact('d', 'res', 'rows'));
+            }
+        }
+
         $rows = ($res === 'stories'
             ? $q->join('news', 'news.id', '=', 'nahau_story_meta.news_id')->select('nahau_story_meta.*', 'news.title as news_title')->orderByDesc('news.id')
             : $q->orderBy(...(isset($d['orderBy']) ? [$d['orderBy']] : ['id', 'desc'])))->paginate(25);
@@ -122,8 +157,119 @@ class NahauAdminController extends Controller
         return view('nahau-admin.resource', compact('d', 'res', 'rows'));
     }
 
+    /** Popup modal form for Administrator to invite a new Author (role locked to Author). */
+    public function authorInviteForm(Request $r)
+    {
+        abort_unless(\App\Nahau\Panel::isAdmin(), 403);
+
+        return $r->ajax()
+            ? view('nahau-admin.author-invite-form')
+            : view('nahau-admin.page', ['partial' => 'nahau-admin.author-invite-form', 'data' => [], 'title' => 'Add Author']);
+    }
+
+    /** Invite a new Author, create their User + NahauAuthor records, and send Android/iOS-ready invitation email. */
+    public function authorInviteStore(Request $r)
+    {
+        abort_unless(\App\Nahau\Panel::isAdmin(), 403);
+
+        $d = $r->validate([
+            'first_name' => 'required|string|max:80',
+            'last_name' => 'required|string|max:80',
+            'email' => 'required|email|max:160|unique:users,email',
+        ], [
+            'email.unique' => 'An account with this email address already exists.',
+        ]);
+
+        $email = strtolower(trim($d['email']));
+        $first = trim($d['first_name']);
+        $last = trim($d['last_name']);
+        $fullName = trim($first . ' ' . $last);
+
+        $authorRole = \App\Models\Role::where('slug', 'author')->first()
+            ?: \App\Models\Role::whereIn('slug', ['writer', 'contributor'])->first();
+        if (! $authorRole) {
+            $authorRole = new \App\Models\Role;
+            $authorRole->forceFill(['name' => 'Author', 'slug' => 'author'])->save();
+        }
+        $token = Str::random(64);
+        $baseUserName = Str::slug($first . '.' . $last, '.') ?: 'author';
+        $userName = $baseUserName;
+        $idx = 1;
+        while (\App\Models\User::where('user_name', $userName)->exists()) {
+            $userName = $baseUserName . (++$idx);
+        }
+
+        $user = new \App\Models\User;
+        $user->forceFill([
+            'first_name' => $first,
+            'last_name' => $last,
+            'user_name' => $userName,
+            'email' => $email,
+            'password' => \Illuminate\Support\Facades\Hash::make(Str::random(32)),
+            'user_type' => \App\Nahau\Panel::USER_TYPE['author'] ?? '0',
+            'is_active' => 1,
+            'is_approve' => 1,
+            'must_change_password' => false,
+            'invitation_token' => $token,
+            'invitation_sent_at' => now(),
+        ])->save();
+        $user->roles()->sync([$authorRole->id]);
+
+        $author = \App\Models\NahauAuthor::where('email', $email)->first();
+        if ($author) {
+            $author->fill([
+                'name' => $fullName,
+                'role' => 'Author',
+                'show_on_home' => 0,
+                'invitation_status' => 'invited',
+                'user_id' => $user->id,
+            ])->save();
+        } else {
+            $slugBase = Str::slug($fullName) ?: 'author-' . $user->id;
+            $slug = $slugBase;
+            $c = 1;
+            while (\App\Models\NahauAuthor::where('slug', $slug)->exists()) {
+                $slug = $slugBase . '-' . (++$c);
+            }
+            $author = \App\Models\NahauAuthor::create([
+                'name' => $fullName,
+                'slug' => $slug,
+                'email' => $email,
+                'role' => 'Author',
+                'show_on_home' => 0,
+                'invitation_status' => 'invited',
+                'user_id' => $user->id,
+            ]);
+        }
+
+        $inviteUrl = route('invitation.accept', ['token' => $token]);
+        $mailSent = false;
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\UserInvitationMail($user, $inviteUrl, 'Author'));
+            $mailSent = true;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Author invitation email failed: ' . $e->getMessage(), ['email' => $user->email]);
+        }
+
+        \App\Nahau\Audit::log('author_invited', $user, 'Invited author: ' . $fullName . ' (' . $email . ')');
+
+        $msg = $mailSent
+            ? 'Invitation sent to ' . $email
+            : 'Author added. Email delivery could not complete right now — please check mail settings.';
+
+        if ($r->expectsJson()) {
+            return response()->json(['message' => $msg, 'mail_sent' => $mailSent, 'author_id' => $author->id]);
+        }
+
+        return redirect()->route('admin.nahau.index', 'authors')->with('success', $msg);
+    }
+
     public function create(Request $r, string $res)
     {
+        abort_if($this->adminVisibilityOnly($res), 403);
+        if (\App\Nahau\Panel::isAdmin() && $res === 'authors') {
+            return $this->authorInviteForm($r);
+        }
         $d = $this->def($res);
         abort_unless($d['create'], 404);
         $row = new $d['model'];
@@ -156,6 +302,7 @@ class NahauAdminController extends Controller
 
     public function edit(Request $r, string $res, int $id)
     {
+        abort_if($this->adminVisibilityOnly($res), 403);
         $d = $this->def($res);
         abort_unless($d['edit'], 404);
         $row = $d['model']::findOrFail($id);
@@ -165,6 +312,7 @@ class NahauAdminController extends Controller
 
     public function store(Request $r, string $res)
     {
+        abort_if($this->adminVisibilityOnly($res), 403);
         $d = $this->def($res);
         abort_unless($d['create'], 404);
 
@@ -173,6 +321,7 @@ class NahauAdminController extends Controller
 
     public function update(Request $r, string $res, int $id)
     {
+        abort_if($this->adminVisibilityOnly($res), 403);
         $d = $this->def($res);
         abort_unless($d['edit'], 404);
 
@@ -296,11 +445,27 @@ class NahauAdminController extends Controller
             HeroStories::sync($row);
         }
 
-        return response()->json(['message' => $row->{$field} ? 'Inaonekana' : 'Imefichwa', 'value' => (int) $row->{$field}]);
+        $payload = [
+            'message' => $row->{$field} ? 'Visible on site' : 'Hidden from site',
+            'value' => (int) $row->{$field},
+        ];
+
+        if ($res === 'authors' && $field === 'show_on_home') {
+            $pendingInvite = ($row->invitation_status === 'invited')
+                || ($row->user_id && \App\Models\User::where('id', $row->user_id)->whereNotNull('invitation_token')->exists());
+            $payload['status_label'] = $pendingInvite ? 'Invitation sent' : ($row->show_on_home ? 'Active' : 'Inactive');
+            $payload['status_tone'] = $pendingInvite ? 'wr' : ($row->show_on_home ? 'ok' : '');
+        } elseif (in_array($res, ['pages', 'team'], true) && $field === 'visible') {
+            $payload['status_label'] = $row->visible ? 'Visible' : 'Hidden';
+            $payload['status_tone'] = $row->visible ? 'ok' : '';
+        }
+
+        return response()->json($payload);
     }
 
     public function destroy(Request $r, string $res, int $id)
     {
+        abort_if($this->adminVisibilityOnly($res), 403);
         $d = $this->def($res);
         abort_if($res === 'stories', 404);
         $gone = $d['model']::findOrFail($id);
