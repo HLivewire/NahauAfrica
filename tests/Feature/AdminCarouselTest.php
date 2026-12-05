@@ -165,6 +165,8 @@ class AdminCarouselTest extends TestCase
                 ->assertOk()
                 ->getContent();
 
+            $this->assertStringNotContainsString('Hero profiles', $indexHtml);
+            $this->assertStringContainsString('class="swt tg"', $indexHtml);
             $this->assertStringContainsString('<th>Cover image</th>', $indexHtml);
             $this->assertStringContainsString('<th>Category</th>', $indexHtml);
             $this->assertStringContainsString('<th>Title</th>', $indexHtml);
@@ -180,7 +182,12 @@ class AdminCarouselTest extends TestCase
             $this->assertStringContainsString('Featured Love Story ' . $uid, $indexHtml);
             $this->assertStringContainsString('Featured African Hero ' . $uid, $indexHtml);
 
-            // 6. Toggle visibility to Hidden -> returns Hidden days_left; Preview on /?slide=ID still shows slide for Admin!
+            // 6. Newly added active slide appears directly on live Homepage carousel (/) AND Preview (/?slide=ID)
+            $this->get('/')
+                ->assertOk()
+                ->assertSee('Featured Love Story ' . $uid);
+
+            // Toggle visibility to Hidden -> returns Hidden days_left; Preview on /?slide=ID still shows slide for Admin!
             $this->actingAs($admin, 'web')
                 ->patchJson(route('admin.nahau.toggle', ['carousel', $storySlide->id, 'active']), ['value' => 0])
                 ->assertOk()

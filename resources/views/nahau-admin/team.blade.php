@@ -54,15 +54,12 @@
                         </span>
                     </td>
                     <td>
-                        <div class="nh-vis-radio" data-vis-url="{{ route('admin.nahau.toggle', ['team', $r->id, 'visible']) }}" data-status-target="team-status-{{ $r->id }}">
-                            <label class="nh-vr-opt nh-vr-vis">
-                                <input type="radio" name="vis_team_{{ $r->id }}" value="1" @checked($isVisible)>
-                                <span>Visible</span>
+                        <div class="nh-tog-wrap">
+                            <label class="swt tg" title="Visible / Hidden">
+                                <input type="checkbox" data-vis-toggle="{{ route('admin.nahau.toggle', ['team', $r->id, 'visible']) }}" data-status-target="team-status-{{ $r->id }}" @checked($isVisible)>
+                                <span></span>
                             </label>
-                            <label class="nh-vr-opt nh-vr-hid">
-                                <input type="radio" name="vis_team_{{ $r->id }}" value="0" @checked(! $isVisible)>
-                                <span>Hidden</span>
-                            </label>
+                            <small class="tgl">{{ $isVisible ? 'Visible' : 'Hidden' }}</small>
                         </div>
                     </td>
                     <td>
@@ -94,45 +91,44 @@
 @push('scripts')
 <script>
 (function () {
-    document.querySelectorAll('.nh-vis-radio[data-vis-url]').forEach(function (group) {
-        var url = group.getAttribute('data-vis-url');
-        var statusEl = document.getElementById(group.getAttribute('data-status-target'));
-        var radios = group.querySelectorAll('input[type="radio"]');
-        radios.forEach(function (radio) {
-            radio.addEventListener('change', function () {
-                if (!radio.checked) return;
-                var val = radio.value;
-                var fd = new FormData();
-                fd.append('_method', 'PATCH');
-                fd.append('_token', NH.csrf);
-                fd.append('value', val);
-                radios.forEach(function (r) { r.disabled = true; });
-                group.classList.add('is-busy');
-                fetch(url, {
-                    method: 'POST',
-                    body: fd,
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': NH.csrf },
-                    credentials: 'same-origin'
-                })
-                .then(function (res) { if (!res.ok) throw res; return res.json(); })
-                .then(function (data) {
-                    if (statusEl && data.status_label) {
-                        statusEl.textContent = data.status_label;
-                        statusEl.className = 'bdg' + (data.status_tone ? ' ' + data.status_tone : '');
-                    }
-                    if (window.Swal) {
-                        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message || 'Updated', showConfirmButton: false, timer: 1600 });
-                    }
-                })
-                .catch(function () {
-                    var other = group.querySelector('input[value="' + (val === '1' ? '0' : '1') + '"]');
-                    if (other) other.checked = true;
-                    if (window.Swal) Swal.fire({ icon: 'error', title: 'Could not update visibility' });
-                })
-                .finally(function () {
-                    radios.forEach(function (r) { r.disabled = false; });
-                    group.classList.remove('is-busy');
-                });
+    document.querySelectorAll('input[data-vis-toggle]').forEach(function (inp) {
+        var url = inp.getAttribute('data-vis-toggle');
+        var wrap = inp.closest('.nh-tog-wrap');
+        var lbl = wrap ? wrap.querySelector('.tgl') : null;
+        var statusEl = document.getElementById(inp.getAttribute('data-status-target'));
+        inp.addEventListener('change', function () {
+            var on = inp.checked;
+            var fd = new FormData();
+            fd.append('_method', 'PATCH');
+            fd.append('_token', NH.csrf);
+            fd.append('value', on ? '1' : '0');
+            inp.disabled = true;
+            if (wrap) wrap.classList.add('is-busy');
+            fetch(url, {
+                method: 'POST',
+                body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': NH.csrf },
+                credentials: 'same-origin'
+            })
+            .then(function (res) { if (!res.ok) throw res; return res.json(); })
+            .then(function (data) {
+                if (lbl) lbl.textContent = data.value ? 'Visible' : 'Hidden';
+                if (statusEl && data.status_label) {
+                    statusEl.textContent = data.status_label;
+                    statusEl.className = 'bdg' + (data.status_tone ? ' ' + data.status_tone : '');
+                }
+                if (window.Swal) {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message || 'Updated', showConfirmButton: false, timer: 1600 });
+                }
+            })
+            .catch(function () {
+                inp.checked = !on;
+                if (lbl) lbl.textContent = inp.checked ? 'Visible' : 'Hidden';
+                if (window.Swal) Swal.fire({ icon: 'error', title: 'Could not update visibility' });
+            })
+            .finally(function () {
+                inp.disabled = false;
+                if (wrap) wrap.classList.remove('is-busy');
             });
         });
     });

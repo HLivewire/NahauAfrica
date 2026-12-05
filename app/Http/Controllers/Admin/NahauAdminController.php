@@ -389,17 +389,21 @@ class NahauAdminController extends Controller
             $payload['slot'] = (int) \App\Models\NahauSlide::max('slot') + 1;
         }
 
-        $start = $row->starts_at ?: now();
+        $start = ($row->exists && $row->starts_at && ! $row->expired()) ? $row->starts_at : now();
         $payload['starts_at'] = $start;
         $payload['ends_at'] = $start->copy()->addDays((int) $d['days']);
 
         $row->fill($payload)->save();
 
+        $msg = (! $row->wasRecentlyCreated || $row->active)
+            ? 'Carousel slide saved and visible on Home.'
+            : 'Carousel slide saved as Hidden (4 slides are already visible on Home).';
+
         if ($r->expectsJson()) {
-            return response()->json(['message' => 'Carousel slide saved', 'redirect' => route('admin.nahau.index', 'carousel')]);
+            return response()->json(['message' => $msg, 'redirect' => route('admin.nahau.index', 'carousel')]);
         }
 
-        return redirect()->route('admin.nahau.index', 'carousel')->with('success', 'Carousel slide saved.');
+        return redirect()->route('admin.nahau.index', 'carousel')->with('success', $msg);
     }
 
     public function create(Request $r, string $res)

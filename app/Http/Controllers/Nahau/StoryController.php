@@ -25,6 +25,13 @@ class StoryController extends Controller
     {
         $key = $this->sectionKey($section);
         $story = Stories::find($key, $slug);
+        if (! $story) {
+            // Allow viewing if featured in an active Home Carousel slide or previewed by authenticated staff
+            $draft = Stories::query(false)->where('newscategories.slug', $key)->where('m.slug', $slug)->first();
+            if ($draft && (auth('web')->check() || \App\Models\NahauSlide::live()->where('news_id', $draft->id)->exists())) {
+                $story = $draft;
+            }
+        }
         if (! $story && \Illuminate\Support\Str::slug(rawurldecode($slug)) === \Illuminate\Support\Str::slug(nsection($key, 'name', 'en'))) {
             return app(SectionController::class)->show(request(), $key);   // old links like /fiction/fiction
         }

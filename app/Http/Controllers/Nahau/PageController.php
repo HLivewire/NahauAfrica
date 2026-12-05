@@ -22,9 +22,11 @@ class PageController extends Controller
             $h = $sl->hero;
             $st = null;
             if ($h && $h->news_id) {
-                $st = Stories::query($publishedOnly)->where('news.id', $h->news_id)->first();
+                $st = Stories::query($publishedOnly)->where('news.id', $h->news_id)->first()
+                    ?: Stories::query(false)->where('news.id', $h->news_id)->first();
             } elseif ($sl->news_id) {
-                $st = Stories::query($publishedOnly)->where('news.id', $sl->news_id)->first();
+                $st = Stories::query($publishedOnly)->where('news.id', $sl->news_id)->first()
+                    ?: Stories::query(false)->where('news.id', $sl->news_id)->first();
             }
             if (! $st) {
                 return null;
@@ -39,6 +41,16 @@ class PageController extends Controller
             $cta = __('Read more');
         } else {
             $st = Stories::query($publishedOnly)->where('news.id', $sl->news_id)->first();
+            if (! $st && $sl->news_id) {
+                // If linked chapter is draft, prefer the first published chapter of its series; else render the linked story so active carousel slides never vanish
+                $seriesId = \App\Models\NahauStoryMeta::where('news_id', $sl->news_id)->value('series_id');
+                if ($seriesId) {
+                    $st = Stories::query(true)->where('m.series_id', $seriesId)->reorder('m.chapter_no')->first();
+                }
+                if (! $st) {
+                    $st = Stories::query(false)->where('news.id', $sl->news_id)->first();
+                }
+            }
             if (! $st) {
                 return null;
             }

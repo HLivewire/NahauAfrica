@@ -96,7 +96,6 @@ class Panel
             ]],
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],
-                ['Hero profiles', $n('heroes'), 'AE', 'heroes'],
             ], \App\Models\NahauSlide::expiring()->count()],
             ['user', 'Authors', $n('authors'), 'AES', 'authors'],
             ['briefcase', 'Opportunities', $n('opportunities'), 'AE', 'opportunities'],
