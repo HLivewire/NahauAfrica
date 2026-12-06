@@ -270,28 +270,36 @@ class NahauAdminController extends Controller
         return redirect()->route('admin.nahau.index', 'authors')->with('success', $msg);
     }
 
-    /** Deduplicated story/hero options for the full-page Carousel Studio. */
-    protected function carouselOptions(): array
+    /** Deduplicated PUBLISHED story/hero options for the full-page Carousel Studio. */
+    protected function carouselOptions(?\App\Models\NahauSlide $editing = null): array
     {
-        $heroModels = \App\Models\NahauHero::orderBy('name')->get();
-        $linkedHeroNewsIds = $heroModels->pluck('news_id')->filter()->map(fn ($id) => (int) $id)->all();
+        // 1. Published African Hero profiles (linked news.status = 1)
+        $publishedHeroModels = \App\Models\NahauHero::query()
+            ->join('news', 'news.id', '=', 'nahau_heroes.news_id')
+            ->where('news.status', 1)
+            ->select('nahau_heroes.*')
+            ->orderBy('nahau_heroes.name')
+            ->get();
 
-        $heroes = $heroModels->map(fn ($h) => [
+        $linkedHeroNewsIds = $publishedHeroModels->pluck('news_id')->filter()->map(fn ($id) => (int) $id)->all();
+
+        $heroes = $publishedHeroModels->map(fn ($h) => [
             'key' => 'hero:' . $h->id,
-            'label' => $h->name . ($h->active ? '' : ' (inactive)'),
+            'label' => $h->name,
         ])->values()->all();
 
-        // Also include African Hero stories written in Story Studio / News that don't have a nahau_heroes row
+        // Also include any published African Heroes stories written in Story Studio / News (deduplicated per book/series)
         $extraHeroStories = News::query()
             ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
             ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
             ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->where('newscategories.slug', 'african-heroes')
+            ->where('news.status', 1)
             ->when(! empty($linkedHeroNewsIds), fn ($q) => $q->whereNotIn('news.id', $linkedHeroNewsIds))
             ->where(function ($w) {
                 $w->whereNull('m.series_id')
-                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
             })
             ->select('news.id', 'news.title', 'ser.title as series_title')
             ->orderByDesc('news.id')
@@ -304,16 +312,17 @@ class NahauAdminController extends Controller
             ];
         }
 
-        // All Fiction & Relationships stories (one entry per book/story, never duplicate chapters)
+        // 2. Published Fiction & Relationships stories only (one entry per book/story, first published chapter)
         $stories = News::query()
             ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
             ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
             ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->whereIn('newscategories.slug', ['fiction', 'relationships'])
+            ->where('news.status', 1)
             ->where(function ($w) {
                 $w->whereNull('m.series_id')
-                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
             })
             ->select('news.id', 'news.title', 'ser.title as series_title', 'newscategories.slug as section_slug')
             ->orderByDesc('news.id')
@@ -324,6 +333,18 @@ class NahauAdminController extends Controller
             ])
             ->values()
             ->all();
+
+        // Keep currently linked option visible when editing a legacy slide whose story was later unpublished
+        if ($editing && $editing->exists) {
+            if ($editing->kind === 'book' && $editing->news_id && ! collect($stories)->contains('id', (int) $editing->news_id)) {
+                $stories[] = ['id' => (int) $editing->news_id, 'label' => ($editing->resolvedTitle() ?: 'Story #' . $editing->news_id) . ' (Unpublished)'];
+            } elseif ($editing->kind === 'hero') {
+                $curKey = $editing->hero_id ? ('hero:' . $editing->hero_id) : ($editing->news_id ? ('news:' . $editing->news_id) : null);
+                if ($curKey && ! collect($heroes)->contains('key', $curKey)) {
+                    $heroes[] = ['key' => $curKey, 'label' => ($editing->resolvedTitle() ?: 'Hero') . ' (Unpublished)'];
+                }
+            }
+        }
 
         return ['heroes' => $heroes, 'stories' => $stories];
     }
@@ -459,7 +480,7 @@ class NahauAdminController extends Controller
         $row = $d['model']::findOrFail($id);
 
         if ($res === 'carousel') {
-            $opts = $this->carouselOptions();
+            $opts = $this->carouselOptions($row);
 
             return view('nahau-admin.carousel-studio', [
                 'row' => $row,

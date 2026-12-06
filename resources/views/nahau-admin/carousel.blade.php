@@ -73,7 +73,7 @@
                         </div>
                     </td>
                     <td>
-                        <a class="btn sm soft ico" href="{{ url('/?slide=' . $r->id) }}#nahau-carousel" target="_blank" rel="noopener" title="Preview on carousel" aria-label="Preview {{ $title }} on carousel">
+                        <a class="btn sm soft ico" href="{{ route('home') }}" target="_blank" rel="noopener" title="Preview on homepage" aria-label="Preview {{ $title }} on homepage">
                             {!! Icons::svg('eye', 'sm') !!}
                         </a>
                     </td>

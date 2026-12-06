@@ -97,10 +97,32 @@ class AdminCarouselTest extends TestCase
             'visible' => 1,
         ]);
 
+        $draftStory = News::create([
+            'title' => 'Unpublished Draft Story ' . $uid,
+            'summary' => 'Should NOT appear in carousel dropdown.',
+            'description' => 'Draft text.',
+            'subcategory_id' => $relSub->id,
+            'speciality_id' => 1,
+            'reporter_id' => $admin->id,
+            'user_id' => $admin->id,
+            'breaking_news' => 0,
+            'viewers' => 0,
+            'status' => 0,
+            'date' => now()->toDateString(),
+            'image' => json_encode([]),
+        ]);
+        NahauStoryMeta::updateOrCreate(['news_id' => $draftStory->id], [
+            'slug' => 'unpublished-draft-' . $uid,
+            'author_id' => $author->id,
+            'language' => 'en',
+            'label' => 'Relationships',
+            'visible' => 1,
+        ]);
+
         $createdSlideIds = [];
 
         try {
-            // 1. Studio Create page is full-page (NOT modal), has Carousel Details tab, and lists BOTH Relationships story & African Hero story
+            // 1. Studio Create page is full-page (NOT modal), has Carousel Details tab, lists ONLY published stories & heroes (excludes drafts!)
             $createHtml = $this->actingAs($admin, 'web')
                 ->get(route('admin.nahau.create', 'carousel'))
                 ->assertOk()
@@ -109,6 +131,7 @@ class AdminCarouselTest extends TestCase
             $this->assertStringContainsString('Carousel Details', $createHtml);
             $this->assertStringContainsString('Letters Across Dar ' . $uid . ' (Relationships)', $createHtml);
             $this->assertStringContainsString('Hero Studio Legend ' . $uid . ' (African Heroes)', $createHtml);
+            $this->assertStringNotContainsString('Unpublished Draft Story ' . $uid, $createHtml);
             $this->assertStringContainsString('Summary (max 320)', $createHtml);
             $this->assertStringContainsString('Days to show on Home (minimum 4)', $createHtml);
             $this->assertStringContainsString('id="btnCarouselSubmit"', $createHtml);
@@ -178,7 +201,8 @@ class AdminCarouselTest extends TestCase
             $this->assertStringContainsString('href="' . route('admin.nahau.create', 'carousel') . '"', $indexHtml);
             $this->assertStringContainsString('href="' . route('admin.nahau.edit', ['carousel', $storySlide->id]) . '"', $indexHtml);
             $this->assertStringContainsString('data-del="' . route('admin.nahau.destroy', ['carousel', $storySlide->id]) . '"', $indexHtml);
-            $this->assertStringContainsString(url('/?slide=' . $storySlide->id) . '#nahau-carousel', $indexHtml);
+            $this->assertStringContainsString('href="' . route('home') . '"', $indexHtml);
+            $this->assertStringNotContainsString('?slide=' . $storySlide->id, $indexHtml);
             $this->assertStringContainsString('Featured Love Story ' . $uid, $indexHtml);
             $this->assertStringContainsString('Featured African Hero ' . $uid, $indexHtml);
 
@@ -227,8 +251,8 @@ class AdminCarouselTest extends TestCase
             $this->assertNull(NahauSlide::find($storySlide->id));
         } finally {
             NahauSlide::whereIn('id', $createdSlideIds)->delete();
-            NahauStoryMeta::whereIn('news_id', [$relStory->id, $heroStory->id])->delete();
-            News::whereIn('id', [$relStory->id, $heroStory->id])->delete();
+            NahauStoryMeta::whereIn('news_id', [$relStory->id, $heroStory->id, $draftStory->id])->delete();
+            News::whereIn('id', [$relStory->id, $heroStory->id, $draftStory->id])->delete();
             $author->delete();
             $admin->roles()->detach();
             $admin->delete();
