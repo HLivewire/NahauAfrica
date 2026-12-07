@@ -8,7 +8,6 @@
 
 @section('nx')
 <div class="nx-xs-band">
-<div class="nx-wrap nx-xs-top"><p class="nx-eyebrow" style="color:var(--nx-red-text)">{{ __('Our Stories. Our Voices.') }}</p></div>
 @if($slides->isNotEmpty())
 <section class="nx-xs-band-in" id="nahau-carousel" data-nx-herocar data-interval="6500" role="region" aria-roledescription="carousel" aria-label="{{ __('Featured') }}">
     <div class="nx-xs-stage">

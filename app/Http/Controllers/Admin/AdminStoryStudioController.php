@@ -338,7 +338,7 @@ class AdminStoryStudioController extends Controller
             ->firstOrFail();
 
         $title = trim((string) $r->input('title', ''));
-        $body = trim((string) $r->input('description', ''));
+        $body = nclean(trim((string) $r->input('description', '')));
 
         $part->title = $title ?: 'Untitled Part';
         $part->description = $body;
@@ -368,6 +368,31 @@ class AdminStoryStudioController extends Controller
         ]);
     }
 
+    public function partUploadImage(Request $r, int $partId)
+    {
+        $u = $this->me();
+        $author = $this->getOrCreateAuthor($u);
+
+        $part = News::join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+            ->where('news.id', $partId)
+            ->where('m.author_id', $author->id)
+            ->select('news.id')
+            ->firstOrFail();
+
+        $r->validate([
+            'image' => 'required|image|max:5120',
+        ]);
+
+        $filename = 'part_inline_' . $part->id . '_' . time() . '_' . Str::lower(Str::random(4));
+        $imgPath = imageUpload($r->file('image'), 'public/uploads/images/nahau/', null, $filename);
+
+        return response()->json([
+            'ok' => true,
+            'url' => media_url($imgPath),
+            'path' => $imgPath,
+        ]);
+    }
+
     public function partPublish(Request $r, int $partId)
     {
         $u = $this->me();
@@ -386,8 +411,9 @@ class AdminStoryStudioController extends Controller
             $part->title = $r->input('title');
         }
         if ($r->filled('description')) {
-            $part->description = $r->input('description');
-            $part->summary = Str::limit(strip_tags((string) $r->input('description')), 200);
+            $cleanBody = nclean((string) $r->input('description'));
+            $part->description = $cleanBody;
+            $part->summary = Str::limit(strip_tags($cleanBody), 200);
         }
         $part->save();
 

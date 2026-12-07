@@ -2193,14 +2193,41 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
 .nx [class*="card"],.nx article,.nx-opp,.nx-warn,.politics-news .maan-news-list{border-left:0 !important;box-shadow-inset:none}
 .nx [class*="card"]::before,.nx article::before,.nx-opp::before{border-left:0 !important}
 
-/* loading spinner inside buttons */
-.is-loading {
+/* loading spinner inside buttons — ALWAYS hide text/children INSTANTLY and show only centered spinner */
+.is-loading:not(.nh-rd-link--logout) {
     position: relative !important;
     pointer-events: none !important;
     cursor: progress !important;
+    color: transparent !important;
+    text-shadow: none !important;
+    transition: none !important;
 }
-.is-loading:not(.nh-rd-link--logout):not(.nahau-login-btn) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner) {
+.is-loading:not(.nh-rd-link--logout):hover,
+.is-loading:not(.nh-rd-link--logout):focus,
+.is-loading:not(.nh-rd-link--logout):focus-visible,
+.nx .nx-btn.is-loading,
+.nx .nx-btn.is-loading:hover,
+.nx-btn.is-loading,
+.nx-btn.is-loading:hover,
+.nx-btn--ghost.is-loading,
+.nx-btn--ghost.is-loading:hover,
+.nx-btn--sm.is-loading,
+.nx-btn--sm.is-loading:hover,
+.nahau-btn.is-loading,
+.nahau-btn.is-loading:hover,
+.nahau-getstarted.is-loading,
+.nahau-getstarted.is-loading:hover,
+.nahau-login-btn.is-loading,
+.nahau-login-btn.is-loading:hover,
+a.is-loading,
+button.is-loading {
+    color: transparent !important;
+    text-shadow: none !important;
+    transition: none !important;
+}
+.is-loading:not(.nh-rd-link--logout) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner) {
     opacity: 0 !important;
+    visibility: hidden !important;
 }
 /* Full-screen dimmed opacity busy overlay (logout / saving, matching dashboard) */
 .nx-busy {
@@ -2336,13 +2363,12 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
 .nx-logo-img.nx-logo--light,
 .nx-logo--light {
     display: block !important;
-    height: 48px !important;
-    max-height: 52px !important;
+    height: 36px !important;
+    max-height: 38px !important;
     width: auto !important;
-    max-width: 220px !important;
+    max-width: 175px !important;
     object-fit: contain !important;
     image-rendering: -webkit-optimize-contrast;
-    image-rendering: crisp-edges;
     transition: transform 0.2s ease !important;
 }
 
@@ -2352,13 +2378,12 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
 .nx-logo-img.nx-logo--dark,
 .nx-logo--dark {
     display: none !important;
-    height: 48px !important;
-    max-height: 52px !important;
+    height: 36px !important;
+    max-height: 38px !important;
     width: auto !important;
-    max-width: 220px !important;
+    max-width: 175px !important;
     object-fit: contain !important;
     image-rendering: -webkit-optimize-contrast;
-    image-rendering: crisp-edges;
     transition: transform 0.2s ease !important;
 }
 
@@ -2389,7 +2414,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
 .maan-manu-bar .container,
 .maan-manu-bar .nx-header-container,
 .nx-header-container {
-    max-width: 1200px !important;
+    max-width: 1280px !important;
     width: 100% !important;
     padding-left: 24px !important;
     padding-right: 24px !important;
@@ -2404,7 +2429,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     justify-content: space-between !important;
     width: 100% !important;
     min-width: 0 !important;
-    gap: 16px !important;
+    gap: 20px !important;
 }
 
 @media (min-width: 992px) {
@@ -2414,8 +2439,9 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     .nx-header-row .maan-logo,
     .maan-manu-bar .maan-logo {
         flex-shrink: 0 !important;
-        min-width: 150px !important;
-        max-width: 200px !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: 185px !important;
     }
     .nx-header-row .maan-main-manu,
     .maan-manu-bar .maan-main-manu,
@@ -2434,7 +2460,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
         display: flex !important;
         align-items: center !important;
         justify-content: flex-end !important;
-        gap: clamp(10px, 1.25vw, 18px) !important;
+        gap: clamp(10px, 1.15vw, 18px) !important;
         margin: 0 !important;
         padding: 0 !important;
         list-style: none !important;
@@ -2471,7 +2497,7 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
 .nx-main-nav a {
     font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif !important;
     font-weight: 600 !important;
-    font-size: clamp(13.5px, 1vw, 15.5px) !important;
+    font-size: clamp(14.5px, 1.08vw, 16.5px) !important;
     letter-spacing: 0.15px !important;
     color: #111827 !important;
     text-decoration: none !important;
@@ -2509,9 +2535,11 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
     color: #ffffff !important;
     font-family: 'DM Sans', sans-serif !important;
     font-weight: 700 !important;
-    font-size: 13.5px !important;
-    padding: 8px 18px !important;
-    border-radius: 8px !important;
+    font-size: 15.5px !important;
+    min-height: 44px !important;
+    min-width: 140px !important;
+    padding: 11px 26px !important;
+    border-radius: 9px !important;
     border: none !important;
     cursor: pointer !important;
     line-height: 1 !important;
@@ -2577,10 +2605,12 @@ body[class] .maan-manu-bar.maan-manu-bar{background:#D9D9D9 !important;border-bo
         white-space: nowrap !important;
     }
     .maan-manu-bar .nahau-getstarted--sm {
-        font-size: 11px !important;
-        padding: 6px 10px !important;
-        height: 30px !important;
-        border-radius: 6px !important;
+        font-size: 13px !important;
+        padding: 8px 16px !important;
+        min-height: 36px !important;
+        min-width: 108px !important;
+        height: 36px !important;
+        border-radius: 7px !important;
         line-height: 1 !important;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
@@ -3634,12 +3664,21 @@ header,
     100% { transform: rotate(360deg); }
 }
 .nx .nx-xs-btn.is-xs-loading {
-    opacity: 0.9;
+    position: relative !important;
+    opacity: 0.92;
     pointer-events: none;
     cursor: progress;
+    color: transparent !important;
+}
+.nx .nx-xs-btn.is-xs-loading span {
+    opacity: 0 !important;
+    visibility: hidden !important;
 }
 .nx .nx-xs-btn.is-xs-loading i {
-    transform: none !important;
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
 }
 .nx .nx-xs-btn.is-xs-loading i::before {
     content: '' !important;
@@ -3932,14 +3971,24 @@ header,
 }
 .nx-more-btn:disabled,
 .nx-more-btn.is-more-loading {
-    opacity: 0.78;
+    position: relative;
+    opacity: 0.88;
     cursor: progress;
     pointer-events: none;
+    color: transparent !important;
+}
+.nx-more-btn.is-more-loading .nx-more-label {
+    opacity: 0 !important;
+    visibility: hidden !important;
 }
 .nx-more-spin {
     display: none;
-    width: 17px;
-    height: 17px;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: -9px 0 0 -9px;
+    width: 18px;
+    height: 18px;
     border: 2.5px solid rgba(255, 255, 255, 0.35);
     border-top-color: #FFFFFF;
     border-radius: 50%;
@@ -3947,7 +3996,7 @@ header,
     flex-shrink: 0;
 }
 .nx-more-btn.is-more-loading .nx-more-spin {
-    display: inline-block;
+    display: block;
 }
 
 /* Shimmer loading skeleton cards while "+20 More" fetches */

@@ -18,7 +18,6 @@
                     <li><a href="{{ nroute('about') }}">{{ __('About Us') }}</a></li>
                     <li><a href="{{ nroute('write') }}">{{ __('Write for Us') }}</a></li>
                     <li><a href="{{ nroute('contact') }}">{{ __('Contact') }}</a></li>
-                    <li><a href="{{ route('nahau.favorites') }}">{{ __('My favourites') }}</a></li>
                 </ul>
             </div>
         </div>

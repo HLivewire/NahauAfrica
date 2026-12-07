@@ -265,7 +265,7 @@
     <div class="inv-box">
         <!-- Header (White background + Official Logo) -->
         <div class="inv-head">
-            <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" alt="Nahau Africa" class="inv-logo-img">
+            <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" alt="Nahau Africa" class="inv-logo-img">
         </div>
 
         <div class="inv-body">

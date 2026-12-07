@@ -41,6 +41,7 @@
 function open(o){pn.hidden=!o;pill.style.display=o?'none':'';fab.setAttribute('aria-expanded',o);if(o)inp.focus()}
 fab.addEventListener('click',function(){open(pn.hidden)});pill.addEventListener('click',function(){open(true)});w.querySelector('.nx-ai-x').addEventListener('click',function(){open(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')open(false)});
+document.addEventListener('click',function(e){if(!pn.hidden&&!w.contains(e.target))open(false)});
 function add(t,c,links){var p=document.createElement('p');p.className='nx-ai-m '+c;p.textContent=t;(links||[]).forEach(function(l){var a=document.createElement('a');a.href=l.url;a.textContent=l.title;p.appendChild(a)});log.appendChild(p);log.scrollTop=log.scrollHeight;return p}
 function ask(q){add(q,'me');var wait=add('…','bot');var fd=new FormData();fd.append('message',q);fd.append('lang',w.dataset.lang);
 fetch(w.dataset.url,{method:'POST',body:fd,headers:{'Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){wait.remove();add(j.reply,'bot',j.links)}).catch(function(){wait.remove();add(w.dataset.lang==='sw'?'Samahani, nimeshindwa kujibu sasa. Jaribu tena.':'Sorry, I could not answer just now. Please try again.','bot')})}

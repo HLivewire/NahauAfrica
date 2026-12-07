@@ -169,6 +169,7 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
             Route::post('{id}/part/create', 'partCreate')->whereNumber('id')->name('partCreate');
             Route::get('{id}/part/{partId}', 'partWrite')->whereNumber(['id', 'partId'])->name('partWrite');
             Route::post('part/{partId}/save', 'partSave')->whereNumber('partId')->name('partSave');
+            Route::post('part/{partId}/upload-image', 'partUploadImage')->whereNumber('partId')->name('partUploadImage');
             Route::post('part/{partId}/publish', 'partPublish')->whereNumber('partId')->name('partPublish');
             Route::delete('part/{partId}', 'partDelete')->whereNumber('partId')->name('partDelete');
             Route::delete('{id}', 'storyDelete')->whereNumber('id')->name('delete');
@@ -431,6 +432,7 @@ Route::prefix('account')->name('account.')->middleware(['auth:maanuser','adminla
     Route::post('story/{id}/parts/new', 'partCreate')->whereNumber('id')->name('story.partCreate');
     Route::get('story/{id}/write/{partId}', 'partWrite')->whereNumber('id')->whereNumber('partId')->name('story.partWrite');
     Route::post('story/part/{partId}/save', 'partSave')->whereNumber('partId')->name('story.partSave');
+    Route::post('story/part/{partId}/upload-image', 'partUploadImage')->whereNumber('partId')->name('story.partUploadImage');
     Route::post('story/part/{partId}/publish', 'partPublish')->whereNumber('partId')->name('story.partPublish');
     Route::delete('story/part/{partId}', 'partDelete')->whereNumber('partId')->name('story.partDelete');
     Route::delete('story/{id}', 'storyDelete')->whereNumber('id')->name('story.delete');

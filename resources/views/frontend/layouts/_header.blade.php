@@ -4,8 +4,8 @@
             <div class="col-sm-3 col-lg-2">
                 <div class="maan-logo">
                     <a href="{{ URL('/') }}" class="nx-logo-link">
-                        <img loading="lazy" src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" class="nx-logo-img nx-logo--light" alt="{{ config('app.name') }}">
-                        <img loading="lazy" src="{{ asset('adminassets/img/nahau/nahau-brand-logo-dark.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ config('app.name') }}">
+                        <img loading="lazy" src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" class="nx-logo-img nx-logo--light" alt="{{ config('app.name') }}">
+                        <img loading="lazy" src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ config('app.name') }}">
                     </a>
                 </div>
             </div>

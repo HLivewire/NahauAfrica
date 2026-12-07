@@ -249,6 +249,25 @@
         .nx-reader-body p {
             margin: 0 0 1.6em 0;
         }
+        .nx-reader-body figure.nx-story-img-block {
+            margin: 2em auto;
+            text-align: center;
+        }
+        .nx-reader-body figure.nx-story-img-block img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+        .nx-reader-body figure.nx-story-img-block figcaption {
+            margin-top: 10px;
+            font-family: 'Nunito Sans', system-ui, sans-serif;
+            font-size: 13.5px;
+            color: var(--rp-mut);
+            font-style: italic;
+        }
 
         /* Bottom Chapter Navigation */
         .nx-bottom-nav {
@@ -378,8 +397,12 @@
 
     {{-- Formatted Story Body --}}
     <article class="nx-reader-body">
-        @if(trim($part->description))
-            {!! nl2br(e($part->description)) !!}
+        @if(trim((string) $part->description))
+            @if(preg_match('/<(p|figure|div|h[1-6]|blockquote|img)\b/i', (string) $part->description))
+                {!! nclean($part->description) !!}
+            @else
+                {!! nl2br(e($part->description)) !!}
+            @endif
         @else
             <p style="color:var(--rp-mut);font-style:italic;text-align:center;padding:40px 0">
                 This chapter has no text yet. Click "Edit part" above to start writing.

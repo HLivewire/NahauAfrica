@@ -501,13 +501,11 @@
   var cur = null, sel = 'a.nx-btn, a.nx-xs-btn, a.nx-btn--sm, a.nx-wt-btn-start, [data-nx-spin], a[href$="/logout"], a[href$="/signout"], .nahau-logout, [data-nx-logout]';
   function on(b) {
     if (!b || b.classList.contains('is-loading')) return;
-    var sp = document.createElement('span'); 
-    sp.className = 'nx-spin'; 
+    var sp = document.createElement('span');
+    sp.className = 'nx-spin';
     sp.setAttribute('aria-hidden', 'true');
-    sp.style.borderColor = 'rgba(255, 255, 255, 0.35)';
-    sp.style.borderTopColor = '#ffffff';
     b.appendChild(sp);
-    b.classList.add('is-loading'); 
+    b.classList.add('is-loading');
     b.setAttribute('aria-busy', 'true');
   }
   function off(b) {

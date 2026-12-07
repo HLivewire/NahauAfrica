@@ -4,8 +4,8 @@
             {{-- 1. Brand Logo --}}
             <div class="maan-logo">
                 <a href="{{ nroute('home') }}" class="nx-logo-link">
-                    <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" class="nx-logo-img nx-logo--light" alt="{{ __('Nahau Africa') }}">
-                    <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo-dark.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ __('Nahau Africa') }}">
+                    <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" class="nx-logo-img nx-logo--light" alt="{{ __('Nahau Africa') }}">
+                    <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ __('Nahau Africa') }}">
                 </a>
             </div>
 
@@ -13,8 +13,8 @@
             <nav class="maan-main-manu" id="nhMobileDrawer" aria-label="{{ __('Navigation') }}">
                 <div class="nh-drawer-header d-lg-none">
                     <a href="{{ nroute('home') }}" class="nh-drawer-logo">
-                        <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" class="nx-logo-img nx-logo--light" alt="{{ __('Nahau Africa') }}">
-                        <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo-dark.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ __('Nahau Africa') }}">
+                        <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" class="nx-logo-img nx-logo--light" alt="{{ __('Nahau Africa') }}">
+                        <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" class="nx-logo-img nx-logo--dark" alt="{{ __('Nahau Africa') }}">
                     </a>
                     <button class="close-btn" id="nhCloseBtn" type="button" aria-label="{{ __('Close menu') }}">
                         <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>

@@ -7,13 +7,14 @@
     <meta name="robots" content="noindex">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <meta name="theme-color" content="#ffffff">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Nahau Africa">
-    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
-    <link rel="icon" href="{{ asset('frontend/img/pwa/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}">
+    <link rel="icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-reader.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-reader.css')) }}">
 </head>
 <body class="rd" data-theme="light">
@@ -41,7 +42,7 @@
     <div class="rd-topbar-left">
         {{-- Logo --}}
         <a href="{{ nroute('home') }}" class="rd-logo" title="Nahau Africa">
-            <img src="{{ asset('adminassets/img/nahau/nahau-brand-logo.png') }}" alt="Nahau Africa">
+            <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" alt="Nahau Africa">
         </a>
 
         @if(!$isHero && ($series || $chapters->count() > 1))
@@ -62,7 +63,6 @@
             <div class="rd-chapters-dropdown" id="rd-chapters-dropdown" role="listbox" aria-label="{{ $bookTitle }}">
                 <div class="rd-cd-header">
                     <span class="rd-cd-book-name" title="{{ $bookTitle }}">{{ $bookTitle }}</span>
-                    <a href="{{ $bookDetailsUrl }}" class="rd-cd-booklink">{{ __('Book details') }} →</a>
                 </div>
                 <div class="rd-cd-list">
                     @foreach($chapters as $c)
@@ -84,10 +84,7 @@
     <div class="rd-topbar-right">
         {{-- Reading Settings (Settings Cog Icon) --}}
         <button type="button" class="rd-tool-btn" data-rd-open aria-haspopup="dialog" aria-controls="rd-drawer" aria-expanded="false" title="{{ __('Reading settings') }}" aria-label="{{ __('Reading settings') }}">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="3"></circle>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-            </svg>
+            <i class="fas fa-cog" aria-hidden="true"></i>
         </button>
 
         {{-- Create Story Button: points directly to author's My Stories dashboard without re-login --}}
@@ -239,7 +236,15 @@
 
         {{-- Story Body Content --}}
         <article class="rd-body" id="rd-body-text">
-            {!! nclean($story->description) !!}
+            @if(preg_match('/<(p|figure|div|h[1-6]|blockquote|img)\b/i', (string) $story->description))
+                {!! nclean($story->description) !!}
+            @else
+                @foreach(preg_split('/\R{2,}|\R/', trim((string) $story->description)) ?: [] as $para)
+                    @if(trim($para) !== '')
+                        <p>{{ trim($para) }}</p>
+                    @endif
+                @endforeach
+            @endif
         </article>
 
         {{-- Bottom Action: Continue to Next Part --}}
@@ -249,23 +254,14 @@
                     {{ __('Continue to next part') }} →
                 </a>
             @else
-                <a href="{{ $bookDetailsUrl }}" class="rd-btn-continue">
-                    {{ __('Completed this story · Back to book') }}
+                <a href="{{ nroute('home') }}" class="rd-btn-continue">
+                    {{ __('Completed this story · Explore more stories') }}
                 </a>
             @endif
         </div>
 
-        {{-- Bottom Actions Row: Create Story & Shares (Vote button removed) --}}
+        {{-- Bottom Actions Row: Share controls only (Create Story lives solely in the top header) --}}
         <div class="rd-footer-actions">
-            <div class="rd-fa-left">
-                <a href="{{ route('account.mine') }}" class="rd-action-btn rd-btn-create" title="{{ __('Create story') }}">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    <span>{{ __('Create Story') }}</span>
-                </a>
-            </div>
             <div class="rd-fa-right">
                 <a href="https://api.whatsapp.com/send?text={{ rawurlencode($story->title.' - '.url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="WhatsApp">
                     <svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>

@@ -177,9 +177,11 @@ body.nahau-lock{overflow:hidden}
 .nahau-eye[aria-pressed="true"]{background:#FFECEC;color:#E60000}
 .nahau-eye[aria-pressed="true"] .eye-on{display:none}
 .nahau-eye[aria-pressed="true"] .eye-off{display:block}
-.nahau-spin{display:none;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:nahauspin .7s linear infinite;vertical-align:-3px;margin-right:10px}
-.nahau-login-btn.is-loading,.nahau-login-btn.is-loading:hover,.nahau-login-btn.is-loading:focus-visible{pointer-events:none;opacity:.92;background:var(--nahau-red) !important;color:#fff !important;border-color:var(--nahau-red) !important}
-.nahau-login-btn.is-loading .nahau-spin{display:inline-block}
+.nahau-spin{display:none;width:20px;height:20px;border:2.5px solid rgba(255,255,255,.38);border-top-color:#fff;border-radius:50%;animation:nahauspin .7s linear infinite;position:absolute;left:50%;top:50%;margin:-10px 0 0 -10px;pointer-events:none}
+.nahau-login-btn{position:relative}
+.nahau-login-btn.is-loading,.nahau-login-btn.is-loading:hover,.nahau-login-btn.is-loading:focus-visible{pointer-events:none;opacity:.92;background:var(--nahau-red) !important;color:transparent !important;text-shadow:none !important;border-color:var(--nahau-red) !important}
+.nahau-login-btn.is-loading>*:not(.nahau-spin):not(.nx-spin){opacity:0 !important;visibility:hidden !important}
+.nahau-login-btn.is-loading .nahau-spin{display:block !important;opacity:1 !important;visibility:visible !important}
 @keyframes nahauspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nahau-spin{animation-duration:1.6s}}
 
