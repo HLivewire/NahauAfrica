@@ -76,6 +76,13 @@
                     @php
                         $isVisible = (int) ($r->visible ?? 1) === 1;
                         $photo = $r->photo ? media_url($r->photo) : null;
+                        $editPayload = [
+                            'id' => $r->id,
+                            'name' => $r->name,
+                            'role' => $r->role,
+                            'sort' => (int) ($r->sort ?? 0),
+                            'url' => route('sectioneditor.team.update', $r->id),
+                        ];
                     @endphp
                     <tr>
                         <td>
@@ -93,7 +100,7 @@
                         <td><span class="bdg {{ $isVisible ? 'ok' : '' }}">{{ $isVisible ? 'Visible' : 'Hidden' }}</span></td>
                         <td>
                             <div class="act">
-                                <button type="button" class="btn sm sec" data-edit-member='@json(["id" => $r->id, "name" => $r->name, "role" => $r->role, "sort" => (int) ($r->sort ?? 0), "url" => route("sectioneditor.team.update", $r->id)])'>
+                                <button type="button" class="btn sm sec" data-edit-member="{{ json_encode($editPayload) }}">
                                     {!! Icons::svg('edit', 'sm') !!}Edit
                                 </button>
                                 <form method="post" action="{{ route('sectioneditor.team.destroy', $r->id) }}" onsubmit="return confirm('Remove {{ addslashes($r->name) }} from Our Team?');">

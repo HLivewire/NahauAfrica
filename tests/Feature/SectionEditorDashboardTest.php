@@ -83,9 +83,26 @@ class SectionEditorDashboardTest extends TestCase
         $createdTeamId = null;
 
         try {
-            // 1. Policy pages: edit Privacy notice
-            $this->actingAs($se, 'web')->get('/sectioneditor/pages')->assertOk();
+            // 1. Verify EVERY Section Editor GET screen renders 200 OK with zero Blade errors
+            foreach ([
+                '/sectioneditor/pages',
+                '/sectioneditor/pages/create',
+                '/sectioneditor/team',
+                '/sectioneditor/contact',
+                '/sectioneditor/mission-vision',
+                '/sectioneditor/what-we-stand-for',
+                '/sectioneditor/editorial-standards',
+                '/sectioneditor/write-for-us',
+                '/sectioneditor/write-for-us?tab=publish',
+                '/sectioneditor/write-for-us?tab=steps',
+                '/sectioneditor/opportunities',
+            ] as $url) {
+                $this->actingAs($se, 'web')->get($url)->assertOk();
+            }
+
+            // 1b. Policy pages: edit Privacy notice
             if ($origPrivacy) {
+                $this->actingAs($se, 'web')->get('/sectioneditor/pages/' . $origPrivacy->id . '/edit')->assertOk();
                 $this->actingAs($se, 'web')->put('/sectioneditor/pages/' . $origPrivacy->id, [
                     'title_en' => $origPrivacy->title_en,
                     'title_sw' => $origPrivacy->title_sw,
