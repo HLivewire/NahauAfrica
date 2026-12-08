@@ -1,7 +1,7 @@
 @php
     use App\Nahau\Stories;
     $lead = nimage($story);
-    $label = strtoupper(nsection($key,'name').($story->format ? ' · '.__($story->format) : '').' · '.Stories::minutes($story).' '.__('MIN READ'));
+    $label = strtoupper(nsection($key,'name').($story->format ? ' · '.__($story->format) : ''));
     $contentLabel = $story->label ?: nsection($key,'label');
     $isFiction = $contentLabel === 'Fiction';
     $url = Stories::url($story);

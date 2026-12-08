@@ -70,8 +70,11 @@ Route::get('/subscribe/ajax',[HomeController::class,'subscribeAjax'])->name('sub
 Route::get('/photogallery',fn()=>redirect('/',301))->name('photogallery');
 Route::get('/photogallery/details/{id}/{slug?}',fn()=>redirect('/',301))->name('photogallery.details');
 
-// route news comments
+// route news comments (per-chapter threaded comments, replies, likes/dislikes, +6 pagination)
 Route::post('news/comment/{id?}',[\App\Http\Controllers\Frontend\NewsController::class,'maanNewsComment'])->name('news.comment');
+Route::get('/api/chapters/{news}/comments', [\App\Http\Controllers\Nahau\CommentController::class, 'index'])->whereNumber('news')->name('nahau.comments.index');
+Route::post('/api/chapters/{news}/comments', [\App\Http\Controllers\Nahau\CommentController::class, 'store'])->whereNumber('news')->middleware('throttle:30,1')->name('nahau.comments.store');
+Route::post('/api/comments/{comment}/react', [\App\Http\Controllers\Nahau\CommentController::class, 'react'])->whereNumber('comment')->middleware('throttle:60,1')->name('nahau.comments.react');
 // route contact us
 Route::get('/about-us',fn()=>redirect(nroute('about'),301))->name('aboutus');
 Route::get('/contactus',fn()=>redirect(nroute('contact'),301))->name('contactus');

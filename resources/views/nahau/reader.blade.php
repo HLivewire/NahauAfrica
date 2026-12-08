@@ -101,11 +101,11 @@
             $readerUser = auth('maanuser')->user();
             $staffUser = auth('web')->user();
             $authUser = $readerUser ?: $staffUser;
-        @endphp
-
-        @if($authUser)
-            @php
-                $userPhoto = null;
+            $userPhoto = null;
+            $userInitials = 'R';
+            $userName = __('Reader');
+            $userEmail = '';
+            if ($authUser) {
                 if ($staffUser && $staffUser->image) {
                     $userPhoto = media_url($staffUser->image);
                 } elseif ($readerUser && isset($readerUser->photo) && $readerUser->photo) {
@@ -117,6 +117,11 @@
                 }
                 $userName = trim(($authUser->first_name ?? '') . ' ' . ($authUser->last_name ?? '')) ?: $authUser->email;
                 $userEmail = $authUser->email;
+            }
+        @endphp
+
+        @if($authUser)
+            @php
                 $isStaff = $authUser instanceof \App\Models\User;
                 $authorRec = \App\Models\NahauAuthor::where('email', $authUser->email)->first();
                 $profileUrl = $authorRec ? nroute('author', ['slug' => $authorRec->slug]) : route('account.profile');
@@ -194,19 +199,19 @@
             </button>
         @endif
 
-        {{-- Share Icons --}}
+        {{-- Premium FontAwesome Share Icons --}}
         <div class="rd-aside-shares">
-            <a href="https://api.whatsapp.com/send?text={{ rawurlencode($story->title.' - '.url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="{{ __('Share to WhatsApp') }}">
-                <svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
+            <a href="https://api.whatsapp.com/send?text={{ rawurlencode($story->title.' - '.url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill rd-share-wa" title="{{ __('Share to WhatsApp') }}" aria-label="{{ __('Share to WhatsApp') }}">
+                <i class="fab fa-whatsapp" aria-hidden="true"></i>
             </a>
-            <a href="https://twitter.com/intent/tweet?text={{ rawurlencode($story->title) }}&url={{ rawurlencode(url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="{{ __('Share to X') }}">
-                <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            <a href="https://twitter.com/intent/tweet?text={{ rawurlencode($story->title) }}&url={{ rawurlencode(url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill rd-share-x" title="{{ __('Share to X / Twitter') }}" aria-label="{{ __('Share to X / Twitter') }}">
+                <i class="fab fa-twitter" aria-hidden="true"></i>
             </a>
-            <a href="https://www.facebook.com/sharer/sharer.php?u={{ rawurlencode(url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="{{ __('Share to Facebook') }}">
-                <svg viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+            <a href="https://www.facebook.com/sharer/sharer.php?u={{ rawurlencode(url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill rd-share-fb" title="{{ __('Share to Facebook') }}" aria-label="{{ __('Share to Facebook') }}">
+                <i class="fab fa-facebook-f" aria-hidden="true"></i>
             </a>
-            <button type="button" class="rd-share-pill" id="btn-copy-link" title="{{ __('Copy link') }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <button type="button" class="rd-share-pill rd-share-copy" id="btn-copy-link" title="{{ __('Copy link') }}" aria-label="{{ __('Copy link') }}">
+                <i class="fas fa-link" aria-hidden="true"></i>
             </button>
         </div>
     </aside>
@@ -230,7 +235,7 @@
 
             <span class="rd-stat-item" title="{{ __('Comments') }}">
                 <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>{{ $commentsFormatted }}</span>
+                <span id="rd-header-comments-count">{{ $commentsFormatted }}</span>
             </span>
         </div>
 
@@ -260,61 +265,65 @@
             @endif
         </div>
 
-        {{-- Bottom Actions Row: Share controls only (Create Story lives solely in the top header) --}}
-        <div class="rd-footer-actions">
-            <div class="rd-fa-right">
-                <a href="https://api.whatsapp.com/send?text={{ rawurlencode($story->title.' - '.url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="WhatsApp">
-                    <svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
-                </a>
-                <a href="https://twitter.com/intent/tweet?text={{ rawurlencode($story->title) }}&url={{ rawurlencode(url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="X">
-                    <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                </a>
-                <a href="https://www.facebook.com/sharer/sharer.php?u={{ rawurlencode(url()->current()) }}" target="_blank" rel="noopener" class="rd-share-pill" title="Facebook">
-                    <svg viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                </a>
-            </div>
-        </div>
-
-        {{-- Comments Section --}}
-        <section class="rd-comments" id="comments">
-            <h3>{{ __('Comments') }} ({{ $commentsCount }})</h3>
-
-            {{-- Comment form --}}
-            <form action="{{ route('news.comment', $story->id) }}" method="POST" class="rd-comment-form">
-                @csrf
-                @if(!auth('maanuser')->check())
-                    <input type="hidden" name="name" value="Reader">
-                    <input type="hidden" name="email" value="reader@nahau.africa">
-                @else
-                    <input type="hidden" name="name" value="{{ auth('maanuser')->user()->first_name }}">
-                    <input type="hidden" name="email" value="{{ auth('maanuser')->user()->email }}">
-                @endif
-                <input type="text" name="comment" class="rd-comment-input" placeholder="{{ __('Write a comment...') }}" required autocomplete="off">
-                <button type="submit" class="rd-comment-send" title="{{ __('Post comment') }}">
-                    <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                </button>
-            </form>
-
-            {{-- Comments list --}}
-            <div class="rd-comment-list">
-                @forelse($comments as $c)
-                    <div class="rd-comment-item">
-                        <div class="rd-comment-avatar">
-                            {{ strtoupper(substr($c->name ?: 'U', 0, 1)) }}
-                        </div>
-                        <div class="rd-comment-body">
-                            <div class="rd-comment-meta">
-                                <span class="rd-comment-author">{{ $c->name }}</span>
-                                <span class="rd-comment-time">{{ $c->created_at ? $c->created_at->diffForHumans() : __('recently') }}</span>
-                            </div>
-                            <p class="rd-comment-text">{{ $c->comment }}</p>
-                        </div>
+        {{-- Per-Chapter Threaded Comments Section --}}
+        <section class="rd-comments" id="comments"
+                 data-index-url="{{ route('nahau.comments.index', $story->id) }}"
+                 data-store-url="{{ route('nahau.comments.store', $story->id) }}"
+                 data-react-base="{{ url('/api/comments') }}"
+                 data-csrf="{{ csrf_token() }}">
+            <div class="rd-comments-card">
+                <div class="rd-cm-head">
+                    <h3 class="rd-cm-title">
+                        {{ __('Comments') }} (<span id="rd-comments-heading-count">{{ $commentsFormatted }}</span>)
+                    </h3>
+                    <div class="rd-cm-sort" role="group" aria-label="{{ __('Sort comments') }}">
+                        <button type="button" class="rd-cm-sort-btn" data-cm-sort="popular" aria-pressed="false">
+                            <i class="fas fa-chart-line" aria-hidden="true"></i>
+                            <span>{{ __('Popular') }}</span>
+                        </button>
+                        <button type="button" class="rd-cm-sort-btn is-active" data-cm-sort="newest" aria-pressed="true">
+                            <i class="far fa-calendar-alt" aria-hidden="true"></i>
+                            <span>{{ __('Newest') }}</span>
+                        </button>
                     </div>
-                @empty
-                    <p style="color:var(--rd-muted);font-size:14.5px;padding:12px 0">{{ __('No comments yet. Be the first to share your thoughts!') }}</p>
-                @endforelse
+                </div>
+
+                {{-- Modern Comment Composer --}}
+                <form id="rd-comment-form" class="rd-cm-composer-row" action="{{ route('nahau.comments.store', $story->id) }}" method="POST">
+                    @csrf
+                    <div class="rd-cm-avatar rd-cm-avatar--me" aria-hidden="true">
+                        @if($userPhoto)
+                            <img src="{{ $userPhoto }}" alt="{{ $userName }}">
+                        @else
+                            <span>{{ $userInitials }}</span>
+                        @endif
+                    </div>
+                    <div class="rd-cm-composer-box">
+                        <textarea name="comment" id="rd-comment-input" class="rd-cm-textarea" rows="3" maxlength="2000" placeholder="{{ __('Write your comments here...') }}" required></textarea>
+                        <button type="submit" class="rd-cm-send" id="rd-comment-send" title="{{ __('Post comment') }}" aria-label="{{ __('Post comment') }}">
+                            <span class="rd-cm-send-icon"><i class="fas fa-paper-plane" aria-hidden="true"></i></span>
+                            <span class="rd-cm-spinner" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </form>
+
+                {{-- Threaded Comments List (6 initial, +6 via More button) --}}
+                <div class="rd-cm-list" id="rd-comment-list">
+                    @if(empty($commentsPayload['comments']))
+                        <p class="rd-cm-empty">{{ __('No comments yet. Be the first to share your thoughts!') }}</p>
+                    @endif
+                </div>
+
+                {{-- Load More Button (shows when chapter has > 6 top-level comments) --}}
+                <div class="rd-cm-more-wrap" id="rd-comments-more-wrap" @if(empty($commentsPayload['has_more'])) hidden @endif>
+                    <button type="button" class="rd-cm-more-btn" id="rd-comments-more">
+                        <span class="rd-cm-more-label">{{ __('More comments') }}</span>
+                        <span class="rd-cm-spinner" aria-hidden="true"></span>
+                    </button>
+                </div>
             </div>
         </section>
+        <script type="application/json" id="rd-comments-bootstrap">{!! json_encode($commentsPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
 
         {{-- Recommendations Shelf ("You may also like") --}}
         @if($recommended->isNotEmpty())
@@ -490,31 +499,418 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 5. Copy link button
+    // 5. Copy link button (FontAwesome link -> check feedback)
     const copyBtn = document.getElementById('btn-copy-link');
     if (copyBtn) {
         copyBtn.addEventListener('click', function() {
+            const icon = copyBtn.querySelector('i');
             navigator.clipboard.writeText(window.location.href).then(() => {
-                copyBtn.style.color = '#10b981';
-                setTimeout(() => { copyBtn.style.color = ''; }, 2000);
-            });
+                copyBtn.classList.add('is-copied');
+                if (icon) icon.className = 'fas fa-check';
+                setTimeout(() => {
+                    copyBtn.classList.remove('is-copied');
+                    if (icon) icon.className = 'fas fa-link';
+                }, 2000);
+            }).catch(() => {});
         });
     }
 
-    // 6. Add paragraph comment badges (Wattpad style)
-    const paragraphs = document.querySelectorAll('#rd-body-text p');
-    paragraphs.forEach((p, idx) => {
-        const badge = document.createElement('span');
-        badge.className = 'rd-p-comment';
-        badge.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ' + (idx + 1);
-        badge.title = '{{ __("View paragraph comments") }}';
-        badge.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const commentsSec = document.getElementById('comments');
-            if (commentsSec) commentsSec.scrollIntoView({ behavior: 'smooth' });
+    // 6. Per-Chapter Threaded Comments Controller (Popular/Newest, Like/Dislike, Reply, See Replies, +6 More)
+    (function initChapterComments() {
+        const sec = document.getElementById('comments');
+        const listEl = document.getElementById('rd-comment-list');
+        const formEl = document.getElementById('rd-comment-form');
+        const inputEl = document.getElementById('rd-comment-input');
+        const sendBtn = document.getElementById('rd-comment-send');
+        const moreWrap = document.getElementById('rd-comments-more-wrap');
+        const moreBtn = document.getElementById('rd-comments-more');
+        const headingCount = document.getElementById('rd-comments-heading-count');
+        const headerCount = document.getElementById('rd-header-comments-count');
+        const sortBtns = Array.from(document.querySelectorAll('[data-cm-sort]'));
+        const bootEl = document.getElementById('rd-comments-bootstrap');
+        if (!sec || !listEl || !bootEl) return;
+
+        const indexUrl = sec.getAttribute('data-index-url');
+        const storeUrl = sec.getAttribute('data-store-url');
+        const reactBase = sec.getAttribute('data-react-base');
+        const csrfToken = sec.getAttribute('data-csrf');
+        const currentUserAvatar = @json($userPhoto);
+        const currentUserInitial = @json($userInitials);
+
+        const i18n = {
+            empty: @json(__('No comments yet. Be the first to share your thoughts!')),
+            reply: @json(__('Reply')),
+            replyPlaceholder: @json(__('Write a reply...')),
+            cancel: @json(__('Cancel')),
+            seeOneReply: @json(__('See 1 Reply')),
+            seeReplies: @json(__('See :count Replies')),
+            hideReplies: @json(__('Hide replies')),
+            more: @json(__('More comments')),
+            postErr: @json(__('Could not post your comment. Please try again.'))
+        };
+
+        let state = {
+            sort: 'newest',
+            total_comments: 0,
+            comments: [],
+            next_offset: 0,
+            has_more: false,
+            expanded: new Set(),
+            replyingTo: null
+        };
+
+        try {
+            const initData = JSON.parse(bootEl.textContent || '{}');
+            state.sort = initData.sort || 'newest';
+            state.total_comments = Number(initData.total_comments || 0);
+            state.comments = Array.isArray(initData.comments) ? initData.comments : [];
+            state.next_offset = Number(initData.next_offset || state.comments.length);
+            state.has_more = Boolean(initData.has_more);
+        } catch (e) {}
+
+        function fmtCount(n) {
+            n = Number(n || 0);
+            if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return String(n);
+        }
+
+        function esc(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function syncCounts(total) {
+            state.total_comments = Number(total || 0);
+            const txt = fmtCount(state.total_comments);
+            if (headingCount) headingCount.textContent = txt;
+            if (headerCount) headerCount.textContent = txt;
+        }
+
+        function avatarHtml(photo, initial, name, small) {
+            const cls = small ? 'rd-cm-avatar rd-cm-avatar--sm' : 'rd-cm-avatar';
+            if (photo) {
+                return '<div class="' + cls + '"><img src="' + esc(photo) + '" alt="' + esc(name) + '" loading="lazy"></div>';
+            }
+            return '<div class="' + cls + '"><span>' + esc(initial || 'R') + '</span></div>';
+        }
+
+        function reactionBarHtml(item, allowReply) {
+            const liked = item.my_reaction === 'like';
+            const disliked = item.my_reaction === 'dislike';
+            const likeIcon = liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up';
+            const dislikeIcon = disliked ? 'fas fa-thumbs-down' : 'far fa-thumbs-down';
+            let html = '<div class="rd-cm-actions">';
+            html += '<button type="button" class="rd-cm-act-btn rd-cm-like' + (liked ? ' is-active' : '') + '" data-cm-react="like" data-cm-id="' + item.id + '" aria-pressed="' + (liked ? 'true' : 'false') + '">'
+                + '<i class="' + likeIcon + '" aria-hidden="true"></i>'
+                + '<span class="rd-cm-act-count">' + Number(item.likes_count || 0) + '</span>'
+                + '</button>';
+            html += '<button type="button" class="rd-cm-act-btn rd-cm-dislike' + (disliked ? ' is-active' : '') + '" data-cm-react="dislike" data-cm-id="' + item.id + '" aria-pressed="' + (disliked ? 'true' : 'false') + '">'
+                + '<i class="' + dislikeIcon + '" aria-hidden="true"></i>'
+                + '<span class="rd-cm-act-count">' + Number(item.dislikes_count || 0) + '</span>'
+                + '</button>';
+            if (allowReply) {
+                html += '<button type="button" class="rd-cm-act-btn rd-cm-reply-btn" data-cm-reply="' + item.id + '">'
+                    + '<i class="far fa-comment-alt" aria-hidden="true"></i>'
+                    + '<span>' + esc(i18n.reply) + '</span>'
+                    + '</button>';
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function renderItem(c) {
+            const replies = Array.isArray(c.replies) ? c.replies : [];
+            const repliesCount = replies.length;
+            const isExpanded = state.expanded.has(c.id);
+            const isReplying = state.replyingTo === c.id;
+
+            let html = '<article class="rd-cm-item" data-cm-item="' + c.id + '">';
+            html += avatarHtml(c.avatar, c.initial, c.name, false);
+            html += '<div class="rd-cm-main">';
+            html += '<div class="rd-cm-meta"><span class="rd-cm-author">' + esc(c.name) + '</span><span class="rd-cm-date">' + esc(c.date_label) + '</span></div>';
+            html += '<p class="rd-cm-text">' + esc(c.comment) + '</p>';
+            html += reactionBarHtml(c, true);
+
+            if (isReplying) {
+                html += '<form class="rd-cm-reply-form" data-cm-reply-form="' + c.id + '">'
+                    + avatarHtml(currentUserAvatar, currentUserInitial, 'You', true)
+                    + '<div class="rd-cm-reply-box">'
+                    + '<textarea class="rd-cm-reply-input" rows="2" maxlength="2000" placeholder="' + esc(i18n.replyPlaceholder) + '" required></textarea>'
+                    + '<div class="rd-cm-reply-bar">'
+                    + '<button type="button" class="rd-cm-reply-cancel" data-cm-reply-cancel>' + esc(i18n.cancel) + '</button>'
+                    + '<button type="submit" class="rd-cm-send rd-cm-send--sm" aria-label="' + esc(i18n.reply) + '"><span class="rd-cm-send-icon"><i class="fas fa-paper-plane" aria-hidden="true"></i></span><span class="rd-cm-spinner" aria-hidden="true"></span></button>'
+                    + '</div>'
+                    + '</div>'
+                    + '</form>';
+            }
+
+            if (repliesCount > 0) {
+                const toggleLabel = isExpanded
+                    ? i18n.hideReplies
+                    : (repliesCount === 1 ? i18n.seeOneReply : i18n.seeReplies.replace(':count', String(repliesCount)));
+                const caretCls = isExpanded ? 'fas fa-caret-up' : 'fas fa-caret-down';
+                html += '<button type="button" class="rd-cm-replies-toggle" data-cm-toggle-replies="' + c.id + '" aria-expanded="' + (isExpanded ? 'true' : 'false') + '">'
+                    + '<i class="' + caretCls + '" aria-hidden="true"></i>'
+                    + '<span>' + esc(toggleLabel) + '</span>'
+                    + '</button>';
+
+                if (isExpanded) {
+                    html += '<div class="rd-cm-replies">';
+                    replies.forEach(function(rp) {
+                        html += '<div class="rd-cm-reply-item" data-cm-item="' + rp.id + '">';
+                        html += avatarHtml(rp.avatar, rp.initial, rp.name, true);
+                        html += '<div class="rd-cm-main">';
+                        html += '<div class="rd-cm-meta"><span class="rd-cm-author">' + esc(rp.name) + '</span><span class="rd-cm-date">' + esc(rp.date_label) + '</span></div>';
+                        html += '<p class="rd-cm-text">' + esc(rp.comment) + '</p>';
+                        html += reactionBarHtml(rp, false);
+                        html += '</div></div>';
+                    });
+                    html += '</div>';
+                }
+            }
+
+            html += '</div></article>';
+            return html;
+        }
+
+        function render() {
+            if (!state.comments.length) {
+                listEl.innerHTML = '<p class="rd-cm-empty">' + esc(i18n.empty) + '</p>';
+            } else {
+                listEl.innerHTML = state.comments.map(renderItem).join('');
+            }
+            if (moreWrap) {
+                moreWrap.hidden = !state.has_more;
+            }
+            sortBtns.forEach(function(btn) {
+                const active = btn.getAttribute('data-cm-sort') === state.sort;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            syncCounts(state.total_comments);
+        }
+
+        function findCommentById(id) {
+            id = Number(id);
+            for (let i = 0; i < state.comments.length; i++) {
+                if (state.comments[i].id === id) return state.comments[i];
+                const reps = state.comments[i].replies || [];
+                for (let j = 0; j < reps.length; j++) {
+                    if (reps[j].id === id) return reps[j];
+                }
+            }
+            return null;
+        }
+
+        async function fetchPage(sort, offset, append) {
+            const url = indexUrl + '?sort=' + encodeURIComponent(sort) + '&offset=' + encodeURIComponent(offset) + '&limit=6';
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('Load failed');
+            const data = await res.json();
+            state.sort = data.sort || sort;
+            state.total_comments = Number(data.total_comments || 0);
+            state.next_offset = Number(data.next_offset || 0);
+            state.has_more = Boolean(data.has_more);
+            if (append) {
+                const seen = new Set(state.comments.map(c => c.id));
+                (data.comments || []).forEach(c => { if (!seen.has(c.id)) state.comments.push(c); });
+            } else {
+                state.comments = Array.isArray(data.comments) ? data.comments : [];
+            }
+            render();
+        }
+
+        // Submit top-level comment
+        if (formEl && inputEl && sendBtn) {
+            inputEl.addEventListener('keydown', function(e) {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    formEl.requestSubmit();
+                }
+            });
+            formEl.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const text = (inputEl.value || '').trim();
+                if (!text || sendBtn.disabled) return;
+                sendBtn.disabled = true;
+                sendBtn.classList.add('is-loading');
+                try {
+                    const res = await fetch(storeUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({ comment: text })
+                    });
+                    if (!res.ok) throw new Error('Post failed');
+                    const data = await res.json();
+                    if (data && data.comment) {
+                        inputEl.value = '';
+                        state.comments.unshift(data.comment);
+                        state.next_offset += 1;
+                        syncCounts(data.total_comments);
+                        render();
+                    }
+                } catch (err) {
+                    alert(i18n.postErr);
+                } finally {
+                    sendBtn.disabled = false;
+                    sendBtn.classList.remove('is-loading');
+                }
+            });
+        }
+
+        // Sort toggle (Popular / Newest)
+        sortBtns.forEach(function(btn) {
+            btn.addEventListener('click', async function() {
+                const targetSort = btn.getAttribute('data-cm-sort');
+                if (!targetSort || targetSort === state.sort) return;
+                state.sort = targetSort;
+                render();
+                try {
+                    await fetchPage(targetSort, 0, false);
+                } catch (err) {}
+            });
         });
-        p.appendChild(badge);
-    });
+
+        // Load More (+6) button with spinner-only loading state
+        if (moreBtn) {
+            moreBtn.addEventListener('click', async function() {
+                if (moreBtn.disabled) return;
+                moreBtn.disabled = true;
+                moreBtn.classList.add('is-loading');
+                try {
+                    await fetchPage(state.sort, state.next_offset, true);
+                } catch (err) {
+                } finally {
+                    moreBtn.disabled = false;
+                    moreBtn.classList.remove('is-loading');
+                }
+            });
+        }
+
+        // Delegated clicks: Like / Dislike, Reply toggle, Cancel reply, See Replies toggle
+        listEl.addEventListener('click', async function(e) {
+            const reactBtn = e.target.closest('[data-cm-react]');
+            if (reactBtn) {
+                const id = Number(reactBtn.getAttribute('data-cm-id'));
+                const reaction = reactBtn.getAttribute('data-cm-react');
+                if (!id || !reaction || reactBtn.disabled) return;
+                reactBtn.disabled = true;
+                try {
+                    const res = await fetch(reactBase + '/' + id + '/react', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({ reaction: reaction })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        const item = findCommentById(id);
+                        if (item) {
+                            item.likes_count = Number(data.likes_count || 0);
+                            item.dislikes_count = Number(data.dislikes_count || 0);
+                            item.my_reaction = data.my_reaction || null;
+                            render();
+                        }
+                    }
+                } catch (err) {
+                } finally {
+                    reactBtn.disabled = false;
+                }
+                return;
+            }
+
+            const replyBtn = e.target.closest('[data-cm-reply]');
+            if (replyBtn) {
+                const id = Number(replyBtn.getAttribute('data-cm-reply'));
+                state.replyingTo = (state.replyingTo === id) ? null : id;
+                render();
+                if (state.replyingTo) {
+                    const ta = listEl.querySelector('[data-cm-reply-form="' + id + '"] textarea');
+                    if (ta) ta.focus();
+                }
+                return;
+            }
+
+            if (e.target.closest('[data-cm-reply-cancel]')) {
+                state.replyingTo = null;
+                render();
+                return;
+            }
+
+            const toggleBtn = e.target.closest('[data-cm-toggle-replies]');
+            if (toggleBtn) {
+                const id = Number(toggleBtn.getAttribute('data-cm-toggle-replies'));
+                if (state.expanded.has(id)) {
+                    state.expanded.delete(id);
+                } else {
+                    state.expanded.add(id);
+                }
+                render();
+            }
+        });
+
+        // Delegated submit for inline reply forms
+        listEl.addEventListener('submit', async function(e) {
+            const rForm = e.target.closest('[data-cm-reply-form]');
+            if (!rForm) return;
+            e.preventDefault();
+            const parentId = Number(rForm.getAttribute('data-cm-reply-form'));
+            const ta = rForm.querySelector('textarea');
+            const submitBtn = rForm.querySelector('button[type="submit"]');
+            const text = (ta ? ta.value : '').trim();
+            if (!text || !parentId || (submitBtn && submitBtn.disabled)) return;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('is-loading');
+            }
+            try {
+                const res = await fetch(storeUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ comment: text, parent_id: parentId })
+                });
+                if (!res.ok) throw new Error('Reply failed');
+                const data = await res.json();
+                if (data && data.comment) {
+                    const parent = state.comments.find(c => c.id === parentId);
+                    if (parent) {
+                        if (!Array.isArray(parent.replies)) parent.replies = [];
+                        parent.replies.push(data.comment);
+                        parent.replies_count = parent.replies.length;
+                    }
+                    state.expanded.add(parentId);
+                    state.replyingTo = null;
+                    syncCounts(data.total_comments);
+                    render();
+                }
+            } catch (err) {
+                alert(i18n.postErr);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('is-loading');
+                }
+            }
+        });
+
+        render();
+    })();
 
     // 7. Reading Progress Tracker, Auto-Resume ("pale pale alipoishia") & Reliable Exit Heartbeat
     const savedResumePct = {{ (int) ($resumeProgress ?? 0) }};

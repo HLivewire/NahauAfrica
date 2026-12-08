@@ -52,7 +52,7 @@
                 <p class="nx-eyebrow">{{ __('Featured story') }}</p>
                 <h2><a class="nx-stretch" href="{{ Stories::url($featured) }}">{{ Stories::title($featured) }}</a></h2>
                 <p class="nx-lead" style="margin-bottom:14px">{{ Stories::dek($featured) }}</p>
-                <p class="nx-meta">{{ Stories::authorName($featured) }} · {{ nsection($featured->section,'name') }} · {{ Stories::minutes($featured) }} {{ __('min') }} · {{ $featured->language === 'sw' ? 'Kiswahili' : 'English' }}</p>
+                <p class="nx-meta">{{ Stories::authorName($featured) }} · {{ nsection($featured->section,'name') }} · {{ $featured->language === 'sw' ? 'Kiswahili' : 'English' }}</p>
             </div>
         </article>
     </div>

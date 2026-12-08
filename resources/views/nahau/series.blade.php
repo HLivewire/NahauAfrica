@@ -49,16 +49,6 @@
     $progression = $series->progression ?: 'ongoing';
     $statusText = ($progression === 'completed') ? __('Complete') : __('Ongoing');
 
-    // Total duration
-    $totalMinutes = $chapters->sum(fn($c) => Stories::minutes($c)) ?: 45;
-    if ($totalMinutes >= 60) {
-        $hrs = floor($totalMinutes / 60);
-        $mins = $totalMinutes % 60;
-        $readDuration = $hrs . 'h' . ($mins > 0 ? ' ' . $mins . 'm' : '');
-    } else {
-        $readDuration = $totalMinutes . 'm';
-    }
-
     $pubDateRaw = $series->published_at ?: ($first ? $first->date : $series->created_at);
     $formattedDate = \Illuminate\Support\Carbon::parse($pubDateRaw)->format('D, M j, Y');
 
@@ -172,7 +162,7 @@
 
             {{-- Tab 1: Summary Pane --}}
             <div class="nx-wt-pane active" id="pane-summary" role="tabpanel" aria-labelledby="tab-btn-summary">
-                {{-- Status, Publication Date, Read Time with Open Book SVG Icon --}}
+                {{-- Status and Publication Date with Open Book SVG Icon --}}
                 <div class="nx-wt-meta-line">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--pri, #e60000)">
                         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
@@ -180,7 +170,6 @@
                     </svg>
                     <span class="nx-wt-meta-status" style="font-weight:700">{{ $statusText }}</span>
                     <span class="nx-wt-meta-date">{{ $formattedDate }}</span>
-                    <span class="nx-wt-meta-duration">· {{ $readDuration }}</span>
                 </div>
 
                 {{-- Readership Telemetry: have read, stopped reading --}}
@@ -239,7 +228,6 @@
                             </a>
                             <div class="nx-wt-part-meta">
                                 <span>{{ ndate($c->date) }}</span>
-                                <span>· {{ Stories::minutes($c) }} {{ __('min read') }}</span>
                             </div>
                         </li>
                     @empty

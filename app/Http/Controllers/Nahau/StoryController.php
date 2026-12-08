@@ -43,9 +43,9 @@ class StoryController extends Controller
             return redirect($canonical, 301);
         }
 
-        if ($key === 'african-heroes' || $key === 'jobs') {
-            \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
-        }
+        // Track real unique views for all story sections so card viewer proof stays accurate
+        \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
+
         return $this->render($story, $key);
     }
 
@@ -65,12 +65,47 @@ class StoryController extends Controller
             request()->attributes->set('nahau.translation_url', Stories::url($translation, $translation->language === 'sw' ? 'sw' : 'en'));
         }
 
-        // Related (editor picks, else newest in section)
+        // Related ("You may also like"): deduplicated per book/series & normalized title, excluding current story/series
+        $currentTitleKey = mb_strtolower(trim(Stories::title($story)));
+        $seenKeys = [$currentTitleKey => true];
+        $seenSeries = $story->series_id ? [(int) $story->series_id => true] : [];
+        $dedupePush = function ($items, $limit) use (&$seenKeys, &$seenSeries) {
+            $out = collect();
+            foreach ($items as $it) {
+                $tKey = mb_strtolower(trim(Stories::title($it)));
+                $sId = $it->series_id ? (int) $it->series_id : null;
+                if (($sId && isset($seenSeries[$sId])) || ($tKey !== '' && isset($seenKeys[$tKey]))) {
+                    continue;
+                }
+                if ($sId) {
+                    $seenSeries[$sId] = true;
+                }
+                if ($tKey !== '') {
+                    $seenKeys[$tKey] = true;
+                }
+                $out->push($it);
+                if ($out->count() >= $limit) {
+                    break;
+                }
+            }
+
+            return $out;
+        };
+
         $ids = array_filter([$story->related_1, $story->related_2, $story->related_3]);
-        $related = $ids ? Stories::query()->whereIn('news.id', $ids)->where('news.id', '!=', $story->id)->limit(3)->get() : collect();
+        $picked = $ids
+            ? Stories::inCatalog()->whereIn('news.id', $ids)->where('news.id', '!=', $story->id)->get()
+            : collect();
+        $related = $dedupePush($picked, 3);
+
         if ($related->count() < 3) {
-            $more = Stories::inSection($key)->where('news.id', '!=', $story->id)->whereNotIn('news.id', $related->pluck('id'))->limit(3 - $related->count())->get();
-            $related = $related->concat($more);
+            $moreCandidates = Stories::inCatalog($key)
+                ->where('news.id', '!=', $story->id)
+                ->when($story->series_id, fn ($q) => $q->where(fn ($w) => $w->whereNull('m.series_id')->orWhere('m.series_id', '!=', $story->series_id)))
+                ->whereNotIn('news.id', $related->pluck('id'))
+                ->limit(15)
+                ->get();
+            $related = $related->concat($dedupePush($moreCandidates, 3 - $related->count()));
         }
 
         $author = $story->author_id ? NahauAuthor::find($story->author_id) : null;
@@ -116,15 +151,18 @@ class StoryController extends Controller
             $prev = Stories::query(! $isAdminPreview)->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no - 1)->first();
         }
 
-        $comments = \App\Models\Newscomment::where('news_id', $story->id)->latest()->take(10)->get();
-        $commentsCount = \App\Models\Newscomment::where('news_id', $story->id)->count();
+        $commentsPayload = CommentController::payloadForChapter(
+            (int) $story->id,
+            CommentController::actorKey(request()),
+            'newest',
+            0,
+            CommentController::PAGE_SIZE
+        );
+        $commentsCount = (int) $commentsPayload['total_comments'];
 
         $isHero = ($story->section ?? '') === 'african-heroes' || \App\Models\NahauHero::where('news_id', $story->id)->exists();
 
-        // Recommendations shelf: genuine other published books from the catalog (1 card per book),
-        // excluding all chapters of the current series/book.
-        // For Fiction & Relationships: only fiction and relationships books.
-        // For African Heroes: only African Heroes stories.
+        // Recommendations shelf ("You may also like"): strictly 4 unique related books (no duplicates!)
         $recommendedQuery = Stories::inCatalog()->where('news.id', '!=', $story->id);
         if ($story->series_id) {
             $recommendedQuery->where(function ($w) use ($story) {
@@ -137,7 +175,26 @@ class StoryController extends Controller
         } else {
             $recommendedQuery->whereIn('newscategories.slug', ['fiction', 'relationships']);
         }
-        $recommended = $recommendedQuery->limit(6)->get();
+        $seenRecTitles = [mb_strtolower(trim(Stories::title($story))) => true];
+        $seenRecSeries = $story->series_id ? [(int) $story->series_id => true] : [];
+        $recommended = collect();
+        foreach ($recommendedQuery->limit(20)->get() as $cand) {
+            $tKey = mb_strtolower(trim(Stories::title($cand)));
+            $sId = $cand->series_id ? (int) $cand->series_id : null;
+            if (($sId && isset($seenRecSeries[$sId])) || ($tKey !== '' && isset($seenRecTitles[$tKey]))) {
+                continue;
+            }
+            if ($sId) {
+                $seenRecSeries[$sId] = true;
+            }
+            if ($tKey !== '') {
+                $seenRecTitles[$tKey] = true;
+            }
+            $recommended->push($cand);
+            if ($recommended->count() >= 4) {
+                break;
+            }
+        }
 
         $me = auth('maanuser')->user();
         $isFollowing = $me && $author ? \App\Models\NahauFollow::where('author_id', $author->id)->where('maanuser_id', $me->id)->exists() : false;
@@ -153,7 +210,7 @@ class StoryController extends Controller
             \App\Nahau\Engage::beat($story->id, 5);
         }
 
-        return view('nahau.reader', compact('story', 'author', 'series', 'chapters', 'next', 'prev', 'comments', 'commentsCount', 'recommended', 'isFollowing', 'isVoted', 'votesCount', 'starsCount', 'inLibrary', 'isHero', 'resumeProgress'));
+        return view('nahau.reader', compact('story', 'author', 'series', 'chapters', 'next', 'prev', 'commentsPayload', 'commentsCount', 'recommended', 'isFollowing', 'isVoted', 'votesCount', 'starsCount', 'inLibrary', 'isHero', 'resumeProgress'));
     }
 
     public function author(string $slug)

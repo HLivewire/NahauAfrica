@@ -53,7 +53,8 @@ class Stories
 
     /**
      * Catalog listings for Home, Sections, and Search.
-     * Ensures each book / series appears ONCE in listings, not separated into duplicate chapter cards.
+     * Ensures each book / series appears ONCE in listings (single canonical published chapter per series),
+     * never separated into duplicate chapter cards.
      */
     public static function inCatalog(?string $section = null)
     {
@@ -61,10 +62,10 @@ class Stories
         if ($section) {
             $q->where('newscategories.slug', $section);
         }
+
         return $q->where(function ($w) {
             $w->whereNull('m.series_id')
-              ->orWhere('m.chapter_no', 1)
-              ->orWhereRaw('news.id = (SELECT MIN(news_id) FROM nahau_story_meta WHERE series_id = m.series_id)');
+              ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 AND COALESCE(m2.visible, 1) = 1 ORDER BY COALESCE(m2.chapter_no, 9999) ASC, m2.news_id ASC LIMIT 1)');
         });
     }
 

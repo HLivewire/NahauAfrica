@@ -24,25 +24,75 @@
         $avgStars = $ratingCount > 0 ? (int) round($stats['avg'] ?? 0) : 0;
         $viewersCount = $s->series_id ? (int) \App\Models\News::whereIn('id', $chapterIds)->sum('viewers') : (int) ($s->viewers ?? 0);
 
-        // Fetch up to 3 users who liked/favorited or read this story
-        $likers = \App\Models\Maanuser::whereIn('id', function($q) use ($chapterIds) {
-            $q->select('maanuser_id')->from('nahau_favorites')->whereIn('news_id', $chapterIds)->whereNotNull('maanuser_id');
-        })->take(3)->get();
-        $totalFavs = \App\Models\NahauFavorite::whereIn('news_id', $chapterIds)->count();
+        // Fetch up to 3 real authenticated users who actually VIEWED this story (from nahau_reads, no fake fallbacks)
+        $hasViewerUserCol = \Illuminate\Support\Facades\Schema::hasColumn('nahau_reads', 'viewer_user_id');
+        $viewerRows = \Illuminate\Support\Facades\DB::table('nahau_reads')
+            ->whereIn('news_id', $chapterIds)
+            ->where(function ($q) use ($hasViewerUserCol) {
+                $q->whereNotNull('maanuser_id');
+                if ($hasViewerUserCol) {
+                    $q->orWhereNotNull('viewer_user_id');
+                }
+            })
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get(['maanuser_id', ...($hasViewerUserCol ? ['viewer_user_id'] : [])]);
 
-        if ($likers->count() < 3) {
-            $existingIds = $likers->pluck('id')->toArray();
-            $readUsers = \App\Models\Maanuser::whereIn('id', function($q) use ($chapterIds, $existingIds) {
-                $q->select('maanuser_id')->from('nahau_reads')->whereIn('news_id', $chapterIds)->whereNotIn('maanuser_id', $existingIds)->whereNotNull('maanuser_id');
-            })->take(3 - $likers->count())->get();
-            $likers = $likers->concat($readUsers);
+        $readerIdsOrdered = [];
+        $staffIdsOrdered = [];
+        foreach ($viewerRows as $vr) {
+            if (!empty($vr->maanuser_id) && !in_array((int) $vr->maanuser_id, $readerIdsOrdered, true)) {
+                $readerIdsOrdered[] = (int) $vr->maanuser_id;
+            }
+            if ($hasViewerUserCol && !empty($vr->viewer_user_id) && !in_array((int) $vr->viewer_user_id, $staffIdsOrdered, true)) {
+                $staffIdsOrdered[] = (int) $vr->viewer_user_id;
+            }
         }
 
-        if ($likers->count() < 3) {
-            $existingIds = $likers->pluck('id')->toArray();
-            $extraUsers = \App\Models\Maanuser::whereNotIn('id', $existingIds)->whereNotNull('email')->take(3 - $likers->count())->get();
-            $likers = $likers->concat($extraUsers);
+        $readersById = !empty($readerIdsOrdered)
+            ? \App\Models\Maanuser::whereIn('id', array_slice($readerIdsOrdered, 0, 6))->get()->keyBy('id')
+            : collect();
+        $staffById = !empty($staffIdsOrdered)
+            ? \App\Models\User::whereIn('id', array_slice($staffIdsOrdered, 0, 6))->get()->keyBy('id')
+            : collect();
+
+        $viewers = collect();
+        $seenViewerEmails = [];
+        foreach ($viewerRows as $vr) {
+            if ($viewers->count() >= 3) {
+                break;
+            }
+            if (!empty($vr->maanuser_id) && $readersById->has((int) $vr->maanuser_id)) {
+                $u = $readersById->get((int) $vr->maanuser_id);
+                $emailKey = strtolower(trim((string) ($u->email ?? 'm:' . $u->id)));
+                if (isset($seenViewerEmails[$emailKey])) {
+                    continue;
+                }
+                $seenViewerEmails[$emailKey] = true;
+                $vName = trim((string) ($u->first_name ?: $u->email ?: 'Reader'));
+                $viewers->push([
+                    'name' => $vName,
+                    'photo' => !empty($u->photo) ? media_url($u->photo) : null,
+                    'initial' => strtoupper(mb_substr($vName, 0, 1)) ?: 'R',
+                ]);
+            } elseif ($hasViewerUserCol && !empty($vr->viewer_user_id) && $staffById->has((int) $vr->viewer_user_id)) {
+                $u = $staffById->get((int) $vr->viewer_user_id);
+                $emailKey = strtolower(trim((string) ($u->email ?? 'u:' . $u->id)));
+                if (isset($seenViewerEmails[$emailKey])) {
+                    continue;
+                }
+                $seenViewerEmails[$emailKey] = true;
+                $vName = trim((string) ($u->first_name ?: $u->name ?: $u->email ?: 'Reader'));
+                $viewers->push([
+                    'name' => $vName,
+                    'photo' => !empty($u->image) ? media_url($u->image) : null,
+                    'initial' => strtoupper(mb_substr($vName, 0, 1)) ?: 'R',
+                ]);
+            }
         }
+        $realNamedTotal = count($readerIdsOrdered) + count($staffIdsOrdered);
+        $effectiveViewersTotal = max($viewersCount, $realNamedTotal, $viewers->count());
+        $otherViewersCount = max(0, $effectiveViewersTotal - 1);
 
         $heroPortrait = null;
         if ($sec === 'african-heroes') {
@@ -123,35 +173,38 @@
                     </p>
                 </a>
 
-                {{-- Bottom Readers / Likers Attraction Strip --}}
+                {{-- Bottom Real Viewers Strip --}}
                 <div class="nx-fc-footer" onclick="if(window.nhTriggerCardLoading){ window.nhTriggerCardLoading(this.closest('.nx-fiction-card'), '{{ $bookUrl }}'); } else { window.location.href='{{ $bookUrl }}'; }" style="cursor:pointer;position:relative;z-index:2">
                     <div class="nx-fc-likers">
-                        @if($likers->isNotEmpty())
-                            @foreach($likers as $liker)
-                                @if($liker->photo)
-                                    <img src="{{ media_url($liker->photo) }}" alt="{{ $liker->first_name }}" class="nx-fc-liker-img">
+                        @if($viewers->isNotEmpty())
+                            @foreach($viewers as $viewer)
+                                @if($viewer['photo'])
+                                    <img src="{{ $viewer['photo'] }}" alt="{{ $viewer['name'] }}" class="nx-fc-liker-img">
                                 @else
                                     <span class="nx-fc-liker-img">
-                                        {{ strtoupper(substr($liker->first_name ?: $liker->email, 0, 1)) }}
+                                        {{ $viewer['initial'] }}
                                     </span>
                                 @endif
                             @endforeach
                         @else
-                            <span class="nx-fc-liker-img" style="background:#E60000;color:#fff">❤</span>
+                            <span class="nx-fc-liker-img" style="background:#111827;color:#fff" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </span>
                         @endif
                     </div>
 
                     <div class="nx-fc-footer-text">
-                        @if($likers->isNotEmpty())
-                            @php
-                                $firstLikerName = $likers->first()->first_name ?: $likers->first()->email;
-                                $otherCount = max(2, $totalFavs > 1 ? $totalFavs - 1 : 2);
-                            @endphp
-                            {{ $firstLikerName }} {{ __('and') }} {{ $otherCount }} {{ trans_choice('{1} other friend|[2,*] other friends', $otherCount) }} {{ __('like this') }}
+                        @if($viewers->isNotEmpty())
+                            @php $firstViewerName = $viewers->first()['name']; @endphp
+                            @if($otherViewersCount > 0)
+                                {{ $firstViewerName }} {{ __('and') }} {{ number_format($otherViewersCount) }} {{ $otherViewersCount === 1 ? __('other reader') : __('other readers') }} {{ __('viewed this') }}
+                            @else
+                                {{ $firstViewerName }} {{ __('viewed this') }}
+                            @endif
                         @elseif($viewersCount > 0)
-                            {{ __('Read and loved by') }} {{ number_format($viewersCount) }} {{ trans_choice('{1} reader|[2,*] readers', $viewersCount) }}
+                            {{ __('Viewed by') }} {{ number_format($viewersCount) }} {{ $viewersCount === 1 ? __('reader') : __('readers') }}
                         @else
-                            {{ __('Be the first reader to read and like this story') }}
+                            {{ __('Be the first to view this story') }}
                         @endif
                     </div>
                 </div>
@@ -227,35 +280,38 @@
                 </div>
             </div>
 
-            {{-- Bottom Readers / Likers Attraction Strip --}}
+            {{-- Bottom Real Viewers Strip --}}
             <div class="nx-fc-footer" onclick="if(window.nhTriggerCardLoading){ window.nhTriggerCardLoading(this.closest('.nx-fiction-card'), '{{ $bookUrl }}'); } else { window.location.href='{{ $bookUrl }}'; }" style="cursor:pointer;position:relative;z-index:2">
                 <div class="nx-fc-likers">
-                    @if($likers->isNotEmpty())
-                        @foreach($likers as $liker)
-                            @if($liker->photo)
-                                <img src="{{ media_url($liker->photo) }}" alt="{{ $liker->first_name }}" class="nx-fc-liker-img">
+                    @if($viewers->isNotEmpty())
+                        @foreach($viewers as $viewer)
+                            @if($viewer['photo'])
+                                <img src="{{ $viewer['photo'] }}" alt="{{ $viewer['name'] }}" class="nx-fc-liker-img">
                             @else
                                 <span class="nx-fc-liker-img">
-                                    {{ strtoupper(substr($liker->first_name ?: $liker->email, 0, 1)) }}
+                                    {{ $viewer['initial'] }}
                                 </span>
                             @endif
                         @endforeach
                     @else
-                        <span class="nx-fc-liker-img" style="background:#E60000;color:#fff">❤</span>
+                        <span class="nx-fc-liker-img" style="background:#111827;color:#fff" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </span>
                     @endif
                 </div>
 
                 <div class="nx-fc-footer-text">
-                    @if($likers->isNotEmpty())
-                        @php
-                            $firstLikerName = $likers->first()->first_name ?: $likers->first()->email;
-                            $otherCount = max(2, $totalFavs > 1 ? $totalFavs - 1 : 2);
-                        @endphp
-                        {{ $firstLikerName }} {{ __('and') }} {{ $otherCount }} {{ trans_choice('{1} other friend|[2,*] other friends', $otherCount) }} {{ __('like this') }}
+                    @if($viewers->isNotEmpty())
+                        @php $firstViewerName = $viewers->first()['name']; @endphp
+                        @if($otherViewersCount > 0)
+                            {{ $firstViewerName }} {{ __('and') }} {{ number_format($otherViewersCount) }} {{ $otherViewersCount === 1 ? __('other reader') : __('other readers') }} {{ __('viewed this') }}
+                        @else
+                            {{ $firstViewerName }} {{ __('viewed this') }}
+                        @endif
                     @elseif($viewersCount > 0)
-                        {{ __('Read and loved by') }} {{ number_format($viewersCount) }} {{ trans_choice('{1} reader|[2,*] readers', $viewersCount) }}
+                        {{ __('Viewed by') }} {{ number_format($viewersCount) }} {{ $viewersCount === 1 ? __('reader') : __('readers') }}
                     @else
-                        {{ __('Be the first reader to read and like this story') }}
+                        {{ __('Be the first to view this story') }}
                     @endif
                 </div>
             </div>
@@ -273,12 +329,7 @@
         <h3><a class="nx-stretch" href="{{ $bookUrl }}" @if(($s->language ?? 'en') !== nlocale()) hreflang="{{ $s->language }}" @endif>{{ $cardTitle }}</a></h3>
         <p style="color:#4A4A4A;font-size:16px">{{ $cardDek }}</p>
         <p class="nx-meta">
-            {{ __('By') }} {{ $authorName }} · 
-            @if($partsCount)
-                {{ $partsCount }} {{ $partsCount === 1 ? __('part') : __('parts') }}
-            @else
-                {{ Stories::minutes($s) }} {{ __('min') }}
-            @endif
+            {{ __('By') }} {{ $authorName }}@if($partsCount) · {{ $partsCount }} {{ $partsCount === 1 ? __('part') : __('parts') }}@endif
             @if(($s->language ?? 'en') !== nlocale()) <span class="nx-lang" lang="en">{{ $s->language === 'sw' ? 'Kiswahili' : 'English' }}</span>@endif
         </p>
     </article>
