@@ -171,6 +171,17 @@ Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-e
     Route::get('opportunities', 'opportunitiesIndex')->name('opportunities.index');
 });
 
+// Translator dedicated workspace (/translator/*) — translations & chapter audio studio
+Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,super-admin,admin,editor'])->name('translator.')->controller(\App\Http\Controllers\Translator\TranslatorController::class)->group(function () {
+    Route::get('/', 'dashboard')->name('dashboard');
+    Route::get('/dashboard', 'dashboard');
+    Route::get('/stories', 'storiesIndex')->name('stories.index');
+    Route::get('/stories/{news}', 'storyShow')->whereNumber('news')->name('stories.show');
+    Route::post('/chapters/{news}/translation', 'saveTranslation')->whereNumber('news')->name('chapters.translation.save');
+    Route::post('/chapters/{news}/audio/generate', 'generateAudio')->whereNumber('news')->name('chapters.audio.generate');
+    Route::post('/chapters/{news}/audio/publish', 'publishAudio')->whereNumber('news')->name('chapters.audio.publish');
+});
+
 // Route admin all
 Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group(function (){
     Route::get('/lang/{lang}', function (\Illuminate\Http\Request $r, string $lang) {

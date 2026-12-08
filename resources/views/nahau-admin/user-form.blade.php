@@ -11,7 +11,7 @@
   <div class="f"><label for="u3">Barua pepe</label><input id="u3" name="email" type="email" placeholder="jina@example.com" required><span class="err" data-err="email"></span></div>
   @endunless
   <div class="f"><label for="u4">Role</label>
-    <select id="u4" name="role">@php $cur = $edit ? (\App\Nahau\Panel::letter($row) === 'A' ? 'admin' : ($row->roles->first()->slug ?? 'author')) : 'author'; if ($cur === 'reporter' || $cur === 'contributor' || $cur === 'writer') $cur = 'author'; @endphp
+    <select id="u4" name="role">@php $cur = $edit ? (\App\Nahau\Panel::letter($row) === 'A' ? 'admin' : ($row->roles->first()->slug ?? 'contributor')) : 'contributor'; if (in_array($cur, ['reporter', 'author', 'writer'], true)) $cur = 'contributor'; @endphp
       @foreach($roles as $k => $v)<option value="{{ $k }}" @selected($cur === $k)>{{ $v }}</option>@endforeach</select>
     <span class="err" data-err="role"></span></div>
   @if($edit)<label class="ck"><input type="checkbox" name="is_active" value="1" @checked($row->is_active)> Akaunti iko hai (anaweza kuingia)</label>@endif

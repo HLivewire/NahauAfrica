@@ -18,7 +18,7 @@
 </div>
 
 <form class="tools rise" method="GET" action="{{ route('admin.stories') }}">
-    <input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Search title or author…" aria-label="Search">
+    <input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Search title or contributor…" aria-label="Search">
     <select name="section" onchange="this.form.submit()">
         <option value="">All sections</option>
         @foreach($sections as $k => $v)
@@ -48,7 +48,7 @@
                     <th>Stories</th>
                     <th>Section</th>
                     <th>Language</th>
-                    <th>Author</th>
+                    <th>Contributor</th>
                     <th>Status</th>
                     <th>Date</th>
                     <th>Views</th>

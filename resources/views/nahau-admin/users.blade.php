@@ -14,8 +14,8 @@
   @endforeach
   </tbody></table></div></div>
 <div class="card"><h4>Ruhusa za kila role</h4>
-<div class="tw" style="margin-top:10px"><table class="matrix"><thead><tr><th>Kazi</th><th>Administrator</th><th>Editor-in-Chief</th><th>Section editor</th><th>Translator</th><th>Author</th></tr></thead><tbody>
-@foreach([['Hadithi na Series','AESW'],['Heroes, Opportunities, Pages, Team','AE'],['Authors','AESW'],['Inbox (submissions)','AESW'],['Ujumbe na maombi ya fursa','AEW'],['Subscribers, Settings, SEO, Users','A']] as [$l,$p])
+<div class="tw" style="margin-top:10px"><table class="matrix"><thead><tr><th>Kazi</th><th>Administrator</th><th>Editor-in-Chief</th><th>Section editor</th><th>Translator</th><th>Contributor (Author)</th></tr></thead><tbody>
+@foreach([['Stories & Series','AEW'],['Translations & Chapter Audio','AET'],['Site Sections, Policies, Team & Opportunities','AES'],['Contributors','AE'],['Inbox (submissions & messages)','AEW'],['Subscribers, Settings, Audit, Users','A']] as [$l,$p])
   @php $p = str_replace(' ','',$p); @endphp
   <tr><td>{{ $l }}</td>@foreach(['A','E','S','T','W'] as $k)<td>@if(str_contains($p,$k))<span class="y">✓</span>@else<span class="n">–</span>@endif</td>@endforeach</tr>
 @endforeach

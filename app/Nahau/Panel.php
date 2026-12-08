@@ -15,8 +15,8 @@ class Panel
         'E' => ['Editor-in-Chief', ['editor']],
         'S' => ['Section editor', ['section-editor']],
         'T' => ['Translator', ['translator']],
-        'W' => ['Author', ['author', 'writer', 'contributor', 'reporter']],
-        'C' => ['Author', ['author', 'writer', 'contributor', 'reporter']],
+        'W' => ['Contributor (Author)', ['contributor', 'author', 'writer', 'reporter']],
+        'C' => ['Contributor (Author)', ['contributor', 'author', 'writer', 'reporter']],
     ];
 
     /** Role slug => user_type kept in sync for the legacy admin pages. */
@@ -69,11 +69,21 @@ class Panel
         return self::letter($u) === 'S';
     }
 
+    public static function isTranslator(?User $u = null): bool
+    {
+        return self::letter($u) === 'T';
+    }
+
     public static function homeRoute(?User $u = null): string
     {
-        return self::isSectionEditor($u)
-            ? route('sectioneditor.dashboard')
-            : route('admin.dashboard');
+        if (self::isSectionEditor($u)) {
+            return route('sectioneditor.dashboard');
+        }
+        if (self::isTranslator($u)) {
+            return route('translator.dashboard');
+        }
+
+        return route('admin.dashboard');
     }
 
     /** Which roles may open a Nahau resource screen. */
@@ -114,6 +124,18 @@ class Panel
             ];
         }
 
+        // Dedicated Translator workspace under /translator/*
+        if ($l === 'T') {
+            return [
+                ['section' => 'Home'],
+                ['icon' => 'home', 'label' => 'Dashboard', 'url' => route('translator.dashboard'), 'key' => 'tr-dashboard'],
+                ['section' => 'Translation & Audio'],
+                ['icon' => 'book', 'label' => 'My Stories', 'kids' => [
+                    ['All Stories', route('translator.stories.index'), 'T', 'tr-stories'],
+                ], 'badge' => null],
+            ];
+        }
+
         $n = fn ($r) => route('admin.nahau.index', $r);
         $badge = fn ($m, $w) => $m::where($w[0], $w[1])->count();
         $new = \App\Models\NahauSubmission::where('status', 'new')->count()
@@ -130,7 +152,7 @@ class Panel
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],
             ], \App\Models\NahauSlide::expiring()->count()],
-            ['user', 'Authors', $n('authors'), 'AE', 'authors'],
+            ['user', 'Contributors', $n('authors'), 'AE', 'authors'],
             ['briefcase', 'Opportunities', $n('opportunities'), 'AE', 'opportunities'],
             ['s' => 'Inbox'],
             ['inbox', 'Inbox', [

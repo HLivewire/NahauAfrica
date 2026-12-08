@@ -217,9 +217,13 @@
     </aside>
 
     {{-- Center Main Reading Column --}}
+    @php
+        $activeLangData = $availableLanguages[$activeLang] ?? reset($availableLanguages);
+        $activeAudio = $publishedAudiosByLang[$activeLang] ?? null;
+    @endphp
     <main class="rd-content">
         {{-- Chapter Title --}}
-        <h1 class="rd-chapter-title">{{ $story->title }}</h1>
+        <h1 class="rd-chapter-title" id="rd-chapter-title">{{ $activeLangData['title'] ?? $story->title }}</h1>
 
         {{-- Telemetry Stats Line: Views, Votes, Comments --}}
         <div class="rd-stats-row">
@@ -239,17 +243,40 @@
             </span>
         </div>
 
+        {{-- Premium Synchronized Chapter Audio Player (directly beneath views / stars / comments) --}}
+        <div class="rd-audio-wrap" id="rd-audio-wrap"{{ !$activeAudio ? ' hidden' : '' }}>
+            <div class="rd-audio-bar">
+                <button type="button" class="rd-au-play" id="rd-au-play" aria-label="{{ __('Play chapter audio') }}">
+                    <i class="fas fa-play" id="rd-au-play-icon" aria-hidden="true"></i>
+                </button>
+
+                <div class="rd-au-center">
+                    <div class="rd-au-top">
+                        <span class="rd-au-badge">
+                            <i class="fas fa-headphones" aria-hidden="true"></i>
+                            <span id="rd-au-lang-label">{{ $activeAudio['label'] ?? '' }}</span> {{ __('Audio') }}
+                        </span>
+                        <span class="rd-au-hint">{{ __('Follows text as you listen') }}</span>
+                        <div class="rd-au-tools">
+                            <button type="button" class="rd-au-speed" id="rd-au-speed" title="{{ __('Playback speed') }}">1x</button>
+                            <button type="button" class="rd-au-mute" id="rd-au-mute" title="{{ __('Mute / Unmute') }}" aria-label="{{ __('Mute / Unmute') }}">
+                                <i class="fas fa-volume-up" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="rd-au-track">
+                        <span class="rd-au-time" id="rd-au-cur">0:00</span>
+                        <input type="range" class="rd-au-scrub" id="rd-au-scrub" min="0" max="100" step="0.1" value="0" aria-label="{{ __('Audio progress') }}">
+                        <span class="rd-au-time" id="rd-au-dur">0:00</span>
+                    </div>
+                </div>
+                <audio id="rd-chapter-audio" preload="metadata" @if($activeAudio) src="{{ $activeAudio['url'] }}" @endif></audio>
+            </div>
+        </div>
+
         {{-- Story Body Content --}}
         <article class="rd-body" id="rd-body-text">
-            @if(preg_match('/<(p|figure|div|h[1-6]|blockquote|img)\b/i', (string) $story->description))
-                {!! nclean($story->description) !!}
-            @else
-                @foreach(preg_split('/\R{2,}|\R/', trim((string) $story->description)) ?: [] as $para)
-                    @if(trim($para) !== '')
-                        <p>{{ trim($para) }}</p>
-                    @endif
-                @endforeach
-            @endif
+            {!! $activeLangData['html'] ?? '' !!}
         </article>
 
         {{-- Bottom Action: Continue to Next Part --}}
@@ -368,6 +395,27 @@
         <button type="button" class="rd-x" data-rd-close aria-label="{{ __('Close') }}">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
+    </div>
+
+    <div class="rd-set" id="rd-lang-set">
+        <div class="rd-label">
+            <span>{{ __('Language') }}</span>
+            <output id="rd-lang-out">{{ $availableLanguages[$activeLang]['name'] ?? strtoupper($activeLang) }}</output>
+        </div>
+        <div class="rd-lang-grid" role="radiogroup" aria-label="{{ __('Reading language') }}">
+            @foreach($availableLanguages as $lCode => $lInfo)
+                <button type="button"
+                        role="radio"
+                        class="rd-lang-opt"
+                        data-rd-lang="{{ $lCode }}"
+                        aria-checked="{{ $lCode === $activeLang ? 'true' : 'false' }}">
+                    <span>{{ $lInfo['name'] }}</span>
+                    @if(!empty($publishedAudiosByLang[$lCode]))
+                        <i class="fas fa-headphones" title="{{ __('Audio available') }}" aria-hidden="true"></i>
+                    @endif
+                </button>
+            @endforeach
+        </div>
     </div>
 
     <div class="rd-set">
@@ -910,6 +958,280 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         render();
+    })();
+
+    // 6b. Reading Language Switcher & Synchronized Chapter Audio Player (faded-red word highlight)
+    (function initLanguageAndAudio() {
+        const langs = @json($availableLanguages);
+        const audios = @json($publishedAudiosByLang);
+        let activeLang = @json($activeLang);
+
+        const titleEl = document.getElementById('rd-chapter-title');
+        const bodyEl = document.getElementById('rd-body-text');
+        const langOut = document.getElementById('rd-lang-out');
+        const langBtns = Array.from(document.querySelectorAll('[data-rd-lang]'));
+
+        const audioWrap = document.getElementById('rd-audio-wrap');
+        const audioEl = document.getElementById('rd-chapter-audio');
+        const playBtn = document.getElementById('rd-au-play');
+        const playIcon = document.getElementById('rd-au-play-icon');
+        const langLbl = document.getElementById('rd-au-lang-label');
+        const scrubEl = document.getElementById('rd-au-scrub');
+        const curEl = document.getElementById('rd-au-cur');
+        const durEl = document.getElementById('rd-au-dur');
+        const speedBtn = document.getElementById('rd-au-speed');
+        const muteBtn = document.getElementById('rd-au-mute');
+
+        const speeds = [1, 1.15, 1.3, 1.5, 0.85];
+        let speedIdx = 0;
+        let cues = [];
+        let wordSpans = [];
+        let activeWordIdx = -1;
+        let rafId = null;
+
+        function fmtTime(sec) {
+            sec = Math.max(0, Math.floor(sec || 0));
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
+        function stopAudio() {
+            if (audioEl && !audioEl.paused) audioEl.pause();
+            if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+            if (playIcon) playIcon.className = 'fas fa-play';
+            clearHighlight();
+        }
+
+        function clearHighlight() {
+            if (activeWordIdx >= 0 && wordSpans[activeWordIdx]) {
+                wordSpans[activeWordIdx].classList.remove('rd-w-active');
+            }
+            activeWordIdx = -1;
+        }
+
+        // Wrap text nodes inside #rd-body-text into ordered <span class="rd-w"> word spans matching cues 1:1
+        function wrapBodyWords() {
+            wordSpans = [];
+            if (!bodyEl) return;
+            // Walk only text nodes not inside script/style/figcaption/svg
+            const textNodes = [];
+            const walker = document.createTreeWalker(bodyEl, NodeFilter.SHOW_TEXT, {
+                acceptNode(node) {
+                    if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                    const p = node.parentElement;
+                    if (!p) return NodeFilter.FILTER_REJECT;
+                    if (p.closest('script,style,noscript,svg,figcaption,.rd-w')) return NodeFilter.FILTER_REJECT;
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            });
+            let n;
+            while ((n = walker.nextNode())) textNodes.push(n);
+
+            let wi = 0;
+            textNodes.forEach(node => {
+                const tokens = node.nodeValue.split(/(\s+)/);
+                const frag = document.createDocumentFragment();
+                tokens.forEach(tok => {
+                    if (!tok) return;
+                    if (/^\s+$/.test(tok)) {
+                        frag.appendChild(document.createTextNode(tok));
+                    } else {
+                        const sp = document.createElement('span');
+                        sp.className = 'rd-w';
+                        sp.dataset.wi = String(wi);
+                        sp.textContent = tok;
+                        const capturedIdx = wi;
+                        sp.addEventListener('click', function () {
+                            if (!audioEl || !audioEl.src || !cues.length) return;
+                            const cue = cues[Math.min(capturedIdx, cues.length - 1)];
+                            if (cue) {
+                                const dur = audioEl.duration || 0;
+                                const cueTotal = Number(cues[cues.length - 1].e || 0);
+                                const invScale = (dur > 0 && cueTotal > 0) ? (dur / cueTotal) : 1;
+                                audioEl.currentTime = Math.max(0, Number(cue.s || 0) * invScale);
+                                if (audioEl.paused) audioEl.play().catch(() => {});
+                                syncFrame();
+                            }
+                        });
+                        wordSpans.push(sp);
+                        frag.appendChild(sp);
+                        wi++;
+                    }
+                });
+                node.parentNode.replaceChild(frag, node);
+            });
+        }
+
+        function findCueIndex(scaledT) {
+            if (!cues.length) return -1;
+            let lo = 0, hi = cues.length - 1, ans = 0;
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                if (scaledT < cues[mid].s) {
+                    hi = mid - 1;
+                } else {
+                    ans = mid;
+                    lo = mid + 1;
+                }
+            }
+            return ans;
+        }
+
+        function syncFrame() {
+            if (!audioEl) return;
+            const t = audioEl.currentTime || 0;
+            const dur = audioEl.duration || (cues.length ? Number(cues[cues.length - 1].e || 0) : 0);
+            if (curEl) curEl.textContent = fmtTime(t);
+            if (dur > 0) {
+                if (scrubEl) {
+                    scrubEl.max = dur;
+                    scrubEl.value = t;
+                    const pct = Math.min(100, Math.max(0, (t / dur) * 100));
+                    scrubEl.style.setProperty('--au-pct', pct + '%');
+                }
+                if (durEl) durEl.textContent = fmtTime(dur);
+            }
+
+            if (cues.length && wordSpans.length) {
+                const cueTotal = Number(cues[cues.length - 1].e || 0);
+                const scale = (dur > 0 && cueTotal > 0) ? (cueTotal / dur) : 1;
+                const idx = findCueIndex(t * scale);
+                const spanIdx = Math.min(idx, wordSpans.length - 1);
+
+                if (spanIdx !== activeWordIdx) {
+                    if (activeWordIdx >= 0 && wordSpans[activeWordIdx]) {
+                        wordSpans[activeWordIdx].classList.remove('rd-w-active');
+                    }
+                    activeWordIdx = spanIdx;
+                    const el = wordSpans[activeWordIdx];
+                    if (el) {
+                        el.classList.add('rd-w-active');
+                        const rect = el.getBoundingClientRect();
+                        if (rect.top < 110 || rect.bottom > window.innerHeight - 110) {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }
+                }
+            }
+
+            if (!audioEl.paused) {
+                rafId = requestAnimationFrame(syncFrame);
+            }
+        }
+
+        function setupAudioForLang(langCode) {
+            stopAudio();
+            const au = audios[langCode] || null;
+            if (!audioWrap || !audioEl) return;
+
+            if (!au) {
+                cues = [];
+                audioWrap.hidden = true;
+                audioEl.removeAttribute('src');
+                bodyEl.classList.remove('has-sync-audio');
+                return;
+            }
+
+            cues = Array.isArray(au.cues) ? au.cues : [];
+            audioWrap.hidden = false;
+            if (langLbl) langLbl.textContent = au.label || langCode.toUpperCase();
+            if (curEl) curEl.textContent = '0:00';
+            if (durEl) durEl.textContent = fmtTime(au.duration);
+            if (scrubEl) {
+                scrubEl.value = 0;
+                scrubEl.max = au.duration || 100;
+                scrubEl.style.setProperty('--au-pct', '0%');
+            }
+            audioEl.src = au.url;
+            audioEl.playbackRate = speeds[speedIdx];
+            audioEl.load();
+            bodyEl.classList.add('has-sync-audio');
+            wrapBodyWords();
+        }
+
+        function applyLanguage(langCode, updateHistory) {
+            const info = langs[langCode];
+            if (!info) return;
+            activeLang = langCode;
+            if (titleEl) titleEl.textContent = info.title || '';
+            if (bodyEl) bodyEl.innerHTML = info.html || '';
+            document.documentElement.lang = langCode === 'sw' ? 'sw' : langCode;
+            if (langOut) langOut.textContent = info.name || langCode.toUpperCase();
+            langBtns.forEach(b => b.setAttribute('aria-checked', b.getAttribute('data-rd-lang') === langCode ? 'true' : 'false'));
+            setupAudioForLang(langCode);
+
+            if (updateHistory && window.history && window.history.replaceState) {
+                try {
+                    const u = new URL(window.location.href);
+                    u.searchParams.set('lang', langCode);
+                    window.history.replaceState({}, '', u.toString());
+                } catch (e) {}
+            }
+        }
+
+        langBtns.forEach(btn => {
+            btn.addEventListener('click', function () {
+                const target = btn.getAttribute('data-rd-lang');
+                if (target && target !== activeLang) {
+                    applyLanguage(target, true);
+                }
+            });
+        });
+
+        if (playBtn && audioEl) {
+            playBtn.addEventListener('click', function () {
+                if (!audioEl.src) return;
+                if (audioEl.paused) {
+                    audioEl.play().catch(() => {});
+                } else {
+                    audioEl.pause();
+                }
+            });
+            audioEl.addEventListener('play', function () {
+                if (playIcon) playIcon.className = 'fas fa-pause';
+                rafId = requestAnimationFrame(syncFrame);
+            });
+            audioEl.addEventListener('pause', function () {
+                if (playIcon) playIcon.className = 'fas fa-play';
+                if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+            });
+            audioEl.addEventListener('ended', function () {
+                if (playIcon) playIcon.className = 'fas fa-play';
+                if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+                clearHighlight();
+            });
+            audioEl.addEventListener('loadedmetadata', function () {
+                if (durEl) durEl.textContent = fmtTime(audioEl.duration);
+                if (scrubEl && audioEl.duration) scrubEl.max = audioEl.duration;
+            });
+        }
+
+        if (scrubEl && audioEl) {
+            scrubEl.addEventListener('input', function () {
+                audioEl.currentTime = Number(scrubEl.value || 0);
+                syncFrame();
+            });
+        }
+
+        if (speedBtn && audioEl) {
+            speedBtn.addEventListener('click', function () {
+                speedIdx = (speedIdx + 1) % speeds.length;
+                audioEl.playbackRate = speeds[speedIdx];
+                speedBtn.textContent = speeds[speedIdx] + 'x';
+            });
+        }
+
+        if (muteBtn && audioEl) {
+            muteBtn.addEventListener('click', function () {
+                audioEl.muted = !audioEl.muted;
+                const ic = muteBtn.querySelector('i');
+                if (ic) ic.className = audioEl.muted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
+            });
+        }
+
+        // Initial audio setup for the active language
+        setupAudioForLang(activeLang);
     })();
 
     // 7. Reading Progress Tracker, Auto-Resume ("pale pale alipoishia") & Reliable Exit Heartbeat

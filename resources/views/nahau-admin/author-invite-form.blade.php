@@ -1,5 +1,5 @@
 <div class="mh" data-w="480px">
-    <h3>Add Author</h3>
+    <h3>Add Contributor</h3>
     <button type="button" class="x" data-close aria-label="Close">✕</button>
 </div>
 <form id="authorInviteForm" method="POST" action="{{ route('admin.nahau.authors.inviteStore') }}" data-ajax data-ok="Invitation sent">
@@ -19,13 +19,13 @@
         </div>
         <div class="f">
             <label for="invEmail">Email</label>
-            <input id="invEmail" name="email" type="email" required maxlength="160" placeholder="author@example.com" autocomplete="email">
+            <input id="invEmail" name="email" type="email" required maxlength="160" placeholder="contributor@example.com" autocomplete="email">
             <span class="err" data-err="email"></span>
         </div>
         <div class="f">
             <label for="invRole">Role</label>
-            <input id="invRole" name="role" type="text" value="Author" readonly aria-readonly="true" tabindex="-1" style="background:var(--hov);color:var(--mut);cursor:not-allowed;font-weight:700">
-            <small>An invitation email will be sent so the Author can set their password and sign in.</small>
+            <input id="invRole" name="role" type="text" value="Contributor (Author)" readonly aria-readonly="true" tabindex="-1" style="background:var(--hov);color:var(--mut);cursor:not-allowed;font-weight:700">
+            <small>An invitation email will be sent so the Contributor can set their password and sign in.</small>
         </div>
     </div>
     <div class="mf">

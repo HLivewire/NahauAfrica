@@ -12,7 +12,7 @@
     }
     $homeUrl = Panel::homeRoute($u);
     foreach ($flat as $f) {
-        $m = ($f[1] === $homeUrl || $f[1] === route('admin.dashboard') || $f[1] === route('sectioneditor.dashboard'))
+        $m = ($f[1] === $homeUrl || $f[1] === route('admin.dashboard') || $f[1] === route('sectioneditor.dashboard') || $f[1] === route('translator.dashboard'))
             ? ($cur === $f[1])
             : ($cur === $f[1] || str_starts_with($cur, $f[1].'/'));
         if ($m && strlen($f[1]) > $bestLen) { $best = $f[2]; $bestLen = strlen($f[1]); }
@@ -81,10 +81,15 @@
           <a class="qa" href="{{ route('sectioneditor.mission.edit') }}"><i>{!! Icons::svg('star') !!}</i>Mission &amp; Vision</a>
           <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
           <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
+        @elseif(Panel::isTranslator())
+          <a class="qa" href="{{ route('translator.dashboard') }}"><i>{!! Icons::svg('home') !!}</i>Dashboard</a>
+          <a class="qa" href="{{ route('translator.stories.index') }}"><i>{!! Icons::svg('book') !!}</i>All Stories</a>
+          <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Password</button>
+          <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>View site</a>
         @else
           @if(Panel::canRes('story'))<a class="qa" href="{{ route('admin.stories.studio.mine') }}"><i>{!! Icons::svg('file') !!}</i>Hadithi mpya</a>@endif
           @if(Panel::canRes('opportunities') && !Panel::isAdmin())<button data-modal="{{ route('admin.nahau.create', 'opportunities') }}"><i>{!! Icons::svg('briefcase') !!}</i>Fursa mpya</button>@endif
-          @if(Panel::canRes('authors'))<button data-modal="{{ Panel::isAdmin() ? route('admin.nahau.authors.inviteForm') : route('admin.nahau.create', 'authors') }}"><i>{!! Icons::svg('user') !!}</i>Mwandishi</button>@endif
+          @if(Panel::canRes('authors'))<button data-modal="{{ Panel::isAdmin() ? route('admin.nahau.authors.inviteForm') : route('admin.nahau.create', 'authors') }}"><i>{!! Icons::svg('user') !!}</i>Contributor</button>@endif
           @if(Panel::isAdmin())<button data-modal="{{ route('admin.panel.users.create') }}"><i>{!! Icons::svg('userplus') !!}</i>Alika mtumiaji</button>@endif
           <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
           <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
@@ -114,7 +119,7 @@
     @elseif(isset($it['url']))
       <a class="ni{{ $best === 'k:'.$it['key'] ? ' on' : '' }}" href="{{ $it['url'] }}" title="{{ $it['label'] }}">{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span></a>
     @else
-      @php $act = collect($it['kids'])->contains(fn ($c) => $best === 'k:'.$c[3]) || (Panel::isSectionEditor() && ($it['label'] ?? '') === 'Site'); @endphp
+      @php $act = collect($it['kids'])->contains(fn ($c) => $best === 'k:'.$c[3]) || (Panel::isSectionEditor() && ($it['label'] ?? '') === 'Site') || (Panel::isTranslator() && ($it['label'] ?? '') === 'My Stories'); @endphp
       <button class="ni{{ $act ? ' open' : '' }}" data-g="{{ $it['label'] }}" title="{{ $it['label'] }}" aria-expanded="{{ $act ? 'true' : 'false' }}">{!! Icons::svg('chev', 'car') !!}{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span>@if(isset($it['badge']))<span class="bd{{ (int) $it['badge'] === 0 ? ' z' : '' }}">{{ (int) $it['badge'] }}</span>@endif</button>
       <div class="gr{{ $act ? ' open' : '' }}"><div>@foreach($it['kids'] as $c)<a class="sub{{ $best === 'k:'.$c[3] ? ' on' : '' }}" href="{{ $c[1] }}">{{ $c[0] }}</a>@endforeach</div></div>
     @endif

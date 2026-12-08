@@ -5,10 +5,10 @@
     $authorUrl = nroute('author', ['slug' => $author->slug]);
 @endphp
 
-<!-- Author Studio Header -->
+<!-- Contributor Studio Header -->
 <div class="ph rise">
     <div>
-        <h2>Author Studio: {{ $u->first_name ?: $authorName }}</h2>
+        <h2>Contributor Studio: {{ $u->first_name ?: $authorName }}</h2>
         <p>Manage your novels (serials), chapters, reader telemetry, and editorial feedback.</p>
     </div>
     <div class="sp"></div>

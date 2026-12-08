@@ -1,5 +1,5 @@
 @extends('nahau-admin.layout')
-@section('title', 'Authors')
+@section('title', 'Contributors')
 @section('content')
 @php
     use App\Nahau\Icons;
@@ -7,19 +7,19 @@
 @endphp
 <div class="ph rise">
     <div>
-        <h2>Authors</h2>
-        <p>{{ $rows->total() }} {{ $rows->total() === 1 ? 'author' : 'authors' }}</p>
+        <h2>Contributors</h2>
+        <p>{{ $rows->total() }} {{ $rows->total() === 1 ? 'contributor' : 'contributors' }}</p>
     </div>
     <div class="sp"></div>
     <div class="tools">
-        <input type="search" id="tf" placeholder="Search authors…" aria-label="Search authors">
+        <input type="search" id="tf" placeholder="Search contributors…" aria-label="Search contributors">
         <button class="btn" data-modal="{{ route('admin.nahau.authors.inviteForm') }}">{!! Icons::svg('plus') !!}Add</button>
     </div>
 </div>
 
 <div class="card rise">
 @if($rows->isEmpty())
-    <div class="empty"><b>No authors yet.</b><br>Click <b>Add</b> to invite an Author.</div>
+    <div class="empty"><b>No contributors yet.</b><br>Click <b>Add</b> to invite a Contributor.</div>
 @else
     <div class="tw">
         <table id="tt">
@@ -59,7 +59,7 @@
                             </div>
                         </div>
                     </td>
-                    <td>{{ $r->role ?: 'Author' }}</td>
+                    <td>{{ $r->role ?: 'Contributor (Author)' }}</td>
                     <td>{{ $r->city ?: '—' }}</td>
                     <td>
                         <div class="nh-tog-wrap">

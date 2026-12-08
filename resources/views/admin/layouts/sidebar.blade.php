@@ -205,7 +205,7 @@
                         </a>
                         <ul class="nav nav-treeview">
                             <li class="nav-item"><a href="{{ route('admin.nahau.dashboard') }}" class="nav-link"><i class="far fa-circle nav-icon"></i><p>Editor dashboard</p></a></li>
-                            @foreach(['stories'=>'Story details','authors'=>'Authors','series'=>'Series','heroes'=>'Hero profiles','opportunities'=>'Opportunities','submissions'=>'Story submissions','opportunity-submissions'=>'Opportunity submissions','messages'=>'Contact messages','subscribers'=>'Subscribers','pages'=>'Policy pages','team'=>'Team'] as $k=>$l)
+                            @foreach(['stories'=>'Story details','authors'=>'Contributors','series'=>'Series','heroes'=>'Hero profiles','opportunities'=>'Opportunities','submissions'=>'Story submissions','opportunity-submissions'=>'Opportunity submissions','messages'=>'Contact messages','subscribers'=>'Subscribers','pages'=>'Policy pages','team'=>'Team'] as $k=>$l)
                             <li class="nav-item"><a href="{{ route('admin.nahau.index',$k) }}" class="nav-link"><i class="far fa-circle nav-icon"></i><p>{{ $l }}</p></a></li>
                             @endforeach
                         </ul>

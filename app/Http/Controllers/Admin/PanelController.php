@@ -112,37 +112,9 @@ class PanelController extends Controller
             return redirect()->route('sectioneditor.dashboard');
         }
 
-        // 4. Translator Dashboard ([T])
+        // 4. Translator Dashboard ([T]) — dedicated /translator workspace
         if ($role === 'T') {
-            $swStories = DB::table('news')
-                ->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
-                ->where('news.status', 1)
-                ->where('m.language', 'sw')
-                ->whereNull('m.translation_of')
-                ->select('news.id', 'news.title', 'news.date', 'm.language')
-                ->latest('news.date')
-                ->take(15)
-                ->get();
-
-            $enStories = DB::table('news')
-                ->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
-                ->where('news.status', 1)
-                ->where('m.language', 'en')
-                ->whereNull('m.translation_of')
-                ->select('news.id', 'news.title', 'news.date', 'm.language')
-                ->latest('news.date')
-                ->take(15)
-                ->get();
-
-            $totalTranslated = DB::table('nahau_story_meta')->whereNotNull('translation_of')->count();
-
-            return view('nahau-admin.dashboard', [
-                'role' => 'T',
-                'u' => $u,
-                'swStories' => $swStories,
-                'enStories' => $enStories,
-                'totalTranslated' => $totalTranslated,
-            ]);
+            return redirect()->route('translator.dashboard');
         }
 
         // 5. Administrator Dashboard ([A]): Preserved
@@ -294,8 +266,7 @@ class PanelController extends Controller
             'editor' => 'Editor-in-Chief',
             'section-editor' => 'Section editor',
             'translator' => 'Translator',
-            'author' => 'Author',
-            'contributor' => 'Contributor',
+            'contributor' => 'Contributor (Author)',
         ];
     }
 
@@ -340,8 +311,8 @@ class PanelController extends Controller
                 [
                     'name' => $fullName,
                     'slug' => $slug,
-                    'role' => 'Author',
-                    'bio' => 'Author at Nahau Africa.',
+                    'role' => 'Contributor (Author)',
+                    'bio' => 'Contributor at Nahau Africa.',
                 ]
             );
         }

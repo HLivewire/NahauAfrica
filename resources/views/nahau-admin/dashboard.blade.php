@@ -47,7 +47,7 @@
   <div class="cards4">
     <div class="card stat"><div class="hd"><b>Wasomaji (views)</b></div><div class="l2">Jumla ya hadithi zote</div><div class="big">{{ number_format($views) }}</div><span class="tag g">kutoka kwenye hesabu ya site</span></div>
     @if($full)<div class="card stat"><div class="hd"><b>Subscribers</b></div><div class="l2">Waliothibitisha barua pepe</div><div class="big">{{ number_format($subs) }}</div></div>@endif
-    <div class="card stat"><div class="hd"><b>Authors</b></div><div class="l2">Waandishi waliosajiliwa</div><div class="big">{{ number_format($authors) }}</div></div>
+    <div class="card stat"><div class="hd"><b>Contributors</b></div><div class="l2">Registered contributors</div><div class="big">{{ number_format($authors) }}</div></div>
     @if($full)<div class="card stat"><div class="hd"><b>Fursa zinazosubiri uhakiki</b></div><div class="l2">Hazijathibitishwa bado</div><div class="big">{{ number_format($oppsUnverified) }}</div>@if($oppsUnverified)<span class="tag o">zinahitaji kazi</span>@endif</div>@endif
   </div>
 </div>

@@ -27,7 +27,7 @@ class NahauAdminController extends Controller
         $labels = array_combine(config('nahau.labels'), config('nahau.labels'));
 
         return [
-            'authors' => ['title' => 'Authors', 'model' => \App\Models\NahauAuthor::class, 'cols' => ['name', 'role', 'city', 'show_on_home'], 'fields' => [
+            'authors' => ['title' => 'Contributors', 'model' => \App\Models\NahauAuthor::class, 'cols' => ['name', 'role', 'city', 'show_on_home'], 'fields' => [
                 ['name', 'Name', 'text', 'required|max:120'], ['slug', 'Slug (auto if empty)', 'text', 'nullable|alpha_dash|max:120'], ['role', 'Role', 'text', 'nullable|max:120'], ['city', 'City', 'text', 'nullable|max:120'],
                 ['bio', 'Biography (max 120 words)', 'textarea', 'nullable|max:1200'], ['photo', 'Photo', 'image', 'nullable|image|max:4096'], ['email', 'Email (private)', 'text', 'nullable|email'],
                 ['website', 'Website', 'text', 'nullable|url'], ['show_on_home', 'Show in "Meet the voices"', 'checkbox', 'nullable'], ['home_order', 'Home order', 'number', 'nullable|integer']]],
@@ -170,10 +170,10 @@ class NahauAdminController extends Controller
 
         return $r->ajax()
             ? view('nahau-admin.author-invite-form')
-            : view('nahau-admin.page', ['partial' => 'nahau-admin.author-invite-form', 'data' => [], 'title' => 'Add Author']);
+            : view('nahau-admin.page', ['partial' => 'nahau-admin.author-invite-form', 'data' => [], 'title' => 'Add Contributor']);
     }
 
-    /** Invite a new Author, create their User + NahauAuthor records, and send Android/iOS-ready invitation email. */
+    /** Invite a new Contributor (Author), create their User + NahauAuthor records, and send invitation email. */
     public function authorInviteStore(Request $r)
     {
         abort_unless(\App\Nahau\Panel::isAdmin(), 403);
@@ -191,14 +191,14 @@ class NahauAdminController extends Controller
         $last = trim($d['last_name']);
         $fullName = trim($first . ' ' . $last);
 
-        $authorRole = \App\Models\Role::where('slug', 'author')->first()
-            ?: \App\Models\Role::whereIn('slug', ['writer', 'contributor'])->first();
-        if (! $authorRole) {
-            $authorRole = new \App\Models\Role;
-            $authorRole->forceFill(['name' => 'Author', 'slug' => 'author'])->save();
+        $contributorRole = \App\Models\Role::where('slug', 'contributor')->first()
+            ?: \App\Models\Role::whereIn('slug', ['author', 'writer'])->first();
+        if (! $contributorRole) {
+            $contributorRole = new \App\Models\Role;
+            $contributorRole->forceFill(['name' => 'Contributor (Author)', 'slug' => 'contributor'])->save();
         }
         $token = Str::random(64);
-        $baseUserName = Str::slug($first . '.' . $last, '.') ?: 'author';
+        $baseUserName = Str::slug($first . '.' . $last, '.') ?: 'contributor';
         $userName = $baseUserName;
         $idx = 1;
         while (\App\Models\User::where('user_name', $userName)->exists()) {
@@ -212,26 +212,26 @@ class NahauAdminController extends Controller
             'user_name' => $userName,
             'email' => $email,
             'password' => \Illuminate\Support\Facades\Hash::make(Str::random(32)),
-            'user_type' => \App\Nahau\Panel::USER_TYPE['author'] ?? '0',
+            'user_type' => \App\Nahau\Panel::USER_TYPE['contributor'] ?? '0',
             'is_active' => 1,
             'is_approve' => 1,
             'must_change_password' => false,
             'invitation_token' => $token,
             'invitation_sent_at' => now(),
         ])->save();
-        $user->roles()->sync([$authorRole->id]);
+        $user->roles()->sync([$contributorRole->id]);
 
         $author = \App\Models\NahauAuthor::where('email', $email)->first();
         if ($author) {
             $author->fill([
                 'name' => $fullName,
-                'role' => 'Author',
+                'role' => 'Contributor (Author)',
                 'show_on_home' => 0,
                 'invitation_status' => 'invited',
                 'user_id' => $user->id,
             ])->save();
         } else {
-            $slugBase = Str::slug($fullName) ?: 'author-' . $user->id;
+            $slugBase = Str::slug($fullName) ?: 'contributor-' . $user->id;
             $slug = $slugBase;
             $c = 1;
             while (\App\Models\NahauAuthor::where('slug', $slug)->exists()) {
@@ -241,7 +241,7 @@ class NahauAdminController extends Controller
                 'name' => $fullName,
                 'slug' => $slug,
                 'email' => $email,
-                'role' => 'Author',
+                'role' => 'Contributor (Author)',
                 'show_on_home' => 0,
                 'invitation_status' => 'invited',
                 'user_id' => $user->id,
@@ -251,17 +251,17 @@ class NahauAdminController extends Controller
         $inviteUrl = route('invitation.accept', ['token' => $token]);
         $mailSent = false;
         try {
-            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\UserInvitationMail($user, $inviteUrl, 'Author'));
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\UserInvitationMail($user, $inviteUrl, 'Contributor (Author)'));
             $mailSent = true;
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Author invitation email failed: ' . $e->getMessage(), ['email' => $user->email]);
+            \Illuminate\Support\Facades\Log::error('Contributor invitation email failed: ' . $e->getMessage(), ['email' => $user->email]);
         }
 
-        \App\Nahau\Audit::log('author_invited', $user, 'Invited author: ' . $fullName . ' (' . $email . ')');
+        \App\Nahau\Audit::log('contributor_invited', $user, 'Invited contributor: ' . $fullName . ' (' . $email . ')');
 
         $msg = $mailSent
             ? 'Invitation sent to ' . $email
-            : 'Author added. Email delivery could not complete right now — please check mail settings.';
+            : 'Contributor added. Email delivery could not complete right now — please check mail settings.';
 
         if ($r->expectsJson()) {
             return response()->json(['message' => $msg, 'mail_sent' => $mailSent, 'author_id' => $author->id]);

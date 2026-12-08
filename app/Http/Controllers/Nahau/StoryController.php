@@ -210,7 +210,93 @@ class StoryController extends Controller
             \App\Nahau\Engage::beat($story->id, 5);
         }
 
-        return view('nahau.reader', compact('story', 'author', 'series', 'chapters', 'next', 'prev', 'commentsPayload', 'commentsCount', 'recommended', 'isFollowing', 'isVoted', 'votesCount', 'starsCount', 'inLibrary', 'isHero', 'resumeProgress'));
+        // Published chapter translations (appear in Reading Settings language picker) & published chapter audios
+        $origLang = strtolower((string) ($story->language ?: ($series?->language ?: 'en')));
+        if (! isset(\App\Models\NahauChapterTranslation::LANGUAGES[$origLang])) {
+            $origLang = 'en';
+        }
+        $formatBodyHtml = static function (string $raw): string {
+            if (preg_match('/<(p|figure|div|h[1-6]|blockquote|img)\b/i', $raw)) {
+                return nclean($raw);
+            }
+            $out = [];
+            foreach (preg_split('/\R{2,}|\R/', trim($raw)) ?: [] as $para) {
+                $para = trim($para);
+                if ($para !== '') {
+                    $out[] = '<p>' . e($para) . '</p>';
+                }
+            }
+
+            return implode("\n", $out);
+        };
+
+        $availableLanguages = [
+            $origLang => [
+                'code' => $origLang,
+                'name' => \App\Models\NahauChapterTranslation::languageLabel($origLang),
+                'title' => (string) $story->title,
+                'html' => $formatBodyHtml((string) $story->description),
+                'is_original' => true,
+            ],
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_translations')) {
+            $pubTranslations = \App\Models\NahauChapterTranslation::where('news_id', $story->id)
+                ->where('status', 'published')
+                ->orderBy('id')
+                ->get();
+            foreach ($pubTranslations as $pt) {
+                $code = strtolower((string) $pt->language);
+                $availableLanguages[$code] = [
+                    'code' => $code,
+                    'name' => \App\Models\NahauChapterTranslation::languageLabel($code),
+                    'title' => (string) $pt->title,
+                    'html' => $formatBodyHtml((string) $pt->description),
+                    'is_original' => false,
+                ];
+            }
+        }
+
+        $requestedLang = strtolower(trim((string) request()->query('lang', '')));
+        $activeLang = ($requestedLang !== '' && isset($availableLanguages[$requestedLang])) ? $requestedLang : $origLang;
+
+        $publishedAudiosByLang = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_audios')) {
+            $pubAudios = \App\Models\NahauChapterAudio::where('news_id', $story->id)
+                ->where('status', 'published')
+                ->get();
+            foreach ($pubAudios as $au) {
+                $code = strtolower((string) $au->language);
+                $publishedAudiosByLang[$code] = [
+                    'language' => $code,
+                    'label' => \App\Models\NahauChapterAudio::AUDIO_LANGUAGES[$code] ?? \App\Models\NahauChapterTranslation::languageLabel($code),
+                    'url' => $au->url() . '?v=' . ($au->updated_at?->timestamp ?? time()),
+                    'duration' => (float) $au->duration_seconds,
+                    'cues' => $au->cues(),
+                ];
+            }
+        }
+
+        return view('nahau.reader', compact(
+            'story',
+            'author',
+            'series',
+            'chapters',
+            'next',
+            'prev',
+            'commentsPayload',
+            'commentsCount',
+            'recommended',
+            'isFollowing',
+            'isVoted',
+            'votesCount',
+            'starsCount',
+            'inLibrary',
+            'isHero',
+            'resumeProgress',
+            'availableLanguages',
+            'activeLang',
+            'publishedAudiosByLang'
+        ));
     }
 
     public function author(string $slug)
