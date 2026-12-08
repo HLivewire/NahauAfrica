@@ -1,0 +1,209 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\NahauPage;
+use App\Models\NahauSiteSection;
+use App\Models\NahauTeam;
+use App\Models\Role;
+use App\Models\User;
+use App\Nahau\SiteContent;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class SectionEditorDashboardTest extends TestCase
+{
+    private function makeSectionEditor(): User
+    {
+        $role = Role::where('slug', 'section-editor')->firstOrFail();
+        $ts = time() . '_' . rand(100, 999);
+        $u = User::forceCreate([
+            'first_name' => 'Sam',
+            'last_name' => 'Editor',
+            'user_name' => 'se_' . $ts,
+            'email' => 'se_' . $ts . '@nahau.test',
+            'password' => Hash::make('Secret123!'),
+            'user_type' => '2',
+            'is_active' => 1,
+            'is_approve' => 1,
+        ]);
+        $u->roles()->sync([$role->id]);
+
+        return $u;
+    }
+
+    public function test_section_editor_uses_sectioneditor_url_has_no_story_creation_and_has_real_graphs(): void
+    {
+        $se = $this->makeSectionEditor();
+        try {
+            // 1. Visiting /admin redirects section-editor to /sectioneditor
+            $this->actingAs($se, 'web')->get('/admin')->assertRedirect(route('sectioneditor.dashboard'));
+
+            // 2. Story creation routes are strictly blocked (403/404)
+            $this->assertContains($this->actingAs($se, 'web')->get('/admin/stories')->getStatusCode(), [403, 404]);
+            $this->assertContains($this->actingAs($se, 'web')->get('/admin/stories/studio')->getStatusCode(), [403, 404]);
+
+            // 3. Dashboard loads under /sectioneditor with graphs and zero story creation links
+            $res = $this->actingAs($se, 'web')->get('/sectioneditor');
+            $res->assertOk();
+            $html = $res->getContent();
+            $this->assertStringContainsString('seReadsChart', $html);
+            $this->assertStringContainsString('seContentChart', $html);
+            $this->assertStringContainsString('seVisDonut', $html);
+            $this->assertStringContainsString('seOppGauge', $html);
+            $this->assertStringContainsString('/sectioneditor/pages', $html);
+            $this->assertStringContainsString('/sectioneditor/team', $html);
+            $this->assertStringContainsString('/sectioneditor/contact', $html);
+            $this->assertStringContainsString('/sectioneditor/mission-vision', $html);
+            $this->assertStringContainsString('/sectioneditor/what-we-stand-for', $html);
+            $this->assertStringContainsString('/sectioneditor/editorial-standards', $html);
+            $this->assertStringContainsString('/sectioneditor/write-for-us', $html);
+            $this->assertStringNotContainsString('/admin/stories', $html);
+            $this->assertStringNotContainsString('Hadithi mpya', $html);
+        } finally {
+            $se->roles()->detach();
+            $se->delete();
+        }
+    }
+
+    public function test_section_editor_can_manage_all_site_sections_and_changes_reflect_publicly(): void
+    {
+        $se = $this->makeSectionEditor();
+
+        // Snapshot existing site sections so test leaves DB 100% clean
+        $backupKeys = [
+            'contact_us', 'mission_vision', 'stand_for_cards',
+            'editorial_standards', 'write_for_us_intro',
+            'write_what_we_publish', 'write_how_it_works',
+        ];
+        $backups = NahauSiteSection::whereIn('key', $backupKeys)->get()->keyBy('key');
+        $origPrivacy = NahauPage::where('slug', 'privacy')->first();
+        $origPrivacyBody = $origPrivacy?->body_en;
+        $origStandardsPage = NahauPage::where('slug', 'editorial-standards')->first();
+        $createdTeamId = null;
+
+        try {
+            // 1. Policy pages: edit Privacy notice
+            $this->actingAs($se, 'web')->get('/sectioneditor/pages')->assertOk();
+            if ($origPrivacy) {
+                $this->actingAs($se, 'web')->put('/sectioneditor/pages/' . $origPrivacy->id, [
+                    'title_en' => $origPrivacy->title_en,
+                    'title_sw' => $origPrivacy->title_sw,
+                    'body_en' => '<p>Updated privacy policy text by section editor.</p>',
+                ])->assertRedirect(route('sectioneditor.pages.index'));
+                $this->get('/privacy')->assertOk()->assertSee('Updated privacy policy text by section editor.');
+            }
+
+            // 2. Our Team: add & edit member
+            $this->actingAs($se, 'web')->post('/sectioneditor/team', [
+                'name' => 'Amina QA Editor',
+                'role' => 'Managing Editor',
+                'sort' => 99,
+            ])->assertRedirect(route('sectioneditor.team.index'));
+            $member = NahauTeam::where('name', 'Amina QA Editor')->firstOrFail();
+            $createdTeamId = $member->id;
+
+            $this->actingAs($se, 'web')->put('/sectioneditor/team/' . $member->id, [
+                'name' => 'Amina QA Senior',
+                'role' => 'Senior Managing Editor',
+                'sort' => 99,
+            ])->assertRedirect(route('sectioneditor.team.index'));
+
+            // 3. Contact Us inside About Us
+            $this->actingAs($se, 'web')->put('/sectioneditor/contact', [
+                'title' => 'Contact Nahau Desk',
+                'description' => 'Reach our editorial desk anytime.',
+                'email' => 'desk@nahauafrica.com',
+                'location' => 'Arusha, Tanzania',
+            ])->assertRedirect(route('sectioneditor.contact.edit'));
+
+            // 4. Our Mission & Vision inside About Us
+            $this->actingAs($se, 'web')->put('/sectioneditor/mission-vision', [
+                'vision_title' => 'Our Vision',
+                'vision_text' => 'Connecting every African storyteller globally.',
+                'mission_title' => 'Our Mission',
+                'mission_text' => 'Publishing unforgettable authentic African voices.',
+            ])->assertRedirect(route('sectioneditor.mission.edit'));
+
+            // 5. What We Stand For cards: add & edit card
+            $this->actingAs($se, 'web')->post('/sectioneditor/what-we-stand-for', [
+                'title' => 'Ubuntu Spirit',
+                'content' => 'Uplifting communities through shared storytelling.',
+            ])->assertRedirect(route('sectioneditor.standfor.index'));
+
+            // 6. Editorial Standards
+            $this->actingAs($se, 'web')->put('/sectioneditor/editorial-standards', [
+                'title' => 'Editorial standards',
+                'intro' => 'Every piece is verified with journalistic precision.',
+                'points' => ['Transparent labelling of every story.', 'Open corrections policy for readers.'],
+                'full_body_en' => '<p>Complete Nahau Editorial Standards document.</p>',
+            ])->assertRedirect(route('sectioneditor.standards.edit'));
+
+            // Verify ALL About Us updates appear live on /about and /editorial-standards
+            $aboutRes = $this->get('/about');
+            $aboutRes->assertOk()
+                ->assertSee('Amina QA Senior')
+                ->assertSee('Senior Managing Editor')
+                ->assertSee('Contact Nahau Desk')
+                ->assertSee('desk@nahauafrica.com')
+                ->assertSee('Connecting every African storyteller globally.')
+                ->assertSee('Publishing unforgettable authentic African voices.')
+                ->assertSee('Ubuntu Spirit')
+                ->assertSee('Every piece is verified with journalistic precision.')
+                ->assertSee('Transparent labelling of every story.');
+
+            $this->get('/editorial-standards')->assertOk()->assertSee('Complete Nahau Editorial Standards document.');
+
+            // 7. Write for Us: Intro (before "Send us your story"), What we publish cards, How it works cards
+            $this->actingAs($se, 'web')->put('/sectioneditor/write-for-us/intro', [
+                'eyebrow' => 'Write for us',
+                'headline' => 'Your story could find its home here.',
+                'paragraph_1' => 'Do you have a short story, a personal experience, a working-life lesson, or the story of someone whose contribution deserves recognition? Nahau Africa welcomes original writing that brings African experiences and imagination to life.',
+                'paragraph_2' => 'We look for a clear voice, thoughtful storytelling, and respect for the people represented. You do not need to be an established author. You need a story worth sharing and the willingness to develop it with care.',
+                'cta_label' => 'Send us your story',
+            ])->assertRedirect(route('sectioneditor.write.index', ['tab' => 'intro']));
+
+            $this->actingAs($se, 'web')->post('/sectioneditor/write-for-us/publish-cards', [
+                'title' => 'Culture & Heritage',
+                'content' => 'Timeless essays exploring African traditions and modern identity.',
+                'length' => '1,000–2,500 words',
+            ])->assertRedirect(route('sectioneditor.write.index', ['tab' => 'publish']));
+
+            $this->actingAs($se, 'web')->post('/sectioneditor/write-for-us/steps', [
+                'title' => 'Celebrate & Share',
+                'content' => 'We feature your published story across our reader community.',
+            ])->assertRedirect(route('sectioneditor.write.index', ['tab' => 'steps']));
+
+            $writeRes = $this->get('/write-for-us');
+            $writeRes->assertOk()
+                ->assertSee('Your story could find its home here.')
+                ->assertSee('Culture &amp; Heritage', false)
+                ->assertSee('1,000–2,500 words')
+                ->assertSee('Celebrate &amp; Share', false)
+                ->assertSee('We feature your published story across our reader community.');
+        } finally {
+            // Restore original DB state cleanly
+            if ($createdTeamId) {
+                NahauTeam::where('id', $createdTeamId)->delete();
+            }
+            if ($origPrivacy) {
+                $origPrivacy->update(['body_en' => $origPrivacyBody]);
+            }
+            if ($origStandardsPage) {
+                $origStandardsPage->save();
+            } else {
+                NahauPage::where('slug', 'editorial-standards')->delete();
+            }
+            foreach ($backupKeys as $k) {
+                if (isset($backups[$k])) {
+                    NahauSiteSection::updateOrCreate(['key' => $k], ['data' => $backups[$k]->data, 'updated_by' => $backups[$k]->updated_by]);
+                } else {
+                    NahauSiteSection::where('key', $k)->delete();
+                }
+            }
+            SiteContent::clearCache();
+            $se->roles()->detach();
+            $se->delete();
+        }
+    }
+}

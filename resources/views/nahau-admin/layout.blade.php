@@ -10,8 +10,11 @@
         if (isset($it['url'])) { $flat[] = [$it['label'], $it['url'], 'k:'.$it['key']]; }
         foreach ($it['kids'] ?? [] as $c) { $flat[] = [$c[0], $c[1], 'k:'.$c[3]]; }
     }
+    $homeUrl = Panel::homeRoute($u);
     foreach ($flat as $f) {
-        $m = $f[1] === route('admin.dashboard') ? ($cur === $f[1]) : ($cur === $f[1] || str_starts_with($cur, $f[1].'/'));
+        $m = ($f[1] === $homeUrl || $f[1] === route('admin.dashboard') || $f[1] === route('sectioneditor.dashboard'))
+            ? ($cur === $f[1])
+            : ($cur === $f[1] || str_starts_with($cur, $f[1].'/'));
         if ($m && strlen($f[1]) > $bestLen) { $best = $f[2]; $bestLen = strlen($f[1]); }
     }
     $new = [
@@ -47,7 +50,7 @@
 <header class="tb">
   <div class="tb-l">
     <button class="burger" id="burger" aria-label="Fungua menyu"><svg class="ic lg" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
-    <a class="logo" href="{{ route('admin.dashboard') }}" aria-label="NahauAfrica">
+    <a class="logo" href="{{ $homeUrl }}" aria-label="NahauAfrica">
       <img class="l" alt="NahauAfrica" src="{{ asset('adminassets/img/nahau/logo-light.png') }}">
       <img class="d" alt="" aria-hidden="true" src="{{ asset('adminassets/img/nahau/logo-dark.png') }}">
     </a>
@@ -67,23 +70,32 @@
       <div class="dd dd-n" id="ddN" role="menu">
         <div class="dd-h"><b>Arifa</b></div>
         <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av">{{ strtoupper(mb_substr($n[0], 0, 1)) }}</span><div><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
-        <div class="dd-f"><a href="{{ route('admin.nahau.index', 'submissions') }}">Fungua Inbox</a></div>
+        @if(Panel::canRes('submissions'))<div class="dd-f"><a href="{{ route('admin.nahau.index', 'submissions') }}">Fungua Inbox</a></div>@endif
       </div></div>
     <div class="dwrap hide-m"><button class="ib hide-m" data-dd="ddA" aria-label="Njia za mkato" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></svg></button>
       <div class="dd dd-a" id="ddA" role="menu"><div class="agrid">
-        @if(Panel::canRes('story'))<a class="qa" href="{{ route('admin.stories.studio.mine') }}"><i>{!! Icons::svg('file') !!}</i>Hadithi mpya</a>@endif
-        @if(Panel::canRes('opportunities') && !Panel::isAdmin())<button data-modal="{{ route('admin.nahau.create', 'opportunities') }}"><i>{!! Icons::svg('briefcase') !!}</i>Fursa mpya</button>@endif
-        @if(Panel::canRes('authors'))<button data-modal="{{ Panel::isAdmin() ? route('admin.nahau.authors.inviteForm') : route('admin.nahau.create', 'authors') }}"><i>{!! Icons::svg('user') !!}</i>Mwandishi</button>@endif
-        @if(Panel::isAdmin())<button data-modal="{{ route('admin.panel.users.create') }}"><i>{!! Icons::svg('userplus') !!}</i>Alika mtumiaji</button>@endif
-        <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
-        <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
+        @if(Panel::isSectionEditor())
+          <a class="qa" href="{{ route('sectioneditor.pages.index') }}"><i>{!! Icons::svg('file') !!}</i>Policy pages</a>
+          <a class="qa" href="{{ route('sectioneditor.team.index') }}"><i>{!! Icons::svg('users') !!}</i>Our Team</a>
+          <a class="qa" href="{{ route('sectioneditor.write.index') }}"><i>{!! Icons::svg('edit') !!}</i>Write for Us</a>
+          <a class="qa" href="{{ route('sectioneditor.mission.edit') }}"><i>{!! Icons::svg('star') !!}</i>Mission &amp; Vision</a>
+          <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
+          <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
+        @else
+          @if(Panel::canRes('story'))<a class="qa" href="{{ route('admin.stories.studio.mine') }}"><i>{!! Icons::svg('file') !!}</i>Hadithi mpya</a>@endif
+          @if(Panel::canRes('opportunities') && !Panel::isAdmin())<button data-modal="{{ route('admin.nahau.create', 'opportunities') }}"><i>{!! Icons::svg('briefcase') !!}</i>Fursa mpya</button>@endif
+          @if(Panel::canRes('authors'))<button data-modal="{{ Panel::isAdmin() ? route('admin.nahau.authors.inviteForm') : route('admin.nahau.create', 'authors') }}"><i>{!! Icons::svg('user') !!}</i>Mwandishi</button>@endif
+          @if(Panel::isAdmin())<button data-modal="{{ route('admin.panel.users.create') }}"><i>{!! Icons::svg('userplus') !!}</i>Alika mtumiaji</button>@endif
+          <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
+          <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
+        @endif
       </div></div></div>
     <div class="dwrap"><button class="ib" data-dd="ddP" aria-label="Akaunti yangu" aria-haspopup="true"><span class="av">{{ $initials }}</span></button>
       <div class="dd dd-p" id="ddP" role="menu">
         <div class="pcard"><span class="av lgv">{{ $initials }}</span><b>{{ trim(($u->first_name ?? '').' '.($u->last_name ?? '')) ?: $u->email }}</b><span class="chip">{{ Panel::roleName() }}</span></div>
         <div class="pm" style="margin-top:8px">
           <button data-modal="{{ route('admin.panel.profile') }}">{!! Icons::svg('user') !!}Wasifu wangu</button>
-          <a class="pmx" href="{{ route('admin.dashboard') }}">{!! Icons::svg('home') !!}Dashboard</a>
+          <a class="pmx" href="{{ $homeUrl }}">{!! Icons::svg('home') !!}Dashboard</a>
           <a class="pmx js-theme only-s" href="#" role="button">{!! Icons::svg('sun') !!}Badilisha mwonekano</a>
           <button data-modal="{{ route('admin.panel.password') }}">{!! Icons::svg('shield') !!}Usalama na nenosiri</button>
           <button data-modal="{{ route('admin.panel.duties') }}">{!! Icons::svg('check') !!}Majukumu</button>
@@ -102,7 +114,7 @@
     @elseif(isset($it['url']))
       <a class="ni{{ $best === 'k:'.$it['key'] ? ' on' : '' }}" href="{{ $it['url'] }}" title="{{ $it['label'] }}">{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span></a>
     @else
-      @php $act = collect($it['kids'])->contains(fn ($c) => $best === 'k:'.$c[3]); @endphp
+      @php $act = collect($it['kids'])->contains(fn ($c) => $best === 'k:'.$c[3]) || (Panel::isSectionEditor() && ($it['label'] ?? '') === 'Site'); @endphp
       <button class="ni{{ $act ? ' open' : '' }}" data-g="{{ $it['label'] }}" title="{{ $it['label'] }}" aria-expanded="{{ $act ? 'true' : 'false' }}">{!! Icons::svg('chev', 'car') !!}{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span>@if(isset($it['badge']))<span class="bd{{ (int) $it['badge'] === 0 ? ' z' : '' }}">{{ (int) $it['badge'] }}</span>@endif</button>
       <div class="gr{{ $act ? ' open' : '' }}"><div>@foreach($it['kids'] as $c)<a class="sub{{ $best === 'k:'.$c[3] ? ' on' : '' }}" href="{{ $c[1] }}">{{ $c[0] }}</a>@endforeach</div></div>
     @endif

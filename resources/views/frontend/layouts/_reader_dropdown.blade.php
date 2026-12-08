@@ -14,7 +14,7 @@
         // Find or link author profile
         $author = \App\Models\NahauAuthor::where('email', $ru->email)->first();
         $profileUrl = $author ? nroute('author', ['slug' => $author->slug]) : route('account.profile');
-        $dashboardUrl = route('account.dashboard');
+        $dashboardUrl = $isStaff ? \App\Nahau\Panel::homeRoute($ru) : route('account.dashboard');
     }
 @endphp
 

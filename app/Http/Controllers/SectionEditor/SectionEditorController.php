@@ -1,0 +1,676 @@
+<?php
+
+namespace App\Http\Controllers\SectionEditor;
+
+use App\Http\Controllers\Controller;
+use App\Models\NahauOpportunity;
+use App\Models\NahauPage;
+use App\Models\NahauTeam;
+use App\Nahau\Audit;
+use App\Nahau\SiteContent;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/**
+ * Section Editor workspace (/sectioneditor/*):
+ * Manages site sections (Policy Pages, Our Team, Contact Us, Mission & Vision,
+ * What We Stand For, Editorial Standards, Write for Us) and Jobs/Opportunities.
+ * No story creation access.
+ */
+class SectionEditorController extends Controller
+{
+    /* =====================================================================
+     * 1. Dashboard (Real-Data Graphs & Banners — No Story Creation)
+     * ===================================================================== */
+    public function dashboard(Request $r)
+    {
+        $u = auth()->user();
+
+        $range = in_array((int) $r->query('range'), [7, 30, 90, 365], true) ? (int) $r->query('range') : 30;
+        $to = now()->endOfDay();
+        $from = now()->subDays($range - 1)->startOfDay();
+
+        // Real daily readership trend (from nahau_reads using `day` column)
+        $rLabels = [];
+        $rReads = [];
+        $rUniq = [];
+        $readsTotal = 0;
+        $hasReads = Schema::hasTable('nahau_reads');
+        if ($hasReads) {
+            if ($range <= 90) {
+                $rows = DB::table('nahau_reads')
+                    ->whereBetween('day', [$from->toDateString(), $to->toDateString()])
+                    ->select('day', DB::raw('COUNT(*) as r'), DB::raw('COUNT(DISTINCT visitor) as u'))
+                    ->groupBy('day')
+                    ->get()
+                    ->keyBy('day');
+
+                for ($cursor = $from->copy(); $cursor <= $to; $cursor->addDay()) {
+                    $k = $cursor->toDateString();
+                    $sr = (int) ($rows[$k]->r ?? 0);
+                    $su = (int) ($rows[$k]->u ?? 0);
+                    $rLabels[] = $cursor->format('d M');
+                    $rReads[] = $sr;
+                    $rUniq[] = $su;
+                    $readsTotal += $sr;
+                }
+            } else {
+                for ($i = 11; $i >= 0; $i--) {
+                    $m = now()->subMonths($i);
+                    $q = DB::table('nahau_reads')->whereYear('day', $m->year)->whereMonth('day', $m->month);
+                    $sr = (int) (clone $q)->count();
+                    $su = (int) (clone $q)->distinct()->count('visitor');
+                    $rLabels[] = $m->format('M');
+                    $rReads[] = $sr;
+                    $rUniq[] = $su;
+                    $readsTotal += $sr;
+                }
+            }
+        }
+
+        // Real counts of sections managed by Section Editor
+        $pagesTotal = NahauPage::count();
+        $pagesVisible = NahauPage::where('visible', 1)->count();
+        $pagesHidden = max(0, $pagesTotal - $pagesVisible);
+
+        $teamTotal = NahauTeam::count();
+        $teamVisible = NahauTeam::where('visible', 1)->count();
+        $teamHidden = max(0, $teamTotal - $teamVisible);
+
+        $standForCount = count(SiteContent::standForCards());
+        $publishCardsCount = count(SiteContent::whatWePublishCards());
+        $howItWorksCount = count(SiteContent::howItWorksCards());
+        $standardsPointsCount = count(SiteContent::editorialStandards()['points']);
+        $cmsBlocksTotal = $standForCount + $publishCardsCount + $howItWorksCount + $standardsPointsCount;
+
+        $oppsTotal = NahauOpportunity::count();
+        $oppOpen = NahauOpportunity::open()->count();
+        $oppClosed = max(0, $oppsTotal - $oppOpen);
+
+        // Bar chart of managed website content blocks
+        $contentChartLabels = ['Policies', 'Team', 'Stand For', 'Publish', 'Steps', 'Standards'];
+        $contentChartVals = [$pagesTotal, $teamTotal, $standForCount, $publishCardsCount, $howItWorksCount, $standardsPointsCount];
+
+        // Donut chart: Visible vs Hidden across Policy Pages + Team
+        $visibilityDonut = [
+            ['Visible', $pagesVisible + $teamVisible],
+            ['Hidden', $pagesHidden + $teamHidden],
+        ];
+
+        // Managed sections overview table
+        $sectionsOverview = [
+            [
+                'name' => 'Policy Pages (Privacy, Terms, Copyright)',
+                'count' => $pagesTotal . ' ' . ($pagesTotal === 1 ? 'page' : 'pages'),
+                'updated' => NahauPage::max('updated_at'),
+                'edit_url' => route('sectioneditor.pages.index'),
+                'preview_url' => nroute('privacy'),
+            ],
+            [
+                'name' => 'Our Team',
+                'count' => $teamTotal . ' ' . ($teamTotal === 1 ? 'member' : 'members'),
+                'updated' => NahauTeam::max('updated_at'),
+                'edit_url' => route('sectioneditor.team.index'),
+                'preview_url' => nroute('about') . '#team',
+            ],
+            [
+                'name' => 'Contact Us (Inside About Us)',
+                'count' => SiteContent::contact()['email'],
+                'updated' => SiteContent::record('contact_us')?->updated_at,
+                'edit_url' => route('sectioneditor.contact.edit'),
+                'preview_url' => nroute('about') . '#contact',
+            ],
+            [
+                'name' => 'Our Mission & Vision',
+                'count' => '2 statements',
+                'updated' => SiteContent::record('mission_vision')?->updated_at,
+                'edit_url' => route('sectioneditor.mission.edit'),
+                'preview_url' => nroute('about') . '#mission-vision',
+            ],
+            [
+                'name' => 'What We Stand For',
+                'count' => $standForCount . ' cards',
+                'updated' => SiteContent::record('stand_for_cards')?->updated_at,
+                'edit_url' => route('sectioneditor.standfor.index'),
+                'preview_url' => nroute('about') . '#what-we-stand-for',
+            ],
+            [
+                'name' => 'Editorial Standards',
+                'count' => $standardsPointsCount . ' standards',
+                'updated' => SiteContent::record('editorial_standards')?->updated_at,
+                'edit_url' => route('sectioneditor.standards.edit'),
+                'preview_url' => nroute('about') . '#standards',
+            ],
+            [
+                'name' => 'Write for Us (Intro, What We Publish & How It Works)',
+                'count' => ($publishCardsCount + $howItWorksCount) . ' cards',
+                'updated' => SiteContent::record('write_what_we_publish')?->updated_at
+                    ?: SiteContent::record('write_how_it_works')?->updated_at
+                    ?: SiteContent::record('write_for_us_intro')?->updated_at,
+                'edit_url' => route('sectioneditor.write.index'),
+                'preview_url' => nroute('write'),
+            ],
+        ];
+
+        return view('section-editor.dashboard', compact(
+            'u', 'range', 'from', 'to',
+            'hasReads', 'readsTotal', 'rLabels', 'rReads', 'rUniq',
+            'pagesTotal', 'pagesVisible', 'pagesHidden',
+            'teamTotal', 'teamVisible', 'teamHidden',
+            'cmsBlocksTotal', 'oppsTotal', 'oppOpen', 'oppClosed',
+            'contentChartLabels', 'contentChartVals', 'visibilityDonut',
+            'sectionsOverview'
+        ));
+    }
+
+    /* =====================================================================
+     * 2. Policy Pages (Privacy notice, Terms of use, Copyright, etc.)
+     * ===================================================================== */
+    public function pagesIndex()
+    {
+        $rows = NahauPage::orderBy('id')->paginate(25);
+
+        return view('section-editor.pages', compact('rows'));
+    }
+
+    public function pagesCreate()
+    {
+        $page = new NahauPage(['visible' => true]);
+
+        return view('section-editor.page-form', compact('page'));
+    }
+
+    public function pagesStore(Request $r)
+    {
+        $d = $r->validate([
+            'slug' => 'required|alpha_dash|max:80|unique:nahau_pages,slug',
+            'title_en' => 'required|string|max:160',
+            'title_sw' => 'nullable|string|max:160',
+            'body_en' => 'nullable|string',
+            'body_sw' => 'nullable|string',
+        ]);
+
+        $page = NahauPage::create([
+            'slug' => strtolower(trim($d['slug'])),
+            'title_en' => trim($d['title_en']),
+            'title_sw' => trim((string) ($d['title_sw'] ?? '')) ?: trim($d['title_en']),
+            'body_en' => nclean((string) ($d['body_en'] ?? '')),
+            'body_sw' => nclean((string) ($d['body_sw'] ?? '')),
+            'visible' => $r->boolean('visible', true),
+        ]);
+
+        Audit::log('created', $page, 'Section editor created policy page: ' . $page->title_en);
+
+        return redirect()->route('sectioneditor.pages.index')->with('success', 'Policy page created.');
+    }
+
+    public function pagesEdit(int $id)
+    {
+        $page = NahauPage::findOrFail($id);
+
+        return view('section-editor.page-form', compact('page'));
+    }
+
+    public function pagesUpdate(Request $r, int $id)
+    {
+        $page = NahauPage::findOrFail($id);
+
+        $d = $r->validate([
+            'title_en' => 'required|string|max:160',
+            'title_sw' => 'nullable|string|max:160',
+            'body_en' => 'nullable|string',
+            'body_sw' => 'nullable|string',
+        ]);
+
+        $page->update([
+            'title_en' => trim($d['title_en']),
+            'title_sw' => trim((string) ($d['title_sw'] ?? '')) ?: trim($d['title_en']),
+            'body_en' => nclean((string) ($d['body_en'] ?? '')),
+            'body_sw' => nclean((string) ($d['body_sw'] ?? '')),
+        ]);
+
+        Audit::log('updated', $page, 'Section editor updated policy page: ' . $page->title_en);
+
+        return redirect()->route('sectioneditor.pages.index')->with('success', 'Policy page saved.');
+    }
+
+    public function pagesDestroy(int $id)
+    {
+        $page = NahauPage::findOrFail($id);
+        if (in_array($page->slug, ['privacy', 'terms', 'copyright'], true)) {
+            return back()->with('error', 'Core legal policy pages cannot be deleted — edit them instead.');
+        }
+
+        $title = $page->title_en;
+        $page->delete();
+        Audit::log('deleted', null, 'Section editor deleted policy page: ' . $title);
+
+        return redirect()->route('sectioneditor.pages.index')->with('success', 'Policy page deleted.');
+    }
+
+    /* =====================================================================
+     * 3. Our Team (Add, Edit, Delete Team Members)
+     * ===================================================================== */
+    public function teamIndex()
+    {
+        $rows = NahauTeam::orderBy('sort')->orderBy('id')->paginate(25);
+
+        return view('section-editor.team', compact('rows'));
+    }
+
+    public function teamStore(Request $r)
+    {
+        $d = $r->validate([
+            'name' => 'required|string|max:120',
+            'role' => 'required|string|max:120',
+            'sort' => 'nullable|integer|min:0|max:999',
+            'photo' => 'nullable|image|max:4096',
+        ]);
+
+        $photoPath = null;
+        if ($r->hasFile('photo')) {
+            $photoPath = imageUpload($r->file('photo'), 'public/uploads/images/nahau/', null, 'team_' . time() . '_' . Str::lower(Str::random(4)));
+        }
+
+        $member = NahauTeam::create([
+            'name' => trim($d['name']),
+            'role' => trim($d['role']),
+            'sort' => (int) ($d['sort'] ?? (NahauTeam::max('sort') + 1)),
+            'photo' => $photoPath,
+            'visible' => 1,
+        ]);
+
+        Audit::log('created', $member, 'Section editor added team member: ' . $member->name);
+
+        return redirect()->route('sectioneditor.team.index')->with('success', 'Team member added.');
+    }
+
+    public function teamUpdate(Request $r, int $id)
+    {
+        $member = NahauTeam::findOrFail($id);
+
+        $d = $r->validate([
+            'name' => 'required|string|max:120',
+            'role' => 'required|string|max:120',
+            'sort' => 'nullable|integer|min:0|max:999',
+            'photo' => 'nullable|image|max:4096',
+        ]);
+
+        $photoPath = $member->photo;
+        if ($r->hasFile('photo')) {
+            $photoPath = imageUpload($r->file('photo'), 'public/uploads/images/nahau/', $member->photo, 'team_' . $member->id . '_' . time());
+        }
+
+        $member->update([
+            'name' => trim($d['name']),
+            'role' => trim($d['role']),
+            'sort' => (int) ($d['sort'] ?? $member->sort ?? 0),
+            'photo' => $photoPath,
+        ]);
+
+        Audit::log('updated', $member, 'Section editor updated team member: ' . $member->name);
+
+        return redirect()->route('sectioneditor.team.index')->with('success', 'Team member updated.');
+    }
+
+    public function teamDestroy(int $id)
+    {
+        $member = NahauTeam::findOrFail($id);
+        $name = $member->name;
+        $member->delete();
+        Audit::log('deleted', null, 'Section editor removed team member: ' . $name);
+
+        return redirect()->route('sectioneditor.team.index')->with('success', 'Team member removed.');
+    }
+
+    /* =====================================================================
+     * 4. Contact Us (Inside About Us section & /contact page)
+     * ===================================================================== */
+    public function contactEdit()
+    {
+        $contact = SiteContent::contact();
+
+        return view('section-editor.contact', compact('contact'));
+    }
+
+    public function contactUpdate(Request $r)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'description' => 'required|string|max:1000',
+            'email' => 'required|email|max:160',
+            'location' => 'required|string|max:160',
+            'phone' => 'nullable|string|max:60',
+        ]);
+
+        SiteContent::put('contact_us', [
+            'title' => trim($d['title']),
+            'description' => trim($d['description']),
+            'email' => trim($d['email']),
+            'location' => trim($d['location']),
+            'phone' => trim((string) ($d['phone'] ?? '')),
+        ]);
+
+        Audit::log('updated', null, 'Section editor updated Contact Us section');
+
+        return redirect()->route('sectioneditor.contact.edit')->with('success', 'Contact Us section updated.');
+    }
+
+    /* =====================================================================
+     * 5. Our Mission & Vision (Inside About Us section)
+     * ===================================================================== */
+    public function missionVisionEdit()
+    {
+        $mv = SiteContent::missionVision();
+
+        return view('section-editor.mission-vision', compact('mv'));
+    }
+
+    public function missionVisionUpdate(Request $r)
+    {
+        $d = $r->validate([
+            'vision_title' => 'required|string|max:80',
+            'vision_text' => 'required|string|max:1500',
+            'mission_title' => 'required|string|max:80',
+            'mission_text' => 'required|string|max:1500',
+        ]);
+
+        SiteContent::put('mission_vision', [
+            'vision_title' => trim($d['vision_title']),
+            'vision_text' => trim($d['vision_text']),
+            'mission_title' => trim($d['mission_title']),
+            'mission_text' => trim($d['mission_text']),
+        ]);
+
+        Audit::log('updated', null, 'Section editor updated Mission & Vision');
+
+        return redirect()->route('sectioneditor.mission.edit')->with('success', 'Mission & Vision updated.');
+    }
+
+    /* =====================================================================
+     * 6. What We Stand For Cards (Inside About Us section)
+     * ===================================================================== */
+    public function standForIndex()
+    {
+        $cards = SiteContent::standForCards();
+
+        return view('section-editor.what-we-stand-for', compact('cards'));
+    }
+
+    public function standForStore(Request $r)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'content' => 'required|string|max:1000',
+        ]);
+
+        $cards = SiteContent::standForCards();
+        $cards[] = [
+            'id' => SiteContent::newCardId($d['title']),
+            'title' => trim($d['title']),
+            'content' => trim($d['content']),
+        ];
+
+        SiteContent::put('stand_for_cards', ['cards' => array_values($cards)]);
+        Audit::log('created', null, 'Section editor added What We Stand For card: ' . trim($d['title']));
+
+        return redirect()->route('sectioneditor.standfor.index')->with('success', 'Card added to "What we stand for".');
+    }
+
+    public function standForUpdate(Request $r, string $cardId)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'content' => 'required|string|max:1000',
+        ]);
+
+        $cards = SiteContent::standForCards();
+        $found = false;
+        foreach ($cards as &$card) {
+            if (($card['id'] ?? '') === $cardId) {
+                $card['title'] = trim($d['title']);
+                $card['content'] = trim($d['content']);
+                $found = true;
+                break;
+            }
+        }
+        unset($card);
+        abort_unless($found, 404);
+
+        SiteContent::put('stand_for_cards', ['cards' => array_values($cards)]);
+        Audit::log('updated', null, 'Section editor updated What We Stand For card: ' . trim($d['title']));
+
+        return redirect()->route('sectioneditor.standfor.index')->with('success', 'Card updated.');
+    }
+
+    public function standForDestroy(string $cardId)
+    {
+        $cards = SiteContent::standForCards();
+        $filtered = array_values(array_filter($cards, fn ($c) => ($c['id'] ?? '') !== $cardId));
+
+        SiteContent::put('stand_for_cards', ['cards' => $filtered]);
+        Audit::log('deleted', null, 'Section editor removed What We Stand For card: ' . $cardId);
+
+        return redirect()->route('sectioneditor.standfor.index')->with('success', 'Card removed.');
+    }
+
+    /* =====================================================================
+     * 7. Editorial Standards (About Us #standards + /editorial-standards)
+     * ===================================================================== */
+    public function editorialStandardsEdit()
+    {
+        $standards = SiteContent::editorialStandards();
+
+        return view('section-editor.editorial-standards', compact('standards'));
+    }
+
+    public function editorialStandardsUpdate(Request $r)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'intro' => 'required|string|max:1200',
+            'points' => 'nullable|array',
+            'points.*' => 'nullable|string|max:600',
+            'full_body_en' => 'nullable|string',
+            'full_body_sw' => 'nullable|string',
+        ]);
+
+        $points = array_values(array_filter(
+            array_map(fn ($p) => trim((string) $p), $d['points'] ?? []),
+            fn ($p) => $p !== ''
+        ));
+
+        $fullEn = nclean((string) ($d['full_body_en'] ?? ''));
+        $fullSw = nclean((string) ($d['full_body_sw'] ?? ''));
+
+        SiteContent::put('editorial_standards', [
+            'title' => trim($d['title']),
+            'intro' => trim($d['intro']),
+            'points' => $points,
+            'full_body_en' => $fullEn,
+            'full_body_sw' => $fullSw,
+        ]);
+
+        // Keep full /editorial-standards policy page in sync
+        NahauPage::updateOrCreate(
+            ['slug' => 'editorial-standards'],
+            [
+                'title_en' => trim($d['title']),
+                'title_sw' => trim($d['title']),
+                'body_en' => $fullEn ?: '<p>' . e(trim($d['intro'])) . '</p>',
+                'body_sw' => $fullSw ?: ($fullEn ?: '<p>' . e(trim($d['intro'])) . '</p>'),
+                'visible' => 1,
+            ]
+        );
+
+        Audit::log('updated', null, 'Section editor updated Editorial Standards');
+
+        return redirect()->route('sectioneditor.standards.edit')->with('success', 'Editorial Standards updated.');
+    }
+
+    /* =====================================================================
+     * 8. Write for Us (Intro Banner, What We Publish Cards, How It Works Cards)
+     * ===================================================================== */
+    public function writeForUsIndex(Request $r)
+    {
+        $tab = in_array($r->query('tab'), ['intro', 'publish', 'steps'], true) ? $r->query('tab') : 'intro';
+        $intro = SiteContent::writeIntro();
+        $publishCards = SiteContent::whatWePublishCards();
+        $stepsCards = SiteContent::howItWorksCards();
+
+        return view('section-editor.write-for-us', compact('tab', 'intro', 'publishCards', 'stepsCards'));
+    }
+
+    public function writeIntroUpdate(Request $r)
+    {
+        $d = $r->validate([
+            'eyebrow' => 'required|string|max:80',
+            'headline' => 'required|string|max:200',
+            'paragraph_1' => 'required|string|max:1500',
+            'paragraph_2' => 'nullable|string|max:1500',
+            'cta_label' => 'required|string|max:80',
+        ]);
+
+        SiteContent::put('write_for_us_intro', [
+            'eyebrow' => trim($d['eyebrow']),
+            'headline' => trim($d['headline']),
+            'paragraph_1' => trim($d['paragraph_1']),
+            'paragraph_2' => trim((string) ($d['paragraph_2'] ?? '')),
+            'cta_label' => trim($d['cta_label']),
+        ]);
+
+        Audit::log('updated', null, 'Section editor updated Write for Us intro copy');
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'intro'])->with('success', 'Write for Us intro updated.');
+    }
+
+    public function whatWePublishStore(Request $r)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'content' => 'required|string|max:1000',
+            'length' => 'nullable|string|max:80',
+        ]);
+
+        $cards = SiteContent::whatWePublishCards();
+        $cards[] = [
+            'id' => SiteContent::newCardId($d['title']),
+            'title' => trim($d['title']),
+            'content' => trim($d['content']),
+            'length' => trim((string) ($d['length'] ?? '')),
+        ];
+
+        SiteContent::put('write_what_we_publish', ['cards' => array_values($cards)]);
+        Audit::log('created', null, 'Section editor added What We Publish card: ' . trim($d['title']));
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'publish'])->with('success', 'Card added to "What we publish".');
+    }
+
+    public function whatWePublishUpdate(Request $r, string $cardId)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'content' => 'required|string|max:1000',
+            'length' => 'nullable|string|max:80',
+        ]);
+
+        $cards = SiteContent::whatWePublishCards();
+        $found = false;
+        foreach ($cards as &$card) {
+            if (($card['id'] ?? '') === $cardId) {
+                $card['title'] = trim($d['title']);
+                $card['content'] = trim($d['content']);
+                $card['length'] = trim((string) ($d['length'] ?? ''));
+                $found = true;
+                break;
+            }
+        }
+        unset($card);
+        abort_unless($found, 404);
+
+        SiteContent::put('write_what_we_publish', ['cards' => array_values($cards)]);
+        Audit::log('updated', null, 'Section editor updated What We Publish card: ' . trim($d['title']));
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'publish'])->with('success', 'Card updated.');
+    }
+
+    public function whatWePublishDestroy(string $cardId)
+    {
+        $cards = SiteContent::whatWePublishCards();
+        $filtered = array_values(array_filter($cards, fn ($c) => ($c['id'] ?? '') !== $cardId));
+
+        SiteContent::put('write_what_we_publish', ['cards' => $filtered]);
+        Audit::log('deleted', null, 'Section editor removed What We Publish card: ' . $cardId);
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'publish'])->with('success', 'Card removed.');
+    }
+
+    public function howItWorksStore(Request $r)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'content' => 'required|string|max:1000',
+        ]);
+
+        $cards = SiteContent::howItWorksCards();
+        $cards[] = [
+            'id' => SiteContent::newCardId($d['title']),
+            'title' => trim($d['title']),
+            'content' => trim($d['content']),
+        ];
+
+        SiteContent::put('write_how_it_works', ['cards' => array_values($cards)]);
+        Audit::log('created', null, 'Section editor added How It Works step: ' . trim($d['title']));
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'steps'])->with('success', 'Step card added to "How it works".');
+    }
+
+    public function howItWorksUpdate(Request $r, string $cardId)
+    {
+        $d = $r->validate([
+            'title' => 'required|string|max:120',
+            'content' => 'required|string|max:1000',
+        ]);
+
+        $cards = SiteContent::howItWorksCards();
+        $found = false;
+        foreach ($cards as &$card) {
+            if (($card['id'] ?? '') === $cardId) {
+                $card['title'] = trim($d['title']);
+                $card['content'] = trim($d['content']);
+                $found = true;
+                break;
+            }
+        }
+        unset($card);
+        abort_unless($found, 404);
+
+        SiteContent::put('write_how_it_works', ['cards' => array_values($cards)]);
+        Audit::log('updated', null, 'Section editor updated How It Works step: ' . trim($d['title']));
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'steps'])->with('success', 'Step card updated.');
+    }
+
+    public function howItWorksDestroy(string $cardId)
+    {
+        $cards = SiteContent::howItWorksCards();
+        $filtered = array_values(array_filter($cards, fn ($c) => ($c['id'] ?? '') !== $cardId));
+
+        SiteContent::put('write_how_it_works', ['cards' => $filtered]);
+        Audit::log('deleted', null, 'Section editor removed How It Works step: ' . $cardId);
+
+        return redirect()->route('sectioneditor.write.index', ['tab' => 'steps'])->with('success', 'Step card removed.');
+    }
+
+    /* =====================================================================
+     * 9. Jobs & Opportunities (Ready for next Job Creation step)
+     * ===================================================================== */
+    public function opportunitiesIndex()
+    {
+        $rows = NahauOpportunity::orderByDesc('id')->paginate(25);
+
+        return view('section-editor.opportunities', compact('rows'));
+    }
+}

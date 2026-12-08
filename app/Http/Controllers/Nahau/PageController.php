@@ -151,20 +151,30 @@ class PageController extends Controller
 
     public function write()
     {
-        return view('nahau.write');
+        return view('nahau.write', [
+            'writeIntro' => \App\Nahau\SiteContent::writeIntro(),
+            'publishCards' => \App\Nahau\SiteContent::whatWePublishCards(),
+            'stepsCards' => \App\Nahau\SiteContent::howItWorksCards(),
+        ]);
     }
 
     public function about()
     {
         return view('nahau.about', [
-            'team' => NahauTeam::where('visible', 1)->orderBy('sort')->get(),
+            'team' => NahauTeam::where('visible', 1)->orderBy('sort')->orderBy('id')->get(),
             'standards' => NahauPage::where('slug', 'editorial-standards')->first(),
+            'missionVision' => \App\Nahau\SiteContent::missionVision(),
+            'standForCards' => \App\Nahau\SiteContent::standForCards(),
+            'editorialStandards' => \App\Nahau\SiteContent::editorialStandards(),
+            'contact' => \App\Nahau\SiteContent::contact(),
         ]);
     }
 
     public function contact()
     {
-        return view('nahau.contact');
+        return view('nahau.contact', [
+            'contact' => \App\Nahau\SiteContent::contact(),
+        ]);
     }
 
     public function policy(string $page)
@@ -173,7 +183,19 @@ class PageController extends Controller
         if (! auth('web')->check()) {
             $q->where('visible', 1);
         }
-        $p = $q->firstOrFail();
+        $p = $q->first();
+        if (! $p && $page === 'editorial-standards') {
+            $es = \App\Nahau\SiteContent::editorialStandards();
+            $p = new NahauPage([
+                'slug' => 'editorial-standards',
+                'title_en' => $es['title'],
+                'title_sw' => $es['title'],
+                'body_en' => $es['full_body_en'],
+                'body_sw' => $es['full_body_sw'] ?: $es['full_body_en'],
+                'visible' => true,
+            ]);
+        }
+        abort_unless($p, 404);
 
         return view('nahau.policy', compact('p'));
     }

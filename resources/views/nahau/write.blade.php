@@ -3,27 +3,30 @@
 @section('nx_desc'){{ __('Your story could find its home here.') }}@endsection
 @section('nx')
 @php
-    $kinds = [['fiction','Short stories, flash fiction and serialised chapters set in African places and lives.'],['relationships','Personal essays, interviews and stories about love, family, friendship and community.'],['jobs-careers','Working-life stories, career changes, business journeys and lessons from setbacks.'],['african-heroes','Researched profiles and community hero nominations, with sources for factual claims.']];
-    $steps = [['Submit','Send your piece using the form below.'],['Editorial review','We check quality, relevance, originality and, where it applies, factual accuracy.'],['Develop together','If selected, an editor works with you on revisions.'],['Publish','You agree the publication terms and your story goes live with your byline.']];
+    $intro = $writeIntro ?? \App\Nahau\SiteContent::writeIntro();
+    $kinds = $publishCards ?? \App\Nahau\SiteContent::whatWePublishCards();
+    $steps = $stepsCards ?? \App\Nahau\SiteContent::howItWorksCards();
     $pre = request('section');
     $ok = session('nahau_ok');
 @endphp
 <div class="nx-grey"><div class="nx-wrap" style="padding-top:72px;padding-bottom:72px">
-    <p class="nx-eyebrow" style="color:var(--nx-red-text)">{{ __('Write for us') }}</p>
-    <h1 class="nx-h1" style="margin:16px 0 26px;max-width:860px">{{ __('Your story could find its home here.') }}</h1>
-    <p class="nx-lead" style="max-width:760px;margin-bottom:16px">{{ __('Do you have a short story, a personal experience, a working-life lesson, or the story of someone whose contribution deserves recognition? Nahau Africa welcomes original writing that brings African experiences and imagination to life.') }}</p>
-    <p class="nx-lead" style="max-width:760px;margin-bottom:28px">{{ __('We look for a clear voice, thoughtful storytelling, and respect for the people represented. You do not need to be an established author. You need a story worth sharing and the willingness to develop it with care.') }}</p>
-    <a class="nx-btn" href="#submit">{{ __('Send us your story') }}</a>
+    <p class="nx-eyebrow" style="color:var(--nx-red-text)">{{ __($intro['eyebrow']) }}</p>
+    <h1 class="nx-h1" style="margin:16px 0 26px;max-width:860px">{{ __($intro['headline']) }}</h1>
+    <p class="nx-lead" style="max-width:760px;margin-bottom:16px">{{ __($intro['paragraph_1']) }}</p>
+    @if(!empty($intro['paragraph_2']))
+        <p class="nx-lead" style="max-width:760px;margin-bottom:28px">{{ __($intro['paragraph_2']) }}</p>
+    @endif
+    <a class="nx-btn" href="#submit">{{ __($intro['cta_label']) }}</a>
 </div></div>
 
 <div class="nx-sec nx-sec--sm"><div class="nx-wrap">
     <h2 class="nx-h2">{{ __('What we publish') }}</h2>
-    <div class="nx-grid nx-grid--4">@foreach($kinds as [$k,$d])<div class="nx-tile"><h3>{{ nsection($k,'name') }}</h3><p>{{ __($d) }}</p><span class="nx-meta" style="margin-top:auto;padding-top:6px">{{ __('Length') }}: [{{ __('word count') }}]</span></div>@endforeach</div>
+    <div class="nx-grid nx-grid--4">@foreach($kinds as $card)<div class="nx-tile"><h3>{{ __($card['title'] ?? '') }}</h3><p>{{ __($card['content'] ?? '') }}</p>@if(!empty($card['length']))<span class="nx-meta" style="margin-top:auto;padding-top:6px">{{ __('Length') }}: {{ __($card['length']) }}</span>@endif</div>@endforeach</div>
 </div></div>
 
 <div class="nx-sec nx-sec--sm" style="padding-top:0"><div class="nx-wrap">
     <h2 class="nx-h2">{{ __('How it works') }}</h2>
-    <div class="nx-grid nx-grid--4">@foreach($steps as $i=>[$n,$d])<div class="nx-step"><span class="n">{{ $i+1 }}</span><h3>{{ __($n) }}</h3><p style="color:#4A4A4A">{{ __($d) }}</p></div>@endforeach</div>
+    <div class="nx-grid nx-grid--4">@foreach($steps as $i => $step)<div class="nx-step"><span class="n">{{ $i+1 }}</span><h3>{{ __($step['title'] ?? '') }}</h3><p style="color:#4A4A4A">{{ __($step['content'] ?? '') }}</p></div>@endforeach</div>
 </div></div>
 
 <div class="nx-sec nx-sec--sm" style="padding-top:0"><div class="nx-wrap"><div class="nx-grid nx-grid--3">

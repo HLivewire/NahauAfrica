@@ -19,11 +19,12 @@
 
      public function hasRole($role)
      {
-         if ($this->roles && $this->roles->contains('slug', $role)) {
-             return true;
+         $assigned = $this->roles;
+         if ($assigned && $assigned->isNotEmpty()) {
+             return $assigned->contains('slug', $role);
          }
 
-         // Fallback for legacy users whose user_type has not been migrated into users_roles
+         // Fallback ONLY for legacy users whose user_type has not been migrated into users_roles
          if (isset($this->user_type)) {
              $ut = (int) $this->user_type;
              if (in_array($role, ['super-admin', 'admin'], true) && ($ut === 4 || $ut === 3 || $ut === 1)) {

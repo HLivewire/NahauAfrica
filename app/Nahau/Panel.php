@@ -64,10 +64,22 @@ class Panel
         return self::letter($u) === 'A';
     }
 
+    public static function isSectionEditor(?User $u = null): bool
+    {
+        return self::letter($u) === 'S';
+    }
+
+    public static function homeRoute(?User $u = null): string
+    {
+        return self::isSectionEditor($u)
+            ? route('sectioneditor.dashboard')
+            : route('admin.dashboard');
+    }
+
     /** Which roles may open a Nahau resource screen. */
     public const RES = [
-        'authors' => 'AESW', 'series' => 'AESW', 'heroes' => 'AE', 'carousel' => 'AE', 'opportunities' => 'AE', 'submissions' => 'AESW',
-        'messages' => 'AEW', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AE', 'team' => 'AE', 'stories' => 'AESTW', 'story' => 'AESTW',
+        'authors' => 'AEW', 'series' => 'AEW', 'heroes' => 'AE', 'carousel' => 'AE', 'opportunities' => 'AES', 'submissions' => 'AEW',
+        'messages' => 'AEW', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AES', 'team' => 'AES', 'stories' => 'AETW', 'story' => 'AETW',
     ];
 
     public static function canRes(string $res, ?User $u = null): bool
@@ -80,8 +92,29 @@ class Panel
     /** Menu: [icon, label, [children]] or [icon, label, url, letters]. Child: [label, url, letters, key]. */
     public static function nav(): array
     {
-        $n = fn ($r) => route('admin.nahau.index', $r);
         $l = self::letter();
+
+        // Dedicated Section Editor workspace under /sectioneditor/* (NO story creation)
+        if ($l === 'S') {
+            return [
+                ['section' => 'Home'],
+                ['icon' => 'home', 'label' => 'Dashboard', 'url' => route('sectioneditor.dashboard'), 'key' => 'se-dashboard'],
+                ['section' => 'Jobs'],
+                ['icon' => 'briefcase', 'label' => 'Opportunities', 'url' => route('sectioneditor.opportunities.index'), 'key' => 'se-opportunities'],
+                ['section' => 'Site'],
+                ['icon' => 'globe', 'label' => 'Site', 'kids' => [
+                    ['Policy pages', route('sectioneditor.pages.index'), 'S', 'se-pages'],
+                    ['Our Team', route('sectioneditor.team.index'), 'S', 'se-team'],
+                    ['Contact Us', route('sectioneditor.contact.edit'), 'S', 'se-contact'],
+                    ['Mission & Vision', route('sectioneditor.mission.edit'), 'S', 'se-mission'],
+                    ['What We Stand For', route('sectioneditor.standfor.index'), 'S', 'se-standfor'],
+                    ['Editorial Standards', route('sectioneditor.standards.edit'), 'S', 'se-standards'],
+                    ['Write for Us', route('sectioneditor.write.index'), 'S', 'se-write'],
+                ], 'badge' => null],
+            ];
+        }
+
+        $n = fn ($r) => route('admin.nahau.index', $r);
         $badge = fn ($m, $w) => $m::where($w[0], $w[1])->count();
         $new = \App\Models\NahauSubmission::where('status', 'new')->count()
             + \App\Models\NahauMessage::where('status', 'new')->count()
@@ -89,19 +122,19 @@ class Panel
 
         $tree = [
             ['s' => 'Home'],
-            ['home', 'Dashboard', route('admin.dashboard'), 'AESTWC', 'dashboard'],
+            ['home', 'Dashboard', route('admin.dashboard'), 'AETWC', 'dashboard'],
             ['s' => 'Content'],
             ['file', 'Stories', [
-                ['Hadithi zote', route('admin.stories'), 'AESTWC', 'news'],
+                ['Hadithi zote', route('admin.stories'), 'AETWC', 'news'],
             ]],
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],
             ], \App\Models\NahauSlide::expiring()->count()],
-            ['user', 'Authors', $n('authors'), 'AES', 'authors'],
+            ['user', 'Authors', $n('authors'), 'AE', 'authors'],
             ['briefcase', 'Opportunities', $n('opportunities'), 'AE', 'opportunities'],
             ['s' => 'Inbox'],
             ['inbox', 'Inbox', [
-                ['Submissions za hadithi', $n('submissions'), 'AESW', 'submissions'],
+                ['Submissions za hadithi', $n('submissions'), 'AEW', 'submissions'],
                 ['Ujumbe', $n('messages'), 'AEW', 'messages'],
                 ['Maombi ya fursa', $n('opportunity-submissions'), 'AE', 'opportunity-submissions'],
                 ['Maoni ya wasomaji', $n('reviews'), 'AE', 'reviews'],

@@ -16,7 +16,7 @@ class AuthController extends Controller
     {
         // One sign-in for everybody: the site's own login drawer (the "Get Started" button).
         if (auth()->check()) {
-            return redirect()->route('admin.dashboard');
+            return redirect(\App\Nahau\Panel::homeRoute());
         }
         return redirect('/')->with('nahau_panel', 'login');
     }
@@ -31,7 +31,7 @@ class AuthController extends Controller
             Auth::guard('web')->login($u);
             $request->session()->regenerate();
             $this->setSuccess('User login Successfully !');
-            return redirect()->intended(route('admin.dashboard'));
+            return redirect()->intended(\App\Nahau\Panel::homeRoute($u));
         } else {
             \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: '.$request->email, null, 'web');
             $this->setError('Invalid Email or Password !');

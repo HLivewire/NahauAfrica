@@ -25,7 +25,7 @@ class SigninController extends Controller
             if ($returnUrl && ! in_array($returnPath, ['', '/', '/en', '/sw'], true)) {
                 return redirect($returnUrl);
             }
-            return redirect()->intended(route('admin.dashboard'));
+            return redirect()->intended(\App\Nahau\Panel::homeRoute($staff));
         }
 
         $credentials = ['email' => $email, 'password' => $password];

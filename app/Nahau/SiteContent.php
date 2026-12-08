@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Nahau;
+
+use App\Models\NahauPage;
+use App\Models\NahauSiteSection;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/**
+ * Structured CMS content for public About Us, Write for Us, Contact Us,
+ * Mission & Vision, What We Stand For, and Editorial Standards sections.
+ * Managed by the Section Editor (/sectioneditor).
+ */
+class SiteContent
+{
+    private static ?array $cache = null;
+
+    public static function clearCache(): void
+    {
+        self::$cache = null;
+    }
+
+    private static function loadAll(): array
+    {
+        if (self::$cache !== null) {
+            return self::$cache;
+        }
+        if (! Schema::hasTable('nahau_site_sections')) {
+            return self::$cache = [];
+        }
+
+        return self::$cache = NahauSiteSection::all()
+            ->keyBy('key')
+            ->map(fn ($row) => is_array($row->data) ? $row->data : [])
+            ->all();
+    }
+
+    public static function get(string $key, array $default = []): array
+    {
+        $all = self::loadAll();
+
+        return array_key_exists($key, $all) ? $all[$key] : $default;
+    }
+
+    public static function record(string $key): ?NahauSiteSection
+    {
+        if (! Schema::hasTable('nahau_site_sections')) {
+            return null;
+        }
+
+        return NahauSiteSection::where('key', $key)->first();
+    }
+
+    public static function put(string $key, array $data, ?int $userId = null): NahauSiteSection
+    {
+        $row = NahauSiteSection::updateOrCreate(
+            ['key' => $key],
+            [
+                'data' => $data,
+                'updated_by' => $userId ?? auth()->id(),
+            ]
+        );
+        self::clearCache();
+
+        return $row;
+    }
+
+    /* ------------------------------------------------------------------
+     * 1. Contact Us (rendered inside About Us #contact and /contact)
+     * ------------------------------------------------------------------ */
+    public static function contact(): array
+    {
+        $defaults = [
+            'title' => 'Contact us',
+            'description' => 'Enquiries, corrections, partnership proposals and reader feedback. We read every message.',
+            'email' => config('nahau.contact_email', 'hello@nahauafrica.com'),
+            'location' => config('nahau.city', 'Dar es Salaam') . ', Tanzania',
+            'phone' => '',
+        ];
+
+        $saved = self::get('contact_us', []);
+
+        return array_merge($defaults, array_filter($saved, fn ($v) => $v !== null && $v !== ''));
+    }
+
+    /* ------------------------------------------------------------------
+     * 2. Our Mission & Vision (rendered inside About Us)
+     * ------------------------------------------------------------------ */
+    public static function missionVision(): array
+    {
+        $defaults = [
+            'vision_title' => 'Vision',
+            'vision_text' => 'To become a trusted home for African stories, connecting people across generations, communities, and borders.',
+            'mission_title' => 'Mission',
+            'mission_text' => 'To publish compelling stories that entertain, preserve lived experiences, celebrate African voices, and inspire meaningful conversation.',
+        ];
+
+        $saved = self::get('mission_vision', []);
+
+        return array_merge($defaults, array_filter($saved, fn ($v) => $v !== null && $v !== ''));
+    }
+
+    /* ------------------------------------------------------------------
+     * 3. What We Stand For cards (rendered inside About Us)
+     * ------------------------------------------------------------------ */
+    public static function defaultStandForCards(): array
+    {
+        return [
+            ['id' => 'authenticity', 'title' => 'Authenticity', 'content' => 'Present African experiences with honesty, depth, and cultural understanding.'],
+            ['id' => 'creativity', 'title' => 'Creativity', 'content' => 'Encourage original voices, fresh ideas, and engaging storytelling.'],
+            ['id' => 'dignity', 'title' => 'Dignity', 'content' => 'Treat the people and communities represented in our stories with respect.'],
+            ['id' => 'diversity', 'title' => 'Diversity', 'content' => 'Welcome different cultures, languages, generations, and perspectives without presenting Africa as a single experience.'],
+            ['id' => 'integrity', 'title' => 'Integrity', 'content' => 'Distinguish fiction from factual reporting, verify factual claims, and respect intellectual property.'],
+            ['id' => 'connection', 'title' => 'Connection', 'content' => 'Use stories to build understanding between people whose lives may appear different.'],
+        ];
+    }
+
+    public static function standForCards(): array
+    {
+        $saved = self::get('stand_for_cards', []);
+        if (! empty($saved['cards']) && is_array($saved['cards'])) {
+            return array_values($saved['cards']);
+        }
+
+        return self::defaultStandForCards();
+    }
+
+    /* ------------------------------------------------------------------
+     * 4. Editorial Standards (About Us #standards + /editorial-standards)
+     * ------------------------------------------------------------------ */
+    public static function editorialStandards(): array
+    {
+        $defaultPoints = [
+            'Fiction, personal experience, opinion and researched biography are always clearly labelled.',
+            'Factual claims are verified, and historical accounts acknowledge uncertainty or differing interpretations.',
+            'Personal accounts and images are published only with permission; identities are protected where needed.',
+            'Extra care is taken with stories involving children or sensitive experiences.',
+            'Sponsored content and commercial relationships are always disclosed.',
+            'Errors are corrected openly through an accessible corrections process.',
+        ];
+
+        $defaults = [
+            'title' => 'Editorial standards',
+            'intro' => 'Reader trust is central to Nahau Africa. Every story is labelled as Fiction, Personal experience, Opinion or Researched biography, so you always know what you are reading.',
+            'points' => $defaultPoints,
+            'full_body_en' => '<p>Reader trust is central to Nahau Africa. Every story is clearly labelled so you always know whether you are reading Fiction, Personal experience, Opinion, or Researched biography.</p><ul><li>' . implode('</li><li>', $defaultPoints) . '</li></ul>',
+            'full_body_sw' => '',
+        ];
+
+        $saved = self::get('editorial_standards', []);
+        $page = Schema::hasTable('nahau_pages') ? NahauPage::where('slug', 'editorial-standards')->first() : null;
+
+        $merged = [
+            'title' => ! empty($saved['title']) ? $saved['title'] : ($page?->title_en ?: $defaults['title']),
+            'intro' => ! empty($saved['intro']) ? $saved['intro'] : $defaults['intro'],
+            'points' => (isset($saved['points']) && is_array($saved['points']) && count($saved['points']) > 0)
+                ? array_values(array_filter(array_map('trim', $saved['points']), fn ($p) => $p !== ''))
+                : $defaults['points'],
+            'full_body_en' => ! empty($saved['full_body_en']) ? $saved['full_body_en'] : ($page?->body_en ?: $defaults['full_body_en']),
+            'full_body_sw' => ! empty($saved['full_body_sw']) ? $saved['full_body_sw'] : ($page?->body_sw ?: ''),
+        ];
+
+        return $merged;
+    }
+
+    /* ------------------------------------------------------------------
+     * 5. Write for Us — Intro Section (before "Send us your story" button)
+     * ------------------------------------------------------------------ */
+    public static function writeIntro(): array
+    {
+        $defaults = [
+            'eyebrow' => 'Write for us',
+            'headline' => 'Your story could find its home here.',
+            'paragraph_1' => 'Do you have a short story, a personal experience, a working-life lesson, or the story of someone whose contribution deserves recognition? Nahau Africa welcomes original writing that brings African experiences and imagination to life.',
+            'paragraph_2' => 'We look for a clear voice, thoughtful storytelling, and respect for the people represented. You do not need to be an established author. You need a story worth sharing and the willingness to develop it with care.',
+            'cta_label' => 'Send us your story',
+        ];
+
+        $saved = self::get('write_for_us_intro', []);
+
+        return array_merge($defaults, array_filter($saved, fn ($v) => $v !== null && $v !== ''));
+    }
+
+    /* ------------------------------------------------------------------
+     * 6. Write for Us — "What we publish" Cards
+     * ------------------------------------------------------------------ */
+    public static function defaultWhatWePublishCards(): array
+    {
+        return [
+            ['id' => 'fiction', 'title' => 'Fiction', 'content' => 'Short stories, flash fiction and serialised chapters set in African places and lives.', 'length' => '800–3,500 words'],
+            ['id' => 'relationships', 'title' => 'Relationships', 'content' => 'Personal essays, interviews and stories about love, family, friendship and community.', 'length' => '700–2,000 words'],
+            ['id' => 'jobs-careers', 'title' => 'Jobs', 'content' => 'Working-life stories, career changes, business journeys and lessons from setbacks.', 'length' => '600–1,800 words'],
+            ['id' => 'african-heroes', 'title' => 'African Heroes', 'content' => 'Researched profiles and community hero nominations, with sources for factual claims.', 'length' => '900–2,500 words'],
+        ];
+    }
+
+    public static function whatWePublishCards(): array
+    {
+        $saved = self::get('write_what_we_publish', []);
+        if (! empty($saved['cards']) && is_array($saved['cards'])) {
+            return array_values($saved['cards']);
+        }
+
+        return self::defaultWhatWePublishCards();
+    }
+
+    /* ------------------------------------------------------------------
+     * 7. Write for Us — "How it works" Cards
+     * ------------------------------------------------------------------ */
+    public static function defaultHowItWorksCards(): array
+    {
+        return [
+            ['id' => 'step-submit', 'title' => 'Submit', 'content' => 'Send your piece using the form below.'],
+            ['id' => 'step-review', 'title' => 'Editorial review', 'content' => 'We check quality, relevance, originality and, where it applies, factual accuracy.'],
+            ['id' => 'step-develop', 'title' => 'Develop together', 'content' => 'If selected, an editor works with you on revisions.'],
+            ['id' => 'step-publish', 'title' => 'Publish', 'content' => 'You agree the publication terms and your story goes live with your byline.'],
+        ];
+    }
+
+    public static function howItWorksCards(): array
+    {
+        $saved = self::get('write_how_it_works', []);
+        if (! empty($saved['cards']) && is_array($saved['cards'])) {
+            return array_values($saved['cards']);
+        }
+
+        return self::defaultHowItWorksCards();
+    }
+
+    public static function newCardId(string $title): string
+    {
+        return (Str::slug($title) ?: 'card') . '-' . Str::lower(Str::random(5));
+    }
+}

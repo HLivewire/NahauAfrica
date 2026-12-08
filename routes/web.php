@@ -117,6 +117,57 @@ Route::get('/logout',[AuthController::class,'maanLogout'])->name('logout');
 Route::get('/invitation/accept/{token}', [\App\Http\Controllers\Auth\InvitationController::class, 'acceptForm'])->name('invitation.accept');
 Route::post('/invitation/accept/{token}', [\App\Http\Controllers\Auth\InvitationController::class, 'acceptStore'])->middleware('throttle:10,1')->name('invitation.accept.store');
 
+// Section Editor dedicated workspace (/sectioneditor/*) — NO story creation
+Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-editor,super-admin,admin'])->name('sectioneditor.')->controller(\App\Http\Controllers\SectionEditor\SectionEditorController::class)->group(function () {
+    Route::get('/', 'dashboard')->name('dashboard');
+    Route::get('/dashboard', 'dashboard');
+
+    // Policy pages (Privacy notice, Terms of use, Copyright, etc.)
+    Route::get('pages', 'pagesIndex')->name('pages.index');
+    Route::get('pages/create', 'pagesCreate')->name('pages.create');
+    Route::post('pages', 'pagesStore')->name('pages.store');
+    Route::get('pages/{id}/edit', 'pagesEdit')->whereNumber('id')->name('pages.edit');
+    Route::put('pages/{id}', 'pagesUpdate')->whereNumber('id')->name('pages.update');
+    Route::delete('pages/{id}', 'pagesDestroy')->whereNumber('id')->name('pages.destroy');
+
+    // Our Team (add, edit, delete)
+    Route::get('team', 'teamIndex')->name('team.index');
+    Route::post('team', 'teamStore')->name('team.store');
+    Route::put('team/{id}', 'teamUpdate')->whereNumber('id')->name('team.update');
+    Route::delete('team/{id}', 'teamDestroy')->whereNumber('id')->name('team.destroy');
+
+    // Contact Us (inside About Us section & /contact)
+    Route::get('contact', 'contactEdit')->name('contact.edit');
+    Route::put('contact', 'contactUpdate')->name('contact.update');
+
+    // Our Mission & Vision (inside About Us section)
+    Route::get('mission-vision', 'missionVisionEdit')->name('mission.edit');
+    Route::put('mission-vision', 'missionVisionUpdate')->name('mission.update');
+
+    // What We Stand For cards (inside About Us section)
+    Route::get('what-we-stand-for', 'standForIndex')->name('standfor.index');
+    Route::post('what-we-stand-for', 'standForStore')->name('standfor.store');
+    Route::put('what-we-stand-for/{cardId}', 'standForUpdate')->name('standfor.update');
+    Route::delete('what-we-stand-for/{cardId}', 'standForDestroy')->name('standfor.destroy');
+
+    // Editorial Standards (About Us #standards & /editorial-standards)
+    Route::get('editorial-standards', 'editorialStandardsEdit')->name('standards.edit');
+    Route::put('editorial-standards', 'editorialStandardsUpdate')->name('standards.update');
+
+    // Write for Us (Intro Banner, What We Publish cards, How It Works cards)
+    Route::get('write-for-us', 'writeForUsIndex')->name('write.index');
+    Route::put('write-for-us/intro', 'writeIntroUpdate')->name('write.intro.update');
+    Route::post('write-for-us/publish-cards', 'whatWePublishStore')->name('write.publish.store');
+    Route::put('write-for-us/publish-cards/{cardId}', 'whatWePublishUpdate')->name('write.publish.update');
+    Route::delete('write-for-us/publish-cards/{cardId}', 'whatWePublishDestroy')->name('write.publish.destroy');
+    Route::post('write-for-us/steps', 'howItWorksStore')->name('write.steps.store');
+    Route::put('write-for-us/steps/{cardId}', 'howItWorksUpdate')->name('write.steps.update');
+    Route::delete('write-for-us/steps/{cardId}', 'howItWorksDestroy')->name('write.steps.destroy');
+
+    // Opportunities (overview ready for next job-creation phase)
+    Route::get('opportunities', 'opportunitiesIndex')->name('opportunities.index');
+});
+
 // Route admin all
 Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group(function (){
     Route::get('/lang/{lang}', function (\Illuminate\Http\Request $r, string $lang) {
@@ -149,7 +200,7 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
         Route::get('{log}', 'show')->whereNumber('log')->name('.show');
     });
 
-    Route::prefix('stories')->name('stories')->middleware('role:super-admin,admin,editor,section-editor,translator,contributor,reporter')->group(function () {
+    Route::prefix('stories')->name('stories')->middleware('role:super-admin,admin,editor,translator,contributor,reporter')->group(function () {
         Route::controller(\App\Http\Controllers\Admin\StoriesAdminController::class)->group(function () {
             Route::get('/', 'index');
             Route::get('create', 'create')->name('.create');

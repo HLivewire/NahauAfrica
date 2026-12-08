@@ -107,23 +107,9 @@ class PanelController extends Controller
             ]);
         }
 
-        // 3. Section Editor Dashboard ([S])
+        // 3. Section Editor Dashboard ([S]) — dedicated /sectioneditor workspace
         if ($role === 'S') {
-            $sectionStories = News::query()
-                ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
-                ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
-                ->select('news.*', 'newscategories.name as section_name')
-                ->latest('news.date')
-                ->take(15)
-                ->get();
-            $sectionSubmissions = \App\Models\NahauSubmission::latest()->take(10)->get();
-
-            return view('nahau-admin.dashboard', [
-                'role' => 'S',
-                'u' => $u,
-                'sectionStories' => $sectionStories,
-                'sectionSubmissions' => $sectionSubmissions,
-            ]);
+            return redirect()->route('sectioneditor.dashboard');
         }
 
         // 4. Translator Dashboard ([T])
