@@ -16,18 +16,17 @@ class NahauChapterTranslation extends Model
         'published_at' => 'datetime',
     ];
 
-    /** Supported translation languages across Nahau Africa. */
-    public const LANGUAGES = [
-        'en' => ['code' => 'en', 'name' => 'English', 'native' => 'English', 'tts' => 'en', 'audio' => true],
-        'sw' => ['code' => 'sw', 'name' => 'Kiswahili', 'native' => 'Kiswahili', 'tts' => 'sw', 'audio' => true],
-        'fr' => ['code' => 'fr', 'name' => 'French', 'native' => 'Français', 'tts' => 'fr', 'audio' => false],
-        'ar' => ['code' => 'ar', 'name' => 'Arabic', 'native' => 'العربية', 'tts' => 'ar', 'audio' => false],
-        'pt' => ['code' => 'pt', 'name' => 'Portuguese', 'native' => 'Português', 'tts' => 'pt', 'audio' => false],
-    ];
+    /** Default built-in languages (dynamic registry lives in NahauLanguage). */
+    public const LANGUAGES = NahauLanguage::DEFAULTS;
+
+    public static function allLanguages(): array
+    {
+        return NahauLanguage::allMap();
+    }
 
     public static function languageLabel(string $code): string
     {
-        return self::LANGUAGES[$code]['name'] ?? strtoupper($code);
+        return NahauLanguage::label($code);
     }
 
     public function chapter()

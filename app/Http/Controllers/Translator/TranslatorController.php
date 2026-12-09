@@ -5,22 +5,27 @@ namespace App\Http\Controllers\Translator;
 use App\Http\Controllers\Controller;
 use App\Models\NahauChapterAudio;
 use App\Models\NahauChapterTranslation;
+use App\Models\NahauLanguage;
+use App\Models\NahauStoryMeta;
 use App\Models\News;
 use App\Nahau\Audit;
 use App\Nahau\ChapterAudioGenerator;
+use App\Nahau\ChapterImagePreserver;
 use App\Nahau\Stories;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
  * Dedicated Translator workspace (/translator/*):
- * - Translation progress & language coverage graphs
+ * - Translation progress & dynamic language coverage graphs (default Swahili + English, plus custom added languages)
  * - My Stories -> All Stories worklist (Fiction, Relationships, African Heroes)
- * - Per-chapter side-by-side translation editor (draft / publish)
- * - Per-chapter AI/TTS audio generator (Kiswahili / English), live test player & publish
+ * - Per-chapter responsive side-by-side translation editor (draft / publish)
+ * - Per-chapter AI/TTS audio generator (parallel fast batches), custom audio upload,
+ *   "Link & Sync Audio with Chapter Text" word-highlight alignment, live test & publish.
  */
 class TranslatorController extends Controller
 {
@@ -30,12 +35,11 @@ class TranslatorController extends Controller
         'african-heroes' => 'African Heroes',
     ];
 
-    /**
-     * Build deduplicated book/story catalog across Fiction, Relationships, and African Heroes,
-     * enriched with each chapter's translations and audio records.
-     */
+    /** Build deduplicated book/story catalog across Fiction, Relationships, and African Heroes. */
     protected function storyCatalog(): Collection
     {
+        $langMap = NahauLanguage::allMap();
+
         $rows = DB::table('news')
             ->join('newssubcategories as sc', 'sc.id', '=', 'news.subcategory_id')
             ->join('newscategories as c', 'c.id', '=', 'sc.category_id')
@@ -78,7 +82,6 @@ class TranslatorController extends Controller
             ? NahauChapterAudio::whereIn('news_id', $allChapterIds)->get()->groupBy('news_id')
             : collect();
 
-        // Also respect legacy translation_of rows if any exist
         $legacyByOriginal = DB::table('nahau_story_meta as tm')
             ->join('news as tn', 'tn.id', '=', 'tm.news_id')
             ->whereIn('tm.translation_of', $allChapterIds)
@@ -91,7 +94,7 @@ class TranslatorController extends Controller
             $groupKey = $row->series_id ? ('series:' . $row->series_id) : ('news:' . $row->id);
             if (! isset($grouped[$groupKey])) {
                 $origLang = strtolower((string) ($row->series_language ?: $row->meta_language ?: 'en'));
-                if (! isset(NahauChapterTranslation::LANGUAGES[$origLang])) {
+                if (! isset($langMap[$origLang])) {
                     $origLang = 'en';
                 }
                 $cover = $row->series_cover ? media_url($row->series_cover) : nimage($row);
@@ -158,7 +161,6 @@ class TranslatorController extends Controller
             ];
         }
 
-        // Normalize chapter order & pick canonical first chapter as book_id
         return collect($grouped)->map(function (array $book) {
             usort($book['chapters'], fn ($a, $b) => ($a['chapter_no'] <=> $b['chapter_no']) ?: ($a['id'] <=> $b['id']));
             if (! empty($book['chapters'])) {
@@ -176,11 +178,12 @@ class TranslatorController extends Controller
         })->values();
     }
 
-    /** GET /translator — Translator Dashboard with translation & language graphs. */
+    /** GET /translator — Translator Dashboard with live graphs & dynamic language management. */
     public function dashboard()
     {
         $u = auth()->user();
         $catalog = $this->storyCatalog();
+        $langMap = NahauLanguage::allMap();
 
         $totalStories = $catalog->count();
         $translatedStories = $catalog->where('has_translation', true)->count();
@@ -200,7 +203,6 @@ class TranslatorController extends Controller
             ? NahauChapterAudio::where('status', 'draft')->count()
             : 0;
 
-        // Section breakdown for grouped chart (Fiction, Relationships, African Heroes)
         $sectionLabels = [];
         $sectionTranslated = [];
         $sectionUntranslated = [];
@@ -213,10 +215,10 @@ class TranslatorController extends Controller
             $sectionUntranslated[] = $un;
         }
 
-        // Language list for translation + bar chart data
+        // Dynamic Language List & Graph Data (tracks Swahili, English, plus every translator-added language!)
         $languageRows = [];
         $langChartRows = [];
-        foreach (NahauChapterTranslation::LANGUAGES as $code => $meta) {
+        foreach ($langMap as $code => $meta) {
             $origCount = $catalog->where('orig_lang', $code)->count();
             $pubChapCount = Schema::hasTable('nahau_chapter_translations')
                 ? NahauChapterTranslation::where('language', $code)->where('status', 'published')->count()
@@ -235,6 +237,7 @@ class TranslatorController extends Controller
                 'name' => $meta['name'],
                 'native' => $meta['native'],
                 'audio_supported' => (bool) $meta['audio'],
+                'is_default' => (bool) ($meta['is_default'] ?? false),
                 'original_stories' => $origCount,
                 'translated_stories' => $translatedBooksCount,
                 'needs_translation' => $needsTranslationCount,
@@ -242,7 +245,7 @@ class TranslatorController extends Controller
                 'draft_chapters' => $draftChapCount,
                 'published_audios' => $audioCount,
             ];
-            $langChartRows[] = [$meta['name'], $origCount + $translatedBooksCount];
+            $langChartRows[] = [$meta['name'] . ' (' . strtoupper($code) . ')', $origCount + $translatedBooksCount];
         }
 
         $statusDonut = [
@@ -256,6 +259,11 @@ class TranslatorController extends Controller
                 ->take(6)
                 ->get()
             : collect();
+
+        $availablePresets = array_values(array_filter(
+            NahauLanguage::PRESETS,
+            fn ($p) => ! isset($langMap[$p['code']])
+        ));
 
         return view('translator.dashboard', compact(
             'u',
@@ -273,20 +281,98 @@ class TranslatorController extends Controller
             'statusDonut',
             'languageRows',
             'langChartRows',
-            'recentTranslations'
+            'recentTranslations',
+            'availablePresets'
         ));
+    }
+
+    /** POST /translator/languages — Add a new translation language tracked across dashboard graphs & reader. */
+    public function storeLanguage(Request $r)
+    {
+        $data = $r->validate([
+            'name' => 'required|string|max:80',
+            'native_name' => 'nullable|string|max:80',
+            'code' => ['required', 'string', 'min:2', 'max:10', 'regex:/^[a-zA-Z]{2,5}(-[a-zA-Z]{2,4})?$/'],
+            'audio_supported' => 'nullable|boolean',
+        ], [
+            'code.regex' => 'Language code must be 2–5 letters (e.g. fr, ar, pt, zu, am).',
+        ]);
+
+        $code = strtolower(trim($data['code']));
+        if (NahauLanguage::where('code', $code)->exists()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This language (' . strtoupper($code) . ') is already in your translation list.',
+            ], 422);
+        }
+
+        $lang = NahauLanguage::create([
+            'code' => $code,
+            'name' => trim($data['name']),
+            'native_name' => trim((string) ($data['native_name'] ?: $data['name'])),
+            'tts_code' => $code,
+            'audio_supported' => $r->boolean('audio_supported', true),
+            'is_default' => false,
+            'created_by' => auth()->id(),
+        ]);
+
+        Audit::log('language_added', $lang, 'Added translation language: ' . $lang->name . ' (' . strtoupper($lang->code) . ')');
+
+        return response()->json([
+            'ok' => true,
+            'message' => $lang->name . ' (' . strtoupper($lang->code) . ') added! It is now tracked in your dashboard graph and ready for translating.',
+            'language' => [
+                'code' => $lang->code,
+                'name' => $lang->name,
+                'native' => $lang->native_name,
+                'audio' => (bool) $lang->audio_supported,
+            ],
+        ], 201);
+    }
+
+    /** DELETE /translator/languages/{code} — Remove a custom added language (default Swahili/English protected). */
+    public function destroyLanguage(string $code)
+    {
+        $code = strtolower(trim($code));
+        $lang = NahauLanguage::where('code', $code)->firstOrFail();
+
+        if ($lang->is_default || in_array($lang->code, ['sw', 'en'], true)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Kiswahili and English are default languages and cannot be removed.',
+            ], 422);
+        }
+
+        $usedCount = NahauChapterTranslation::where('language', $code)->count()
+            + NahauChapterAudio::where('language', $code)->count();
+        if ($usedCount > 0) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Cannot remove {$lang->name} because it already has {$usedCount} saved translation/audio item(s).",
+            ], 422);
+        }
+
+        $name = $lang->name;
+        $lang->delete();
+        Audit::log('language_removed', null, "Removed custom translation language: {$name} (" . strtoupper($code) . ')');
+
+        return response()->json([
+            'ok' => true,
+            'message' => "{$name} removed from language list.",
+        ]);
     }
 
     /** GET /translator/stories — My Stories -> All Stories worklist. */
     public function storiesIndex(Request $r)
     {
         $catalog = $this->storyCatalog();
+        $langMap = NahauLanguage::allMap();
         $q = trim((string) $r->query('q', ''));
         $section = (string) $r->query('section', 'all');
         $status = (string) $r->query('status', 'all');
         $langFilter = strtolower(trim((string) $r->query('lang', '')));
 
-        $filtered = $catalog->filter(function (array $book) use ($q, $section, $status, $langFilter) {
+        $filtered = $catalog->filter(function (array $book) use ($q, $section, $status, $langFilter, $langMap) {
             if ($section !== 'all' && $section !== '' && $book['section'] !== $section) {
                 return false;
             }
@@ -296,7 +382,7 @@ class TranslatorController extends Controller
             if ($status === 'untranslated' && $book['has_translation']) {
                 return false;
             }
-            if ($langFilter !== '' && isset(NahauChapterTranslation::LANGUAGES[$langFilter])) {
+            if ($langFilter !== '' && isset($langMap[$langFilter])) {
                 if ($book['orig_lang'] === $langFilter) {
                     return false;
                 }
@@ -317,7 +403,7 @@ class TranslatorController extends Controller
             'translatedAll' => $catalog->where('has_translation', true)->count(),
             'untranslatedAll' => $catalog->where('has_translation', false)->count(),
             'sections' => self::SECTIONS,
-            'languages' => NahauChapterTranslation::LANGUAGES,
+            'languages' => $langMap,
             'filters' => [
                 'q' => $q,
                 'section' => $section,
@@ -327,11 +413,12 @@ class TranslatorController extends Controller
         ]);
     }
 
-    /** GET /translator/stories/{news} — Per-chapter Translation & Audio Studio. */
+    /** GET /translator/stories/{news} — Per-chapter Responsive Translation & Audio Studio. */
     public function storyShow(Request $r, int $news)
     {
         $story = Stories::query(false)->where('news.id', $news)->firstOrFail();
         $series = $story->series_id ? \App\Models\NahauSeries::find($story->series_id) : null;
+        $langMap = NahauLanguage::allMap();
 
         $chapters = $series
             ? Stories::query(false)->where('m.series_id', $series->id)->reorder('m.chapter_no')->orderBy('news.id')->get()
@@ -360,33 +447,38 @@ class TranslatorController extends Controller
 
         $audioMap = [];
         foreach ($audios as $au) {
+            $cues = $au->cues();
             $audioMap[$au->news_id][$au->language] = [
                 'id' => $au->id,
                 'language' => $au->language,
                 'url' => $au->url() . '?v=' . ($au->updated_at?->timestamp ?? time()),
                 'duration' => (float) $au->duration_seconds,
                 'status' => $au->status,
-                'cues' => $au->cues(),
+                'synced' => count($cues) > 0,
+                'cues' => $cues,
                 'updated_at' => $au->updated_at?->format('M j, Y H:i'),
             ];
         }
 
         $origLang = strtolower((string) ($activeChapter->language ?: ($series?->language ?: 'en')));
-        if (! isset(NahauChapterTranslation::LANGUAGES[$origLang])) {
+        if (! isset($langMap[$origLang])) {
             $origLang = 'en';
         }
 
         $requestedLang = strtolower(trim((string) $r->query('lang', '')));
-        $defaultTargetLang = ($requestedLang !== '' && isset(NahauChapterTranslation::LANGUAGES[$requestedLang]) && $requestedLang !== $origLang)
+        $targetChoices = array_values(array_diff(array_keys($langMap), [$origLang]));
+        $defaultTargetLang = ($requestedLang !== '' && isset($langMap[$requestedLang]) && $requestedLang !== $origLang)
             ? $requestedLang
-            : ($origLang === 'sw' ? 'en' : 'sw');
+            : ($targetChoices[0] ?? ($origLang === 'sw' ? 'en' : 'sw'));
 
         $bookTitle = $series ? $series->titleFor() : $story->title;
         $cover = ($series && $series->cover) ? media_url($series->cover) : nimage($story);
         $sectionName = self::SECTIONS[$story->section ?? 'fiction'] ?? ucfirst((string) ($story->section ?? 'Story'));
 
-        $activeTranslations = $transMap[$activeChapter->id] ?? [];
-        $activeAudios = $audioMap[$activeChapter->id] ?? [];
+        $availablePresets = array_values(array_filter(
+            NahauLanguage::PRESETS,
+            fn ($p) => ! isset($langMap[$p['code']])
+        ));
 
         return view('translator.studio', [
             'bookTitle' => $bookTitle,
@@ -398,21 +490,51 @@ class TranslatorController extends Controller
             'activeChapter' => $activeChapter,
             'origLang' => $origLang,
             'defaultTargetLang' => $defaultTargetLang,
-            'languages' => NahauChapterTranslation::LANGUAGES,
-            'audioLanguages' => NahauChapterAudio::AUDIO_LANGUAGES,
+            'languages' => $langMap,
+            'audioLanguages' => NahauLanguage::audioMap(),
+            'availablePresets' => $availablePresets,
+            'origImagesCount' => ChapterImagePreserver::countImages((string) $activeChapter->description),
             'transMap' => $transMap,
             'audioMap' => $audioMap,
-            'activeTranslations' => $activeTranslations,
-            'activeAudios' => $activeAudios,
+            'activeTranslations' => $transMap[$activeChapter->id] ?? [],
+            'activeAudios' => $audioMap[$activeChapter->id] ?? [],
         ]);
     }
 
-    /** POST /translator/chapters/{news}/translation — Save draft, publish, or unpublish a chapter translation. */
+    /** Fast primary-key lookup for a chapter + its language (avoids multi-table catalog joins on AJAX clicks). */
+    protected function fastChapterLookup(int $newsId): array
+    {
+        $chapter = News::findOrFail($newsId);
+        $meta = NahauStoryMeta::where('news_id', $newsId)->first();
+        $origLang = strtolower((string) ($meta?->language ?: 'en'));
+        if (! isset(NahauLanguage::allMap()[$origLang])) {
+            $origLang = 'en';
+        }
+
+        return [$chapter, $origLang];
+    }
+
+    /** Resolve the HTML text of a chapter in the requested language (original or saved translation). */
+    protected function resolveChapterHtmlForLanguage(News $chapter, string $origLang, string $lang): ?string
+    {
+        if ($lang === $origLang) {
+            return (string) $chapter->description;
+        }
+
+        $tr = NahauChapterTranslation::where('news_id', $chapter->id)->where('language', $lang)->first();
+        if (! $tr || trim(strip_tags((string) $tr->description)) === '') {
+            return null;
+        }
+
+        return (string) $tr->description;
+    }
+
+    /** POST /translator/chapters/{news}/translation — Fast save draft / publish preserving original chapter images. */
     public function saveTranslation(Request $r, int $news)
     {
-        $chapter = Stories::query(false)->where('news.id', $news)->firstOrFail();
+        [$chapter, $origLang] = $this->fastChapterLookup($news);
 
-        $allowedLangs = array_keys(NahauChapterTranslation::LANGUAGES);
+        $allowedLangs = array_keys(NahauLanguage::allMap());
         $data = $r->validate([
             'language' => ['required', 'string', 'in:' . implode(',', $allowedLangs)],
             'title' => 'required|string|max:255',
@@ -420,7 +542,6 @@ class TranslatorController extends Controller
             'action' => 'required|in:draft,publish,unpublish',
         ]);
 
-        $origLang = strtolower((string) ($chapter->language ?: 'en'));
         if ($data['language'] === $origLang) {
             return response()->json([
                 'ok' => false,
@@ -428,7 +549,6 @@ class TranslatorController extends Controller
             ], 422);
         }
 
-        // Convert plain text paragraphs cleanly to <p> HTML if raw text was entered
         $desc = trim($data['description']);
         if (! preg_match('/<(p|div|h[1-6]|blockquote|figure|ul|ol)\b/i', $desc)) {
             $paras = preg_split('/\R{2,}|\R/', $desc) ?: [];
@@ -441,6 +561,9 @@ class TranslatorController extends Controller
             }
             $desc = implode("\n", $htmlParts);
         }
+
+        // Preserve all original chapter images in their exact relative positions
+        $desc = ChapterImagePreserver::mergeOriginalImages((string) $chapter->description, $desc);
 
         $status = $data['action'] === 'publish' ? 'published' : 'draft';
         $translation = NahauChapterTranslation::updateOrCreate(
@@ -455,20 +578,16 @@ class TranslatorController extends Controller
             ]
         );
 
-        $langName = NahauChapterTranslation::languageLabel($data['language']);
-        Audit::log(
-            'translation_' . $status,
-            $translation,
-            ($status === 'published' ? 'Published' : 'Saved draft') . " {$langName} translation for chapter: {$chapter->title}"
-        );
+        $langName = NahauLanguage::label($data['language']);
+        $imgCount = ChapterImagePreserver::countImages($desc);
 
         return response()->json([
             'ok' => true,
             'message' => $status === 'published'
-                ? "{$langName} translation published! Readers can now choose {$langName} in Reading Settings."
+                ? "{$langName} translation published!" . ($imgCount ? " ({$imgCount} chapter image" . ($imgCount === 1 ? '' : 's') . ' preserved)' : '')
                 : ($data['action'] === 'unpublish'
-                    ? "{$langName} translation unpublished (moved to Draft)."
-                    : "{$langName} translation saved as Draft."),
+                    ? "{$langName} translation moved to Draft."
+                    : "{$langName} draft saved!"),
             'translation' => [
                 'id' => $translation->id,
                 'language' => $translation->language,
@@ -481,37 +600,37 @@ class TranslatorController extends Controller
         ]);
     }
 
-    /** POST /translator/chapters/{news}/audio/generate — Generate playable MP3 + word cues for a chapter language. */
+    /** POST /translator/chapters/{news}/audio/generate — Fast parallel MP3 generation + auto word cues. */
     public function generateAudio(Request $r, int $news)
     {
-        $chapter = Stories::query(false)->where('news.id', $news)->firstOrFail();
+        @set_time_limit(300);
 
-        $allowedAudioLangs = array_keys(NahauChapterAudio::AUDIO_LANGUAGES);
+        [$chapter, $origLang] = $this->fastChapterLookup($news);
+
+        $allowedAudioLangs = array_keys(NahauLanguage::allMap());
         $data = $r->validate([
             'language' => ['required', 'string', 'in:' . implode(',', $allowedAudioLangs)],
         ]);
 
         $lang = $data['language'];
-        $origLang = strtolower((string) ($chapter->language ?: 'en'));
+        $sourceHtml = $this->resolveChapterHtmlForLanguage($chapter, $origLang, $lang);
+        if ($sourceHtml === null) {
+            $langName = NahauLanguage::label($lang);
 
-        // Pick source chapter text matching the chosen audio language
-        if ($lang === $origLang) {
-            $sourceHtml = (string) $chapter->description;
-        } else {
-            $tr = NahauChapterTranslation::where('news_id', $chapter->id)->where('language', $lang)->first();
-            if (! $tr || trim(strip_tags((string) $tr->description)) === '') {
-                $langName = NahauChapterTranslation::languageLabel($lang);
+            return response()->json([
+                'ok' => false,
+                'message' => "Please write and save the {$langName} translation for this chapter first before generating {$langName} audio.",
+            ], 422);
+        }
 
-                return response()->json([
-                    'ok' => false,
-                    'message' => "Please write and save the {$langName} translation for this chapter first before generating {$langName} audio.",
-                ], 422);
-            }
-            $sourceHtml = (string) $tr->description;
+        // Release PHP session lock immediately so parallel requests never stall behind TTS synthesis
+        $userId = auth()->id();
+        if (session()->isStarted()) {
+            session()->save();
         }
 
         try {
-            $audio = ChapterAudioGenerator::generate($chapter->id, $lang, $sourceHtml, auth()->id());
+            $audio = ChapterAudioGenerator::generate($chapter->id, $lang, $sourceHtml, $userId);
         } catch (\Throwable $e) {
             return response()->json([
                 'ok' => false,
@@ -519,32 +638,188 @@ class TranslatorController extends Controller
             ], 422);
         }
 
-        $langName = NahauChapterAudio::AUDIO_LANGUAGES[$lang] ?? strtoupper($lang);
-        Audit::log('chapter_audio_generated', $audio, "Generated {$langName} audio for chapter: {$chapter->title}");
+        $langName = NahauLanguage::label($lang);
+        $cues = $audio->cues();
 
         return response()->json([
             'ok' => true,
-            'message' => "{$langName} audio generated! Play and test it below before publishing.",
+            'message' => "{$langName} audio ready (" . count($cues) . ' words synced)! Play to test before publishing.',
             'audio' => [
                 'id' => $audio->id,
                 'language' => $audio->language,
                 'url' => $audio->url() . '?v=' . ($audio->updated_at?->timestamp ?? time()),
                 'duration' => (float) $audio->duration_seconds,
                 'status' => $audio->status,
-                'cues' => $audio->cues(),
+                'synced' => count($cues) > 0,
+                'cues' => $cues,
                 'updated_at' => $audio->updated_at?->format('M j, Y H:i'),
             ],
         ]);
     }
 
-    /** POST /translator/chapters/{news}/audio/publish — Publish or unpublish generated chapter audio. */
+    /** POST /translator/chapters/{news}/audio/upload — Upload custom recorded narration for a chapter. */
+    public function uploadAudio(Request $r, int $news)
+    {
+        [$chapter] = $this->fastChapterLookup($news);
+
+        $allowedLangs = array_keys(NahauLanguage::allMap());
+        $data = $r->validate([
+            'language' => ['required', 'string', 'in:' . implode(',', $allowedLangs)],
+            'audio_file' => 'required|file|mimes:mp3,wav,m4a,ogg,aac,webm,mpga|max:30720',
+            'duration_seconds' => 'nullable|numeric|min:0|max:36000',
+        ]);
+
+        $lang = $data['language'];
+        $file = $r->file('audio_file');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'mp3');
+        if (! in_array($ext, ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'webm'], true)) {
+            $ext = 'mp3';
+        }
+
+        $relDir = 'uploads/audio/nahau';
+        $absDir = public_path($relDir);
+        if (! File::isDirectory($absDir)) {
+            File::makeDirectory($absDir, 0755, true);
+        }
+
+        $fileName = 'ch_' . $chapter->id . '_' . $lang . '_upload_' . time() . '.' . $ext;
+        $file->move($absDir, $fileName);
+        $relPath = $relDir . '/' . $fileName;
+
+        $dur = (float) ($data['duration_seconds'] ?? 0);
+        if ($dur <= 0.1) {
+            $dur = ChapterAudioGenerator::detectFileDuration(public_path($relPath));
+        }
+
+        $existing = NahauChapterAudio::where('news_id', $chapter->id)->where('language', $lang)->first();
+        $oldPath = $existing?->audio_path;
+
+        $record = NahauChapterAudio::updateOrCreate(
+            ['news_id' => $chapter->id, 'language' => $lang],
+            [
+                'audio_path' => $relPath,
+                'duration_seconds' => round($dur, 2),
+                'cues_json' => json_encode([]),
+                'source_hash' => null,
+                'status' => 'draft',
+                'published_at' => null,
+                'generated_by' => auth()->id(),
+            ]
+        );
+
+        if ($oldPath && $oldPath !== $relPath && str_starts_with($oldPath, 'uploads/audio/nahau/')) {
+            $oldAbs = public_path($oldPath);
+            if (File::exists($oldAbs)) {
+                @File::delete($oldAbs);
+            }
+        }
+
+        $langName = NahauLanguage::label($lang);
+
+        return response()->json([
+            'ok' => true,
+            'message' => "{$langName} audio uploaded! Now click 'Link & Sync Audio with Chapter Text' to align word highlights.",
+            'audio' => [
+                'id' => $record->id,
+                'language' => $record->language,
+                'url' => $record->url() . '?v=' . ($record->updated_at?->timestamp ?? time()),
+                'duration' => (float) $record->duration_seconds,
+                'status' => $record->status,
+                'synced' => false,
+                'cues' => [],
+                'updated_at' => $record->updated_at?->format('M j, Y H:i'),
+            ],
+        ]);
+    }
+
+    /** POST /translator/chapters/{news}/audio/sync — Fast word-level alignment of audio with chapter text. */
+    public function syncAudio(Request $r, int $news)
+    {
+        [$chapter, $origLang] = $this->fastChapterLookup($news);
+
+        $allowedLangs = array_keys(NahauLanguage::allMap());
+        $data = $r->validate([
+            'language' => ['required', 'string', 'in:' . implode(',', $allowedLangs)],
+            'duration_seconds' => 'nullable|numeric|min:0.2|max:36000',
+            'lead_in_seconds' => 'nullable|numeric|min:0|max:300',
+            'lead_out_seconds' => 'nullable|numeric|min:0|max:300',
+            'anchors' => 'nullable|array|max:200',
+            'anchors.*.word_idx' => 'required_with:anchors|integer|min:0',
+            'anchors.*.time_sec' => 'required_with:anchors|numeric|min:0',
+        ]);
+
+        $lang = $data['language'];
+        $audio = NahauChapterAudio::where('news_id', $chapter->id)->where('language', $lang)->first();
+        if (! $audio) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Please upload or generate an audio file for this language first.',
+            ], 422);
+        }
+
+        $sourceHtml = $this->resolveChapterHtmlForLanguage($chapter, $origLang, $lang);
+        if ($sourceHtml === null) {
+            $langName = NahauLanguage::label($lang);
+
+            return response()->json([
+                'ok' => false,
+                'message' => "No {$langName} chapter text found to sync with. Save the {$langName} translation first.",
+            ], 422);
+        }
+
+        $words = ChapterAudioGenerator::extractWords($sourceHtml);
+        if (empty($words)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This chapter has no readable words to synchronize.',
+            ], 422);
+        }
+
+        $duration = (float) ($data['duration_seconds'] ?? $audio->duration_seconds);
+        if ($duration <= 0.2) {
+            $duration = ChapterAudioGenerator::detectFileDuration(public_path($audio->audio_path));
+        }
+        if ($duration <= 0.2) {
+            $duration = max(2.0, round(count($words) * 0.42, 2));
+        }
+
+        $cues = ChapterAudioGenerator::buildCuesForDuration(
+            $words,
+            $duration,
+            (float) ($data['lead_in_seconds'] ?? 0),
+            (float) ($data['lead_out_seconds'] ?? 0),
+            $data['anchors'] ?? []
+        );
+
+        $audio->duration_seconds = round($duration, 2);
+        $audio->cues_json = json_encode($cues, JSON_UNESCAPED_UNICODE);
+        $audio->source_hash = hash('sha256', implode(' ', $words));
+        $audio->save();
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Audio linked & synced with ' . count($cues) . ' words! Press Play to test highlighting.',
+            'audio' => [
+                'id' => $audio->id,
+                'language' => $audio->language,
+                'url' => $audio->url() . '?v=' . ($audio->updated_at?->timestamp ?? time()),
+                'duration' => (float) $audio->duration_seconds,
+                'status' => $audio->status,
+                'synced' => true,
+                'cues' => $cues,
+                'updated_at' => $audio->updated_at?->format('M j, Y H:i'),
+            ],
+        ]);
+    }
+
+    /** POST /translator/chapters/{news}/audio/publish — Fast publish / unpublish chapter audio. */
     public function publishAudio(Request $r, int $news)
     {
-        $chapter = Stories::query(false)->where('news.id', $news)->firstOrFail();
+        [$chapter] = $this->fastChapterLookup($news);
 
-        $allowedAudioLangs = array_keys(NahauChapterAudio::AUDIO_LANGUAGES);
+        $allowedLangs = array_keys(NahauLanguage::allMap());
         $data = $r->validate([
-            'language' => ['required', 'string', 'in:' . implode(',', $allowedAudioLangs)],
+            'language' => ['required', 'string', 'in:' . implode(',', $allowedLangs)],
             'publish' => 'required|boolean',
         ]);
 
@@ -555,7 +830,7 @@ class TranslatorController extends Controller
         if (! $audio) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Generate audio for this language first before publishing.',
+                'message' => 'Generate or upload audio for this language first before publishing.',
             ], 422);
         }
 
@@ -564,17 +839,13 @@ class TranslatorController extends Controller
         $audio->published_at = $isPublish ? now() : null;
         $audio->save();
 
-        $langName = NahauChapterAudio::AUDIO_LANGUAGES[$audio->language] ?? strtoupper($audio->language);
-        Audit::log(
-            $isPublish ? 'chapter_audio_published' : 'chapter_audio_unpublished',
-            $audio,
-            ($isPublish ? 'Published' : 'Unpublished') . " {$langName} audio for chapter: {$chapter->title}"
-        );
+        $langName = NahauLanguage::label($audio->language);
+        $cues = $audio->cues();
 
         return response()->json([
             'ok' => true,
             'message' => $isPublish
-                ? "{$langName} audio published! Readers will now see the audio player under chapter stats."
+                ? "{$langName} audio published! Readers now see the synced audio player under chapter stats."
                 : "{$langName} audio unpublished (saved as Draft).",
             'audio' => [
                 'id' => $audio->id,
@@ -582,7 +853,8 @@ class TranslatorController extends Controller
                 'url' => $audio->url() . '?v=' . ($audio->updated_at?->timestamp ?? time()),
                 'duration' => (float) $audio->duration_seconds,
                 'status' => $audio->status,
-                'cues' => $audio->cues(),
+                'synced' => count($cues) > 0,
+                'cues' => $cues,
                 'updated_at' => $audio->updated_at?->format('M j, Y H:i'),
             ],
         ]);

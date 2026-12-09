@@ -211,8 +211,9 @@ class StoryController extends Controller
         }
 
         // Published chapter translations (appear in Reading Settings language picker) & published chapter audios
+        $langMap = \App\Models\NahauLanguage::allMap();
         $origLang = strtolower((string) ($story->language ?: ($series?->language ?: 'en')));
-        if (! isset(\App\Models\NahauChapterTranslation::LANGUAGES[$origLang])) {
+        if (! isset($langMap[$origLang])) {
             $origLang = 'en';
         }
         $formatBodyHtml = static function (string $raw): string {
@@ -246,11 +247,15 @@ class StoryController extends Controller
                 ->get();
             foreach ($pubTranslations as $pt) {
                 $code = strtolower((string) $pt->language);
+                $mergedTranslatedHtml = \App\Nahau\ChapterImagePreserver::mergeOriginalImages(
+                    (string) $story->description,
+                    $formatBodyHtml((string) $pt->description)
+                );
                 $availableLanguages[$code] = [
                     'code' => $code,
                     'name' => \App\Models\NahauChapterTranslation::languageLabel($code),
                     'title' => (string) $pt->title,
-                    'html' => $formatBodyHtml((string) $pt->description),
+                    'html' => nclean($mergedTranslatedHtml),
                     'is_original' => false,
                 ];
             }

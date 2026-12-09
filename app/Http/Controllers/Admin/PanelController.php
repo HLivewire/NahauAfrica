@@ -321,25 +321,63 @@ class PanelController extends Controller
         $inviteUrl = route('invitation.accept', ['token' => $token]);
 
         $mailSent = false;
+        $mailError = null;
         try {
+            @set_time_limit(60);
             \Illuminate\Support\Facades\Mail::to($u->email)->send(
                 new \App\Mail\UserInvitationMail($u, $inviteUrl, $roleLabel)
             );
             $mailSent = true;
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Invitation email sending failed: ' . $e->getMessage());
+            $mailError = $e->getMessage();
+            \Illuminate\Support\Facades\Log::warning('Invitation email sending failed: ' . $mailError, ['email' => $u->email]);
         }
 
         $msgText = $mailSent
-            ? "Invitation email has been sent to {$data['email']} for the role of {$roleLabel}.\nThe recipient will open the link in their email to create a secure password and sign in."
-            : "User added as {$roleLabel}.\nInvitation link:\n{$inviteUrl}";
+            ? "Invitation email has been sent to {$data['email']} for the role of {$roleLabel}.\nThe recipient will open the link in Gmail (Android/iOS or Web) to create a secure password and sign in."
+            : "User added as {$roleLabel}, but Gmail delivery failed ({$mailError}).\nYou can click Resend or share this invitation link:\n{$inviteUrl}";
 
         return response()->json([
-            'message' => 'Invitation Sent!',
+            'message' => $mailSent ? 'Invitation Sent!' : 'User Created (Email Pending)',
             'text' => $msgText,
+            'mail_sent' => $mailSent,
             'invite_url' => $inviteUrl,
             'stay' => false,
         ]);
+    }
+
+    /** Resend Gmail invitation email to a pending staff member. */
+    public function userResendInvite(User $user)
+    {
+        $token = $user->invitation_token ?: Str::random(64);
+        $user->forceFill([
+            'invitation_token' => $token,
+            'invitation_sent_at' => now(),
+        ])->save();
+
+        $roleLabel = Panel::roleName($user);
+        $inviteUrl = route('invitation.accept', ['token' => $token]);
+
+        try {
+            @set_time_limit(60);
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                new \App\Mail\UserInvitationMail($user, $inviteUrl, $roleLabel)
+            );
+
+            return response()->json([
+                'message' => 'Invitation Re-sent!',
+                'text' => "A fresh Gmail invitation has been sent to {$user->email}.",
+                'mail_sent' => true,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Invitation resend failed: ' . $e->getMessage(), ['email' => $user->email]);
+
+            return response()->json([
+                'message' => 'Email delivery failed: ' . $e->getMessage(),
+                'mail_sent' => false,
+                'invite_url' => $inviteUrl,
+            ], 500);
+        }
     }
 
     public function userEdit(Request $r, User $user)

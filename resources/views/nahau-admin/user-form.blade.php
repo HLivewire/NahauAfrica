@@ -15,7 +15,6 @@
       @foreach($roles as $k => $v)<option value="{{ $k }}" @selected($cur === $k)>{{ $v }}</option>@endforeach</select>
     <span class="err" data-err="role"></span></div>
   @if($edit)<label class="ck"><input type="checkbox" name="is_active" value="1" @checked($row->is_active)> Akaunti iko hai (anaweza kuingia)</label>@endif
-  <p class="note">Administrator ndiye pekee anayeweza kualika watumiaji na kuwapangia role. Administrator wa mwisho hawezi kushushwa wala kufutwa.@unless($edit) Mtumiaji mpya atapokea barua pepe ya mwaliko yenye kiungo salama cha kuweka nenosiri lake imara kabla ya kuingia kwenye dashboard yake.@endunless</p>
 </div>
 <div class="mf"><div class="sp"></div><button class="btn" type="submit">{{ $edit ? 'Hifadhi' : 'Tuma Mwaliko' }}</button></div>
 </form>

@@ -9,5 +9,4 @@ To accept your invitation and create your password, open this link:
 
 This invitation link is valid for 7 days. If you were not expecting this invitation, you can safely ignore this email.
 
-Nahau Africa
-Our Stories. Our Voices.
+© {{ date('Y') }} Nahau Africa.

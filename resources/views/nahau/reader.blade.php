@@ -1096,8 +1096,12 @@ document.addEventListener('DOMContentLoaded', function() {
             if (cues.length && wordSpans.length) {
                 const cueTotal = Number(cues[cues.length - 1].e || 0);
                 const scale = (dur > 0 && cueTotal > 0) ? (cueTotal / dur) : 1;
-                const idx = findCueIndex(t * scale);
-                const spanIdx = Math.min(idx, wordSpans.length - 1);
+                // Gentle perceptual lag offset (-0.14s) keeps highlight dead-on with spoken voice (never runs ahead)
+                const effectiveT = Math.max(0, (t - 0.14) * scale);
+                const idx = findCueIndex(effectiveT);
+                const spanIdx = cues.length === wordSpans.length
+                    ? idx
+                    : Math.min(wordSpans.length - 1, Math.max(0, Math.round(idx * (wordSpans.length - 1) / Math.max(1, cues.length - 1))));
 
                 if (spanIdx !== activeWordIdx) {
                     if (activeWordIdx >= 0 && wordSpans[activeWordIdx]) {

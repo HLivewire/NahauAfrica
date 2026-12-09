@@ -17,11 +17,16 @@ class NahauChapterAudio extends Model
         'published_at' => 'datetime',
     ];
 
-    /** Languages supported for chapter audio generation. */
+    /** Default audio languages (dynamic registry lives in NahauLanguage::audioMap()). */
     public const AUDIO_LANGUAGES = [
         'sw' => 'Kiswahili',
         'en' => 'English',
     ];
+
+    public static function audioLanguages(): array
+    {
+        return NahauLanguage::audioMap();
+    }
 
     public function chapter()
     {

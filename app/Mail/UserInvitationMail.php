@@ -24,18 +24,21 @@ class UserInvitationMail extends Mailable
 
     public function build()
     {
-        $subject = 'Invitation to Join Nahau Africa: ' . $this->roleName;
-        $fromAddress = config('mail.from.address', 'habari@nahau.africa');
+        $subject = 'Invitation to Join Nahau Africa — ' . $this->roleName;
+        $fromAddress = config('mail.from.address') ?: config('mail.mailers.smtp.username') ?: 'habari@nahau.africa';
         $fromName = config('mail.from.name', 'Nahau Africa');
+        $logoPath = public_path('uploads/images/logo/broadcast_logo_footer.png');
 
         return $this->subject($subject)
             ->from($fromAddress, $fromName)
+            ->replyTo($fromAddress, $fromName)
             ->view('mail.user-invitation')
             ->text('mail.user-invitation-text')
             ->with([
                 'user' => $this->user,
                 'inviteUrl' => $this->inviteUrl,
                 'roleName' => $this->roleName,
+                'logoPath' => is_file($logoPath) ? $logoPath : null,
             ]);
     }
 }

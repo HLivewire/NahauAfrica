@@ -177,8 +177,12 @@ Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,s
     Route::get('/dashboard', 'dashboard');
     Route::get('/stories', 'storiesIndex')->name('stories.index');
     Route::get('/stories/{news}', 'storyShow')->whereNumber('news')->name('stories.show');
+    Route::post('/languages', 'storeLanguage')->name('languages.store');
+    Route::delete('/languages/{code}', 'destroyLanguage')->name('languages.destroy');
     Route::post('/chapters/{news}/translation', 'saveTranslation')->whereNumber('news')->name('chapters.translation.save');
     Route::post('/chapters/{news}/audio/generate', 'generateAudio')->whereNumber('news')->name('chapters.audio.generate');
+    Route::post('/chapters/{news}/audio/upload', 'uploadAudio')->whereNumber('news')->name('chapters.audio.upload');
+    Route::post('/chapters/{news}/audio/sync', 'syncAudio')->whereNumber('news')->name('chapters.audio.sync');
     Route::post('/chapters/{news}/audio/publish', 'publishAudio')->whereNumber('news')->name('chapters.audio.publish');
 });
 
@@ -203,6 +207,7 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
             Route::post('users', 'userStore')->name('users.store');
             Route::get('users/{user}/edit', 'userEdit')->name('users.edit');
             Route::put('users/{user}', 'userUpdate')->name('users.update');
+            Route::post('users/{user}/resend-invite', 'userResendInvite')->name('users.resend');
             Route::delete('users/{user}', 'userDestroy')->name('users.destroy');
         });
     });

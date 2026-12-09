@@ -25,7 +25,6 @@
         <div class="f">
             <label for="invRole">Role</label>
             <input id="invRole" name="role" type="text" value="Contributor (Author)" readonly aria-readonly="true" tabindex="-1" style="background:var(--hov);color:var(--mut);cursor:not-allowed;font-weight:700">
-            <small>An invitation email will be sent so the Contributor can set their password and sign in.</small>
         </div>
     </div>
     <div class="mf">
