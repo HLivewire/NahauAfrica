@@ -48,7 +48,7 @@ class CloudCheck extends Command
 
         // 3. Object Storage Bucket / Media Disk check
         $defaultDisk = (string) config('filesystems.default');
-        $mediaDiskName = (string) config('filesystems.media_disk', 'media');
+        $mediaDiskName = media_disk_name();
         $diskCfg = (array) config("filesystems.disks.{$mediaDiskName}", []);
         $driver = (string) ($diskCfg['driver'] ?? 'unknown');
         $bucket = (string) ($diskCfg['bucket'] ?? '(local)');

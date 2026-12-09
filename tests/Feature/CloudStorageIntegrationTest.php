@@ -81,6 +81,7 @@ class CloudStorageIntegrationTest extends TestCase
     public function test_generated_and_uploaded_chapter_audio_store_and_delete_on_s3_cloud_bucket(): void
     {
         Storage::fake('s3');
+        Config::set('filesystems.disks.s3.bucket', 'test-nahau-bucket');
         Config::set('filesystems.media_disk', 's3');
 
         [$translator, $chapter] = $this->makeTranslatorAndChapter();
@@ -127,5 +128,30 @@ class CloudStorageIntegrationTest extends TestCase
             ->expectsOutputToContain('[OK] Cache store')
             ->expectsOutputToContain('write/read/delete succeeded')
             ->assertExitCode(0);
+    }
+
+    public function test_media_disk_resolves_laravel_cloud_injected_public_s3_disk_even_when_media_disk_env_is_s3_with_null_bucket(): void
+    {
+        // Reproduces Laravel Cloud CloudBootstrapper injecting 'public' as S3 while MEDIA_DISK=s3 has null bucket
+        Config::set('filesystems.media_disk', 's3');
+        Config::set('filesystems.default', 'public');
+        Config::set('filesystems.disks.s3.bucket', null);
+        Config::set('filesystems.disks.public', [
+            'driver' => 's3',
+            'key' => 'test-key',
+            'secret' => 'test-secret',
+            'bucket' => 'fls-test-bucket',
+            'url' => 'https://fls-test.laravel.cloud',
+            'endpoint' => 'https://account.r2.cloudflarestorage.com',
+            'region' => 'auto',
+            'use_path_style_endpoint' => false,
+        ]);
+
+        $this->assertSame('public', media_disk_name());
+
+        // When no S3 disk has a bucket (local dev), falls back safely to 'media'
+        Config::set('filesystems.disks.public', ['driver' => 'local', 'root' => storage_path('app/public')]);
+        Config::set('filesystems.default', 'local');
+        $this->assertSame('media', media_disk_name());
     }
 }

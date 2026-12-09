@@ -39,9 +39,9 @@ class MediaSync extends Command
 
     public function handle(): int
     {
-        $diskName = (string) config('filesystems.media_disk', 'media');
+        $diskName = media_disk_name();
         if ($diskName === 'media') {
-            $this->info('MEDIA_DISK is the local "media" disk — files are already in public/uploads. Attach your Laravel Cloud bucket (or set MEDIA_DISK=s3) first.');
+            $this->info('MEDIA_DISK is the local "media" disk (no cloud bucket attached) — files are already in public/uploads.');
 
             return self::SUCCESS;
         }

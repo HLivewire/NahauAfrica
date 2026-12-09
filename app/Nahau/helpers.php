@@ -90,7 +90,7 @@ if (! function_exists('nimage')) {
             return null;
         }
         // Local file that is missing: let the page show its placeholder instead of a broken image.
-        if (is_string($first) && ! preg_match('#^(https?:)?//#i', $first) && config('filesystems.media_disk', 'media') === 'media' && ! is_file(public_path(media_key($first)))) {
+        if (is_string($first) && ! preg_match('#^(https?:)?//#i', $first) && media_disk_name() === 'media' && ! is_file(public_path(media_key($first)))) {
             return null;
         }
         return media_url($first);

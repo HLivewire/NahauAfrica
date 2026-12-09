@@ -38,9 +38,38 @@ function media_key($path)
     }
     return $path;
 }
+function media_disk_name(): string
+{
+    $configured = (string) config('filesystems.media_disk', 'media');
+    $disks = (array) config('filesystems.disks', []);
+
+    // 1. If an explicit non-'media' disk is configured and valid (either non-s3 or s3 with a bucket), use it.
+    if ($configured !== '' && $configured !== 'media' && isset($disks[$configured])) {
+        $cfg = (array) $disks[$configured];
+        if (($cfg['driver'] ?? null) !== 's3' || ! empty($cfg['bucket'])) {
+            return $configured;
+        }
+    }
+
+    // 2. Check Laravel's default disk (Laravel Cloud's CloudBootstrapper sets filesystems.default to the attached bucket, e.g. 'public' or 's3').
+    $default = (string) config('filesystems.default', 'local');
+    if (isset($disks[$default]) && ($disks[$default]['driver'] ?? null) === 's3' && ! empty($disks[$default]['bucket'])) {
+        return $default;
+    }
+
+    // 3. Scan configured disks for any attached S3/R2 bucket with a valid bucket name.
+    foreach ($disks as $name => $cfg) {
+        if (is_array($cfg) && ($cfg['driver'] ?? null) === 's3' && ! empty($cfg['bucket'])) {
+            return (string) $name;
+        }
+    }
+
+    // 4. Local development fallback (public/uploads/...).
+    return 'media';
+}
 function media_disk()
 {
-    return Storage::disk(config('filesystems.media_disk', 'media'));
+    return Storage::disk(media_disk_name());
 }
 function media_url($path)
 {
@@ -51,7 +80,7 @@ function media_url($path)
         return $path;
     }
     $key = media_key($path);
-    if (config('filesystems.media_disk', 'media') === 'media') {
+    if (media_disk_name() === 'media') {
         return asset($key);
     }
     return media_disk()->url($key);
@@ -68,7 +97,7 @@ function media_delete($path)
     if ($key !== '' && media_disk()->exists($key)) {
         $deleted = (bool) media_disk()->delete($key);
     }
-    if ($key !== '' && config('filesystems.media_disk', 'media') !== 'media') {
+    if ($key !== '' && media_disk_name() !== 'media') {
         $local = public_path($key);
         if (is_file($local)) {
             @unlink($local);
