@@ -23,6 +23,38 @@
     </button>
 </div>
 
+<!-- Editorial Alerts from Editor-in-Chief (Hidden Story Reasons / Revisions / Approvals) -->
+@if(isset($editorialAlerts) && $editorialAlerts->isNotEmpty())
+<div class="card rise" style="margin-bottom:20px;border-left:4px solid var(--red)">
+    <div class="sechd" style="margin-bottom:10px">
+        <div>
+            <h4 style="color:var(--red)">Editorial Notifications ({{ $editorialAlerts->count() }})</h4>
+            <p class="sub-t">Messages from the Editor-in-Chief about your stories — review and update as needed.</p>
+        </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+        @foreach($editorialAlerts as $al)
+            @php
+                $editHref = $al->series_id
+                    ? route('admin.stories.studio.edit', ['id' => $al->series_id, 'tab' => 'contents'])
+                    : route('admin.stories.studio.mine');
+            @endphp
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--hov)">
+                <div style="flex:1;min-width:220px">
+                    <div style="font-weight:800;font-size:14px;color:var(--tx)">{{ $al->story_title }}</div>
+                    <div style="font-size:13px;color:var(--mut);margin-top:3px">{{ $al->reason }}</div>
+                    <small style="color:var(--mut2)">{{ $al->created_at?->diffForHumans() }}</small>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <a href="{{ $editHref }}" class="btn sm" style="background:var(--pri);color:#fff">Edit &amp; Fix Story</a>
+                    <form method="post" action="{{ route('admin.stories.alerts.dismiss', $al->id) }}">@csrf<button type="submit" class="btn sm sec">Dismiss</button></form>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
 <!-- Telemetry KPI Chips -->
 <div class="chips rise" style="margin-bottom:20px">
     <div class="chip2">

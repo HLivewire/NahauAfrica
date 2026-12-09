@@ -25,26 +25,35 @@ class Reads
                 return false;
             }
 
-            $sessionKey = 'nh_viewed_' . $newsId;
             $visitor = substr(hash('sha256', config('app.key').'|'.$r->ip().'|'.$r->userAgent()), 0, 32);
             $maanuserId = auth('maanuser')->id();
             $staffUserId = (! $maanuserId && auth('web')->check()) ? auth('web')->id() : null;
             $hasViewerUserCol = Schema::hasColumn('nahau_reads', 'viewer_user_id');
 
-            // Check if already viewed in current session
+            $sessionKey = $maanuserId
+                ? ('nh_viewed_' . $newsId . '_m_' . $maanuserId)
+                : ($staffUserId ? ('nh_viewed_' . $newsId . '_s_' . $staffUserId) : ('nh_viewed_' . $newsId . '_g'));
+
+            // Check if already viewed in current session by this identity
             if (session()->has($sessionKey)) {
                 return false;
             }
 
-            // Check if this visitor / authenticated user has already viewed this story in database
+            // Check if this exact authenticated user (or anonymous visitor) has already viewed this chapter
             $existsQuery = DB::table('nahau_reads')->where('news_id', $newsId);
             if ($maanuserId) {
                 $alreadyViewed = $existsQuery->where(function ($w) use ($maanuserId, $visitor) {
-                    $w->where('maanuser_id', $maanuserId)->orWhere('visitor', $visitor);
+                    $w->where('maanuser_id', $maanuserId)
+                        ->orWhere(function ($anon) use ($visitor) {
+                            $anon->where('visitor', $visitor)->whereNull('maanuser_id');
+                        });
                 })->exists();
             } elseif ($staffUserId && $hasViewerUserCol) {
                 $alreadyViewed = $existsQuery->where(function ($w) use ($staffUserId, $visitor) {
-                    $w->where('viewer_user_id', $staffUserId)->orWhere('visitor', $visitor);
+                    $w->where('viewer_user_id', $staffUserId)
+                        ->orWhere(function ($anon) use ($visitor) {
+                            $anon->where('visitor', $visitor)->whereNull('viewer_user_id')->whereNull('maanuser_id');
+                        });
                 })->exists();
             } else {
                 $alreadyViewed = $existsQuery->where('visitor', $visitor)->exists();

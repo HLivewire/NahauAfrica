@@ -45,8 +45,8 @@
             <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" alt="Nahau Africa">
         </a>
 
-        @if(!$isHero && ($series || $chapters->count() > 1))
-            {{-- Chapters Dropdown Selector for stories / novels (omitted for African Heroes) --}}
+        @if($chapters->count() > 0)
+            {{-- Clean Premium Chapters Dropdown right after the logo (works for Fiction, Relationships & African Heroes) --}}
             <div class="rd-novel-select" id="rd-chapters-trigger" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false" title="{{ $bookTitle }}">
                 <div class="rd-novel-meta">
                     <div class="rd-novel-title">
@@ -55,15 +55,10 @@
                             <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
                         </svg>
                     </div>
-                    <div class="rd-novel-author">{{ __('by') }} {{ $authorName }}</div>
                 </div>
             </div>
 
-            {{-- Dropdown Menu: Book Name at top, chapters below --}}
-            <div class="rd-chapters-dropdown" id="rd-chapters-dropdown" role="listbox" aria-label="{{ $bookTitle }}">
-                <div class="rd-cd-header">
-                    <span class="rd-cd-book-name" title="{{ $bookTitle }}">{{ $bookTitle }}</span>
-                </div>
+            <div class="rd-chapters-dropdown" id="rd-chapters-dropdown" role="listbox" aria-label="{{ __('Chapters') }}">
                 <div class="rd-cd-list">
                     @foreach($chapters as $c)
                         @php $isCurrent = ($c->id === $story->id); @endphp
@@ -189,15 +184,9 @@
             @endif
         </div>
 
-        <a href="{{ $author ? nroute('author', ['slug' => $author->slug]) : '#' }}" class="rd-aside-author">
+        <a href="{{ $author ? nroute('author', ['slug' => $author->slug]) : '#' }}" class="rd-aside-author" style="margin-bottom:16px">
             {{ __('by') }} {{ $authorName }}
         </a>
-
-        @if($author)
-            <button type="button" class="rd-aside-follow {{ $isFollowing ? 'is-following' : '' }}" id="btn-rd-follow" data-url="{{ route('account.follows.toggle', $author->id) }}" data-csrf="{{ csrf_token() }}">
-                <span id="txt-rd-follow">{{ $isFollowing ? __('Following') : __('+ Follow') }}</span>
-            </button>
-        @endif
 
         {{-- Premium FontAwesome Share Icons --}}
         <div class="rd-aside-shares">
@@ -234,19 +223,14 @@
         {{-- Chapter Title --}}
         <h1 class="rd-chapter-title" id="rd-chapter-title">{{ $activeLangData['title'] ?? $story->title }}</h1>
 
-        {{-- Telemetry Stats Line: Views, Votes, Comments --}}
+        {{-- Exact Per-Chapter Telemetry Stats Line: Views & Comments (no star icon) --}}
         <div class="rd-stats-row">
-            <span class="rd-stat-item" title="{{ __('Reads / Views') }}">
+            <span class="rd-stat-item" title="{{ __('Chapter views') }}">
                 <svg viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg>
                 <span>{{ $viewersFormatted }}</span>
             </span>
 
-            <span class="rd-stat-item" title="{{ __('Stars') }}">
-                <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>{{ $votesFormatted }}</span>
-            </span>
-
-            <span class="rd-stat-item" title="{{ __('Comments') }}">
+            <span class="rd-stat-item" title="{{ __('Chapter comments') }}">
                 <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span id="rd-header-comments-count">{{ $commentsFormatted }}</span>
             </span>
@@ -288,15 +272,22 @@
             {!! $activeLangData['html'] ?? '' !!}
         </article>
 
-        {{-- Bottom Action: Continue to Next Part --}}
+        {{-- Bottom Chapter Navigation: Previous + Next / Completed Story --}}
         <div class="rd-footer-cta">
+            @if($prev)
+                <a href="{{ nroute('read', ['slug' => $prev->slug]) }}" class="rd-btn-prev">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                    <span>{{ __('Previous chapter') }}</span>
+                </a>
+            @endif
             @if($next)
                 <a href="{{ nroute('read', ['slug' => $next->slug]) }}" class="rd-btn-continue">
-                    {{ __('Continue to next part') }} →
+                    <span>{{ __('Next chapter') }}</span>
+                    <i class="fas fa-arrow-right" aria-hidden="true"></i>
                 </a>
             @else
                 <a href="{{ nroute('home') }}" class="rd-btn-continue">
-                    {{ __('Completed this story · Explore more stories') }}
+                    <span>{{ __('Completed this story · Explore more stories') }}</span>
                 </a>
             @endif
         </div>
@@ -394,6 +385,21 @@
         </section>
         @endif
     </main>
+</div>
+
+{{-- Floating Mini Audio Control Dock (pause/resume anytime while scrolled down) --}}
+<div class="rd-au-float" id="rd-au-float" aria-hidden="true">
+    <button type="button" class="rd-au-float-play" id="rd-au-float-play" aria-label="{{ __('Play / Pause chapter audio') }}">
+        <i class="fas fa-pause" id="rd-au-float-icon" aria-hidden="true"></i>
+    </button>
+    <div class="rd-au-float-mid">
+        <span class="rd-au-float-time" id="rd-au-float-cur">0:00</span>
+        <input type="range" class="rd-au-scrub" id="rd-au-float-scrub" min="0" max="100" step="0.1" value="0" aria-label="{{ __('Audio progress') }}">
+        <span class="rd-au-float-time" id="rd-au-float-dur">0:00</span>
+    </div>
+    <button type="button" class="rd-au-float-jump" id="rd-au-float-jump" title="{{ __('Scroll to spoken word') }}">
+        <i class="fas fa-crosshairs" aria-hidden="true"></i>
+    </button>
 </div>
 
 {{-- Reading Settings Drawer --}}
@@ -529,34 +535,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // 2. Follow author toggle
-    const followBtn = document.getElementById('btn-rd-follow');
-    const followTxt = document.getElementById('txt-rd-follow');
-    if (followBtn) {
-        followBtn.addEventListener('click', function() {
-            const url = this.getAttribute('data-url');
-            fetch(url, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                }
-            })
-            .then(r => r.json())
-            .then(d => {
-                if (d.following) {
-                    followBtn.classList.add('is-following');
-                    if (followTxt) followTxt.textContent = '{{ __("Following") }}';
-                } else {
-                    followBtn.classList.remove('is-following');
-                    if (followTxt) followTxt.textContent = '{{ __("+ Follow") }}';
-                }
-            })
-            .catch(() => {});
-        });
-    }
-
-    // 5. Copy link button (FontAwesome link -> check feedback)
+    // Copy link button (FontAwesome link -> check feedback)
     const copyBtn = document.getElementById('btn-copy-link');
     if (copyBtn) {
         copyBtn.addEventListener('click', function() {
@@ -991,12 +970,81 @@ document.addEventListener('DOMContentLoaded', function() {
         const speedBtn = document.getElementById('rd-au-speed');
         const muteBtn = document.getElementById('rd-au-mute');
 
+        const floatDock = document.getElementById('rd-au-float');
+        const floatPlayBtn = document.getElementById('rd-au-float-play');
+        const floatPlayIcon = document.getElementById('rd-au-float-icon');
+        const floatCurEl = document.getElementById('rd-au-float-cur');
+        const floatDurEl = document.getElementById('rd-au-float-dur');
+        const floatScrubEl = document.getElementById('rd-au-float-scrub');
+        const floatJumpBtn = document.getElementById('rd-au-float-jump');
+
         const speeds = [1, 1.15, 1.3, 1.5, 0.85];
         let speedIdx = 0;
         let cues = [];
         let wordSpans = [];
+        let cueToSpan = [];
         let activeWordIdx = -1;
         let rafId = null;
+        let userScrollHoldUntil = 0;
+        let lastAutoScrollAt = 0;
+
+        function markUserScrolling() {
+            userScrollHoldUntil = Date.now() + 5500;
+        }
+        window.addEventListener('wheel', markUserScrolling, { passive: true });
+        window.addEventListener('touchstart', markUserScrolling, { passive: true });
+        window.addEventListener('touchmove', markUserScrolling, { passive: true });
+        window.addEventListener('keydown', function (e) {
+            if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
+                markUserScrolling();
+            }
+        }, { passive: true });
+
+        function updateFloatDockVisibility() {
+            if (!floatDock || !audioWrap || !audioEl) return;
+            const hasAudio = !audioWrap.hidden && Boolean(audioEl.src);
+            const isPlayingOrMid = !audioEl.paused || (audioEl.currentTime > 0 && audioEl.currentTime < (audioEl.duration || 1) - 0.5);
+            const barRect = audioWrap.getBoundingClientRect();
+            const show = hasAudio && isPlayingOrMid && barRect.bottom < 72;
+            floatDock.classList.toggle('is-visible', show);
+            floatDock.setAttribute('aria-hidden', show ? 'false' : 'true');
+        }
+        window.addEventListener('scroll', updateFloatDockVisibility, { passive: true });
+
+        function normWord(s) {
+            return String(s || '').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+        }
+
+        function buildCueToSpanMap() {
+            cueToSpan = [];
+            if (!cues.length || !wordSpans.length) return;
+            if (cues.length === wordSpans.length) {
+                for (let i = 0; i < cues.length; i++) cueToSpan[i] = i;
+                return;
+            }
+            // Monotonic token-anchored alignment so DOM word spans ALWAYS stay locked to spoken cue words
+            let sIdx = 0;
+            for (let cIdx = 0; cIdx < cues.length; cIdx++) {
+                const cw = normWord(cues[cIdx].w);
+                let matched = -1;
+                if (cw) {
+                    const lookAhead = Math.min(wordSpans.length - 1, sIdx + 8);
+                    for (let j = sIdx; j <= lookAhead; j++) {
+                        if (normWord(wordSpans[j].textContent) === cw) {
+                            matched = j;
+                            break;
+                        }
+                    }
+                }
+                if (matched >= 0) {
+                    cueToSpan[cIdx] = matched;
+                    sIdx = Math.min(wordSpans.length - 1, matched + 1);
+                } else {
+                    const est = Math.min(wordSpans.length - 1, Math.max(sIdx, Math.round(cIdx * (wordSpans.length - 1) / Math.max(1, cues.length - 1))));
+                    cueToSpan[cIdx] = est;
+                }
+            }
+        }
 
         function fmtTime(sec) {
             sec = Math.max(0, Math.floor(sec || 0));
@@ -1005,11 +1053,18 @@ document.addEventListener('DOMContentLoaded', function() {
             return m + ':' + (s < 10 ? '0' : '') + s;
         }
 
+        function setPlayIcons(playing) {
+            const cls = playing ? 'fas fa-pause' : 'fas fa-play';
+            if (playIcon) playIcon.className = cls;
+            if (floatPlayIcon) floatPlayIcon.className = cls;
+        }
+
         function stopAudio() {
             if (audioEl && !audioEl.paused) audioEl.pause();
             if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-            if (playIcon) playIcon.className = 'fas fa-play';
+            setPlayIcons(false);
             clearHighlight();
+            updateFloatDockVisibility();
         }
 
         function clearHighlight() {
@@ -1070,6 +1125,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 node.parentNode.replaceChild(frag, node);
             });
+            buildCueToSpanMap();
         }
 
         function findCueIndex(scaledT) {
@@ -1090,26 +1146,36 @@ document.addEventListener('DOMContentLoaded', function() {
         function syncFrame() {
             if (!audioEl) return;
             const t = audioEl.currentTime || 0;
-            const dur = audioEl.duration || (cues.length ? Number(cues[cues.length - 1].e || 0) : 0);
-            if (curEl) curEl.textContent = fmtTime(t);
+            const dur = (audioEl.duration && isFinite(audioEl.duration)) ? audioEl.duration : (cues.length ? Number(cues[cues.length - 1].e || 0) : 0);
+            const curTxt = fmtTime(t);
+            const durTxt = fmtTime(dur);
+            if (curEl) curEl.textContent = curTxt;
+            if (floatCurEl) floatCurEl.textContent = curTxt;
             if (dur > 0) {
+                const pct = Math.min(100, Math.max(0, (t / dur) * 100));
                 if (scrubEl) {
                     scrubEl.max = dur;
                     scrubEl.value = t;
-                    const pct = Math.min(100, Math.max(0, (t / dur) * 100));
                     scrubEl.style.setProperty('--au-pct', pct + '%');
                 }
-                if (durEl) durEl.textContent = fmtTime(dur);
+                if (floatScrubEl) {
+                    floatScrubEl.max = dur;
+                    floatScrubEl.value = t;
+                    floatScrubEl.style.setProperty('--au-pct', pct + '%');
+                }
+                if (durEl) durEl.textContent = durTxt;
+                if (floatDurEl) floatDurEl.textContent = durTxt;
             }
 
             if (cues.length && wordSpans.length) {
                 const cueTotal = Number(cues[cues.length - 1].e || 0);
                 const scale = (dur > 0 && cueTotal > 0) ? (cueTotal / dur) : 1;
-                // Gentle perceptual lag offset (-0.14s) keeps highlight dead-on with spoken voice (never runs ahead)
-                const effectiveT = Math.max(0, (t - 0.14) * scale);
+                // Calibrated playback-rate lag compensation keeps highlight dead-on with speaker
+                const rate = audioEl.playbackRate || 1;
+                const effectiveT = Math.max(0, (t - (0.06 * rate)) * scale);
                 const idx = findCueIndex(effectiveT);
-                const spanIdx = cues.length === wordSpans.length
-                    ? idx
+                const spanIdx = (cueToSpan.length && cueToSpan[idx] !== undefined)
+                    ? cueToSpan[idx]
                     : Math.min(wordSpans.length - 1, Math.max(0, Math.round(idx * (wordSpans.length - 1) / Math.max(1, cues.length - 1))));
 
                 if (spanIdx !== activeWordIdx) {
@@ -1120,13 +1186,20 @@ document.addEventListener('DOMContentLoaded', function() {
                     const el = wordSpans[activeWordIdx];
                     if (el) {
                         el.classList.add('rd-w-active');
-                        const rect = el.getBoundingClientRect();
-                        if (rect.top < 110 || rect.bottom > window.innerHeight - 110) {
-                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        // ONLY gently scroll down if user is NOT manually scrolling AND word went past bottom edge
+                        const nowMs = Date.now();
+                        if (nowMs > userScrollHoldUntil && (nowMs - lastAutoScrollAt) > 900) {
+                            const rect = el.getBoundingClientRect();
+                            if (rect.bottom > window.innerHeight - 105 && rect.top > 120) {
+                                lastAutoScrollAt = nowMs;
+                                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }
                         }
                     }
                 }
             }
+
+            updateFloatDockVisibility();
 
             if (!audioEl.paused) {
                 rafId = requestAnimationFrame(syncFrame);
@@ -1192,37 +1265,60 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
+        function togglePlayPause() {
+            if (!audioEl || !audioEl.src) return;
+            if (audioEl.paused) {
+                audioEl.play().catch(() => {});
+            } else {
+                audioEl.pause();
+            }
+        }
+
         if (playBtn && audioEl) {
-            playBtn.addEventListener('click', function () {
-                if (!audioEl.src) return;
-                if (audioEl.paused) {
-                    audioEl.play().catch(() => {});
-                } else {
-                    audioEl.pause();
-                }
-            });
+            playBtn.addEventListener('click', togglePlayPause);
+            if (floatPlayBtn) floatPlayBtn.addEventListener('click', togglePlayPause);
+            if (floatJumpBtn) {
+                floatJumpBtn.addEventListener('click', function () {
+                    userScrollHoldUntil = 0;
+                    if (activeWordIdx >= 0 && wordSpans[activeWordIdx]) {
+                        wordSpans[activeWordIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            }
             audioEl.addEventListener('play', function () {
-                if (playIcon) playIcon.className = 'fas fa-pause';
+                setPlayIcons(true);
+                updateFloatDockVisibility();
                 rafId = requestAnimationFrame(syncFrame);
             });
             audioEl.addEventListener('pause', function () {
-                if (playIcon) playIcon.className = 'fas fa-play';
+                setPlayIcons(false);
                 if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+                updateFloatDockVisibility();
             });
             audioEl.addEventListener('ended', function () {
-                if (playIcon) playIcon.className = 'fas fa-play';
+                setPlayIcons(false);
                 if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
                 clearHighlight();
+                updateFloatDockVisibility();
             });
             audioEl.addEventListener('loadedmetadata', function () {
-                if (durEl) durEl.textContent = fmtTime(audioEl.duration);
+                const durTxt = fmtTime(audioEl.duration);
+                if (durEl) durEl.textContent = durTxt;
+                if (floatDurEl) floatDurEl.textContent = durTxt;
                 if (scrubEl && audioEl.duration) scrubEl.max = audioEl.duration;
+                if (floatScrubEl && audioEl.duration) floatScrubEl.max = audioEl.duration;
             });
         }
 
         if (scrubEl && audioEl) {
             scrubEl.addEventListener('input', function () {
                 audioEl.currentTime = Number(scrubEl.value || 0);
+                syncFrame();
+            });
+        }
+        if (floatScrubEl && audioEl) {
+            floatScrubEl.addEventListener('input', function () {
+                audioEl.currentTime = Number(floatScrubEl.value || 0);
                 syncFrame();
             });
         }

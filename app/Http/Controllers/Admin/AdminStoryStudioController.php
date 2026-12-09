@@ -405,7 +405,9 @@ class AdminStoryStudioController extends Controller
             ->firstOrFail();
 
         $now = now();
-        $part->status = 1;
+        $isEic = \App\Nahau\Panel::letter() === 'E';
+        // Only Editor-in-Chief publishes directly live; Admin, Contributors & Writers submit for EIC approval first
+        $part->status = $isEic ? 1 : 0;
         $part->date = $now->toDateString();
         if ($r->filled('title')) {
             $part->title = $r->input('title');
@@ -421,6 +423,7 @@ class AdminStoryStudioController extends Controller
         if ($meta) {
             $meta->published_at = $now;
             $meta->visible = 1;
+            $meta->editorial_status = $isEic ? 'approved' : 'pending_approval';
             $meta->save();
         }
 
@@ -437,16 +440,20 @@ class AdminStoryStudioController extends Controller
             }
         }
 
+        $msg = $isEic
+            ? 'Chapter approved and published live!'
+            : 'Submitted for Editor-in-Chief approval! Your story will go live once approved.';
+
         if ($r->expectsJson()) {
             return response()->json([
-                'status' => 'published',
+                'status' => $isEic ? 'published' : 'pending_approval',
                 'published_at' => $now->format('M d, Y · h:i A'),
                 'time_ago' => $now->diffForHumans(),
-                'message' => 'Chapter published successfully!',
+                'message' => $msg,
             ]);
         }
 
-        return redirect()->route('admin.stories.studio.edit', ['id' => $part->series_id, 'tab' => 'contents'])->with('success', 'Chapter published successfully!');
+        return redirect()->route('admin.stories.studio.edit', ['id' => $part->series_id, 'tab' => 'contents'])->with('success', $msg);
     }
 
     public function partDelete(int $partId)

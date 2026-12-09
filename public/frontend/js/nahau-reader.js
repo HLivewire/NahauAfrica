@@ -7,12 +7,20 @@
 
     function defaults() {
         var w = window.innerWidth;
-        var size = w >= 2200 ? 28 : w >= 1600 ? 24 : w >= 1100 ? 21 : w >= 700 ? 20 : 18;
-        return { size: size, theme: 'light', font: 'serif', lh: '1.8', width: w >= 1600 ? 'wide' : 'medium' };
+        var size = w >= 2200 ? 26 : w >= 1600 ? 22 : w >= 1100 ? 20 : w >= 700 ? 19 : 18;
+        return { size: size, theme: 'light', font: 'serif', lh: '1.85', width: w >= 1600 ? 'wide' : 'medium' };
     }
     function load() {
         var d = defaults();
-        try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (var k in d) if (s[k] != null) d[k] = s[k]; } catch (e) {}
+        try {
+            var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+            if (s) {
+                for (var k in d) {
+                    if (s[k] != null) d[k] = s[k];
+                }
+                if (String(d.lh) === '1.8') d.lh = '1.85';
+            }
+        } catch (e) {}
         return d;
     }
     var st = load();

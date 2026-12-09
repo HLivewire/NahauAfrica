@@ -18,8 +18,8 @@
 {{-- Page Header --}}
 <div class="ph rise">
     <div>
-        <h2>Author Profile</h2>
-        <p>Customize your public author page, cover banner, biography, and track your followers.</p>
+        <h2>My Profile</h2>
+        <p>Customize your public profile page, cover banner, profile photo, and biography.</p>
     </div>
     <div class="sp"></div>
     <a href="{{ $authorPublicUrl }}" target="_blank" class="btn sec" style="border-radius:9999px;display:inline-flex;align-items:center;gap:6px" title="View public profile">
@@ -206,110 +206,6 @@
     </div>
 </form>
 
-{{-- Following Showcase: All Users You Follow (Moved from Dashboard to Profile) --}}
-<div class="card rise" id="following" style="margin-bottom:24px;border-radius:14px">
-    <div class="sechd">
-        <div>
-            <h4>Following ({{ isset($followingAuthors) ? $followingAuthors->count() : 0 }})</h4>
-            <p class="sub-t">All authors and users you follow on Nahau Africa.</p>
-        </div>
-        <div class="sp"></div>
-        <span class="tag o" style="font-size:13px;padding:4px 12px;font-weight:700">{{ isset($followingAuthors) ? $followingAuthors->count() : 0 }} Following</span>
-    </div>
-
-    @if(!isset($followingAuthors) || $followingAuthors->isEmpty())
-        <div style="text-align:center;padding:34px 16px;background:var(--hov, #f9fafb);border-radius:10px;border:1px dashed var(--border-col, #d1d5db)">
-            <div style="width:52px;height:52px;border-radius:50%;background:#F3F4F6;color:#6B7280;display:grid;place-items:center;margin:0 auto 12px">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <h4 style="font-size:15.5px;margin:0 0 6px 0;color:var(--fg, #111827)">Not following anyone yet</h4>
-            <p style="font-size:13px;color:var(--mut);margin:0 auto;max-width:420px;line-height:1.5">
-                Follow authors while reading their stories and everyone you follow will appear right here on your profile.
-            </p>
-        </div>
-    @else
-        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));gap:14px;margin-top:12px">
-            @foreach($followingAuthors as $fa)
-                @php
-                    $faPhoto = $fa->display_photo ?? ($fa->photo ? media_url($fa->photo) : null);
-                    $faInit = strtoupper(mb_substr($fa->name ?: 'A', 0, 1));
-                    $faUrl = $fa->slug ? nroute('author', ['slug' => $fa->slug]) : '#';
-                @endphp
-                <div style="border:1px solid var(--border-col, #e5e7eb);border-radius:12px;padding:14px;background:var(--card-bg, #fff);display:flex;flex-direction:column;gap:12px">
-                    <div style="display:flex;align-items:center;gap:12px">
-                        <div style="width:44px;height:44px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg, #111827, #374151);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex-shrink:0">
-                            @if($faPhoto)
-                                <img src="{{ $faPhoto }}" alt="{{ $fa->name }}" style="width:100%;height:100%;object-fit:cover">
-                            @else
-                                {{ $faInit }}
-                            @endif
-                        </div>
-                        <div style="min-width:0;flex:1">
-                            <b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg, #111827)">{{ $fa->name }}</b>
-                            <small style="color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ '@' . $fa->slug }} · {{ $fa->stories_count ?? 0 }} {{ trans_choice('{1} story|[2,*] stories', $fa->stories_count ?? 0) }}</small>
-                        </div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-top:auto">
-                        <a href="{{ $faUrl }}" target="_blank" class="btn sm sec" style="flex:1;border-radius:9999px;text-align:center;font-size:12px">View Profile ↗</a>
-                        <form method="post" action="{{ route('account.follows.toggle', $fa->id) }}">
-                            @csrf
-                            <button class="btn sm sec" type="submit" style="border-radius:9999px;font-size:12px" title="Unfollow {{ $fa->name }}">Following ✓</button>
-                        </form>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    @endif
-</div>
-
-{{-- Followers Showcase --}}
-<div class="card rise" id="followers" style="margin-bottom:24px;border-radius:14px">
-    <div class="sechd">
-        <div>
-            <h4>People Following You ({{ $followers->count() }})</h4>
-            <p class="sub-t">Readers and authors who follow your creative publications.</p>
-        </div>
-        <div class="sp"></div>
-        <span class="tag g" style="font-size:13px;padding:4px 12px;font-weight:700">{{ $followers->count() }} Followers</span>
-    </div>
-
-    @if($followers->isEmpty())
-        <div style="text-align:center;padding:34px 16px;background:var(--hov, #f9fafb);border-radius:10px;border:1px dashed var(--border-col, #d1d5db)">
-            <div style="width:52px;height:52px;border-radius:50%;background:#F3F4F6;color:#6B7280;display:grid;place-items:center;margin:0 auto 12px">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <h4 style="font-size:15.5px;margin:0 0 6px 0;color:var(--fg, #111827)">No followers yet</h4>
-            <p style="font-size:13px;color:var(--mut);margin:0 auto;max-width:440px;line-height:1.5">
-                Start publishing captivating chapters and novels to grow your readership and audience on Nahau Africa!
-            </p>
-        </div>
-    @else
-        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:12px;margin-top:10px">
-            @foreach($followers as $flw)
-                @php
-                    $mUser = $flw->maanuser;
-                    $flwName = $mUser ? trim(($mUser->first_name ?? '') . ' ' . ($mUser->last_name ?? '')) ?: $mUser->email : 'Reader';
-                    $flwInit = strtoupper(mb_substr($flwName, 0, 1));
-                    $flwPhoto = ($mUser && $mUser->photo) ? media_url($mUser->photo) : null;
-                @endphp
-                <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border-col, #e5e7eb);border-radius:8px;background:var(--card-bg, #fff)">
-                    <div style="width:38px;height:38px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg, #374151, #111827);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex-shrink:0">
-                        @if($flwPhoto)
-                            <img src="{{ $flwPhoto }}" alt="{{ $flwName }}" style="width:100%;height:100%;object-fit:cover">
-                        @else
-                            {{ $flwInit }}
-                        @endif
-                    </div>
-                    <div style="min-width:0;flex:1">
-                        <b style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ $flwName }}</b>
-                        <small style="color:var(--mut)">{{ $flw->created_at?->diffForHumans() }}</small>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    @endif
-</div>
-
 {{-- Change Password Section --}}
 <form class="card rise" method="post" action="{{ route('account.password') }}" style="border-radius:14px">
     @csrf
@@ -459,9 +355,8 @@ document.addEventListener('DOMContentLoaded', function() {
             isSubmitting = true;
             const spinner = btnSave.querySelector('.prof-spinner');
             const lbl = btnSave.querySelector('.btn-lbl');
+            if (lbl) lbl.style.display = 'none';
             if (spinner) spinner.style.display = 'inline-block';
-            if (lbl) lbl.style.opacity = '0.7';
-            btnSave.style.opacity = '0.85';
             btnSave.style.cursor = 'wait';
             if (saveNotice) saveNotice.style.display = 'inline';
         });

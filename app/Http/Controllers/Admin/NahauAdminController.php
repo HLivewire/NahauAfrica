@@ -225,7 +225,8 @@ class NahauAdminController extends Controller
         if ($author) {
             $author->fill([
                 'name' => $fullName,
-                'role' => 'Contributor (Author)',
+                'role' => 'Author',
+                'is_official_author' => true,
                 'show_on_home' => 0,
                 'invitation_status' => 'invited',
                 'user_id' => $user->id,
@@ -241,7 +242,8 @@ class NahauAdminController extends Controller
                 'name' => $fullName,
                 'slug' => $slug,
                 'email' => $email,
-                'role' => 'Contributor (Author)',
+                'role' => 'Author',
+                'is_official_author' => true,
                 'show_on_home' => 0,
                 'invitation_status' => 'invited',
                 'user_id' => $user->id,
@@ -270,13 +272,15 @@ class NahauAdminController extends Controller
         return redirect()->route('admin.nahau.index', 'authors')->with('success', $msg);
     }
 
-    /** Deduplicated PUBLISHED story/hero options for the full-page Carousel Studio. */
+    /** Deduplicated PUBLISHED & VISIBLE story/hero options for the full-page Carousel Studio. */
     protected function carouselOptions(?\App\Models\NahauSlide $editing = null): array
     {
-        // 1. Published African Hero profiles (linked news.status = 1)
+        // 1. Published & visible African Hero profiles (linked news.status = 1 AND visible = 1)
         $publishedHeroModels = \App\Models\NahauHero::query()
             ->join('news', 'news.id', '=', 'nahau_heroes.news_id')
+            ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
             ->where('news.status', 1)
+            ->whereRaw('COALESCE(m.visible, 1) = 1')
             ->select('nahau_heroes.*')
             ->orderBy('nahau_heroes.name')
             ->get();
@@ -288,7 +292,7 @@ class NahauAdminController extends Controller
             'label' => $h->name,
         ])->values()->all();
 
-        // Also include any published African Heroes stories written in Story Studio / News (deduplicated per book/series)
+        // Also include any published & visible African Heroes stories written in Story Studio / News (deduplicated per book/series)
         $extraHeroStories = News::query()
             ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
             ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
@@ -296,10 +300,11 @@ class NahauAdminController extends Controller
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->where('newscategories.slug', 'african-heroes')
             ->where('news.status', 1)
+            ->whereRaw('COALESCE(m.visible, 1) = 1')
             ->when(! empty($linkedHeroNewsIds), fn ($q) => $q->whereNotIn('news.id', $linkedHeroNewsIds))
             ->where(function ($w) {
                 $w->whereNull('m.series_id')
-                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 AND COALESCE(m2.visible, 1) = 1 ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
             })
             ->select('news.id', 'news.title', 'ser.title as series_title')
             ->orderByDesc('news.id')
@@ -312,7 +317,7 @@ class NahauAdminController extends Controller
             ];
         }
 
-        // 2. Published Fiction & Relationships stories only (one entry per book/story, first published chapter)
+        // 2. Published & visible Fiction & Relationships stories only (one entry per book/story, first published chapter)
         $stories = News::query()
             ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
             ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
@@ -320,9 +325,10 @@ class NahauAdminController extends Controller
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->whereIn('newscategories.slug', ['fiction', 'relationships'])
             ->where('news.status', 1)
+            ->whereRaw('COALESCE(m.visible, 1) = 1')
             ->where(function ($w) {
                 $w->whereNull('m.series_id')
-                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                    ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 JOIN news n2 ON n2.id = m2.news_id WHERE m2.series_id = m.series_id AND n2.status = 1 AND COALESCE(m2.visible, 1) = 1 ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
             })
             ->select('news.id', 'news.title', 'ser.title as series_title', 'newscategories.slug as section_slug')
             ->orderByDesc('news.id')

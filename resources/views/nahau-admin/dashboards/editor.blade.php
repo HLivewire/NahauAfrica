@@ -47,21 +47,21 @@
 <!-- Telemetry Chips -->
 <div class="chips rise" style="margin-bottom:20px">
     <div class="chip2">
-        <div class="bl" style="background:var(--cy-bg);color:var(--cy)">
-            {!! Icons::svg('inbox') !!}
+        <div class="bl" style="background:var(--org-bg);color:var(--org)">
+            {!! Icons::svg('clock') !!}
         </div>
         <div>
-            <b>{{ number_format($pendingSubmissions->count()) }}</b>
-            <span>{{ $en ? 'Submissions to Review' : 'Submissions Zinazosubiri Ukaguzi' }}</span>
+            <b>{{ number_format(isset($pendingStories) ? $pendingStories->count() : $allDrafts) }}</b>
+            <span>{{ $en ? 'Stories Awaiting Approval' : 'Hadithi Zinazosubiri Idhini' }}</span>
         </div>
     </div>
     <div class="chip2">
-        <div class="bl" style="background:var(--org-bg);color:var(--org)">
-            {!! Icons::svg('briefcase') !!}
+        <div class="bl" style="background:var(--red-bg);color:var(--red)">
+            {!! Icons::svg('alert') !!}
         </div>
         <div>
-            <b>{{ number_format($unverifiedOpps->count()) }}</b>
-            <span>{{ $en ? 'Opportunities to Verify' : 'Fursa Zinazosubiri Uhakiki' }}</span>
+            <b>{{ number_format(isset($adminHiddenAlerts) ? $adminHiddenAlerts->count() : 0) }}</b>
+            <span>{{ $en ? 'Hidden by Admin (Alerts)' : 'Zilizofichwa na Admin' }}</span>
         </div>
     </div>
     <div class="chip2">
@@ -70,18 +70,127 @@
         </div>
         <div>
             <b>{{ number_format($allPublished) }}</b>
-            <span>{{ $en ? 'Published Stories' : 'Hadithi Zilizochapishwa' }}</span>
+            <span>{{ $en ? 'Live Published Stories' : 'Hadithi Zilizoko Hewani' }}</span>
         </div>
     </div>
     <div class="chip2">
-        <div class="bl" style="background:var(--grn-bg);color:var(--grn)">
-            {!! Icons::svg('clock') !!}
+        <div class="bl" style="background:var(--cy-bg);color:var(--cy)">
+            {!! Icons::svg('inbox') !!}
         </div>
         <div>
-            <b>{{ number_format($allDrafts) }}</b>
-            <span>{{ $en ? 'Drafts in Pipeline' : 'Drafts Zilizopo' }}</span>
+            <b>{{ number_format($pendingSubmissions->count()) }}</b>
+            <span>{{ $en ? 'Submissions to Review' : 'Submissions za Kukagua' }}</span>
         </div>
     </div>
+</div>
+
+<!-- Admin Hidden Story Alerts (Notify Authors with Reason) -->
+@if(isset($adminHiddenAlerts) && $adminHiddenAlerts->isNotEmpty())
+<div class="card rise" style="margin-bottom:24px;border-left:4px solid var(--red)">
+    <div class="sechd">
+        <div>
+            <h4 style="color:var(--red)">{{ $en ? 'Stories Hidden by Administrator' : 'Hadithi Zilizofichwa na Administrator' }}</h4>
+            <p class="sub-t">{{ $en ? 'Review the administrator\'s reason and notify the author or contributor so they can fix and edit their story.' : 'Kagua sababu ya Administrator kisha mtumie mwandishi taarifa ili afanye marekebisho.' }}</p>
+        </div>
+    </div>
+    <div class="tw" style="margin-top:12px">
+        <table>
+            <thead>
+                <tr>
+                    <th>{{ $en ? 'Story' : 'Hadithi' }}</th>
+                    <th>{{ $en ? 'Author Email' : 'Barua Pepe ya Mwandishi' }}</th>
+                    <th>{{ $en ? 'Admin Reason' : 'Sababu ya Kuficha' }}</th>
+                    <th>{{ $en ? 'Date' : 'Tarehe' }}</th>
+                    <th style="text-align:right">{{ $en ? 'Action' : 'Kitendo' }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($adminHiddenAlerts as $al)
+                    <tr>
+                        <td><div class="t">{{ Str::limit($al->story_title, 48) }}</div></td>
+                        <td><span style="font-size:12.5px;color:var(--mut)">{{ $al->recipient_email ?: '—' }}</span></td>
+                        <td style="max-width:340px"><span style="font-size:13px">{{ $al->reason }}</span></td>
+                        <td style="white-space:nowrap">{{ $al->created_at?->diffForHumans() }}</td>
+                        <td style="text-align:right;white-space:nowrap">
+                            <button type="button" class="btn sm" style="background:var(--pri);color:#fff"
+                                    data-eic-forward="{{ route('admin.stories.alerts.notifyAuthor', $al->id) }}"
+                                    data-story-title="{{ $al->story_title }}"
+                                    data-default-reason="{{ $al->reason }}">
+                                {{ $en ? 'Notify Author' : 'Mtumie Mwandishi' }}
+                            </button>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
+
+<!-- Stories Awaiting Editor-in-Chief Approval -->
+<div class="card rise" style="margin-bottom:24px">
+    <div class="sechd">
+        <div>
+            <h4>{{ $en ? 'Stories Awaiting Approval' : 'Hadithi Zinazosubiri Idhini ya Mhariri Mkuu' }}</h4>
+            <p class="sub-t">{{ $en ? 'Every story published by users, contributors, or admins appears here first. Approve to publish live on the site, or reject with feedback.' : 'Kila hadithi inayochapishwa inaingia hapa kwanza. Idhinisha ili ionekane hewani au tuma maelekezo ya marekebisho.' }}</p>
+        </div>
+        <div class="sp"></div>
+        <a class="btn sm sec" href="{{ route('admin.stories', ['status' => '0']) }}">{{ $en ? 'View all' : 'Zote' }}</a>
+    </div>
+
+    @if(!isset($pendingStories) || $pendingStories->isEmpty())
+        <div class="empty">{{ $en ? 'No stories waiting for approval right now. All clear!' : 'Hakuna hadithi inayosubiri idhini hivi sasa.' }}</div>
+    @else
+        <div class="tw" style="margin-top:12px">
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{ $en ? 'Story Title' : 'Kichwa cha Hadithi' }}</th>
+                        <th>{{ $en ? 'Contributor / User' : 'Mwandishi' }}</th>
+                        <th>{{ $en ? 'Section' : 'Sehemu' }}</th>
+                        <th>{{ $en ? 'Status' : 'Hali' }}</th>
+                        <th style="text-align:right">{{ $en ? 'Review & Decide' : 'Kagua & Amua' }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($pendingStories as $ps)
+                        @php $pTitle = $ps->series_title ?: $ps->title; @endphp
+                        <tr>
+                            <td>
+                                <div class="t">{{ Str::limit($pTitle, 52) }}</div>
+                                <small style="color:var(--mut)">{{ $ps->updated_at ? \Illuminate\Support\Carbon::parse($ps->updated_at)->diffForHumans() : '' }}</small>
+                            </td>
+                            <td>
+                                <div style="font-weight:700;font-size:13px">{{ $ps->author_name ?: 'Writer' }}</div>
+                                @if($ps->author_email)<small style="color:var(--mut)">{{ $ps->author_email }}</small>@endif
+                            </td>
+                            <td><span class="bdg">{{ $ps->section_name }}</span></td>
+                            <td>
+                                <span class="bdg {{ $ps->editorial_status === 'rejected' ? 'er' : 'wr' }}">
+                                    {{ $ps->editorial_status === 'rejected' ? 'Revisions Requested' : 'Waiting Approval' }}
+                                </span>
+                            </td>
+                            <td style="text-align:right;white-space:nowrap">
+                                <div class="act" style="justify-content:flex-end;gap:6px">
+                                    <a href="{{ route('admin.stories.preview', $ps->id) }}" target="_blank" class="btn sm sec">Preview</a>
+                                    <button type="button" class="btn sm" style="background:var(--grn);color:#fff"
+                                            data-eic-approve="{{ route('admin.stories.approve', $ps->id) }}"
+                                            data-story-title="{{ $pTitle }}">
+                                        Approve
+                                    </button>
+                                    <button type="button" class="btn sm dng"
+                                            data-eic-reject="{{ route('admin.stories.reject', $ps->id) }}"
+                                            data-story-title="{{ $pTitle }}">
+                                        Reject
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 </div>
 
 <!-- Submissions Review Queue -->
@@ -188,3 +297,88 @@
         </div>
     @endif
 </div>
+
+@push('scripts')
+<script>
+(function () {
+    document.querySelectorAll('[data-eic-approve]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var url = btn.getAttribute('data-eic-approve');
+            btn.disabled = true;
+            fetch(url, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': NH.csrf },
+                credentials: 'same-origin'
+            })
+            .then(function (r) { if (!r.ok) throw r; return r.json(); })
+            .then(function (d) {
+                if (window.Swal) Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: d.message || 'Story approved!', showConfirmButton: false, timer: 1800 });
+                setTimeout(function () { window.location.reload(); }, 700);
+            })
+            .catch(function () { btn.disabled = false; if (window.Swal) Swal.fire({ icon: 'error', title: 'Could not approve story' }); });
+        });
+    });
+
+    document.querySelectorAll('[data-eic-reject]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var url = btn.getAttribute('data-eic-reject');
+            var title = btn.getAttribute('data-story-title') || 'this story';
+            if (!window.Swal) return;
+            Swal.fire({
+                title: 'Reject / Request Revisions',
+                html: '<p style="font-size:13.5px;color:#4B5563;margin:0 0 10px">Explain what the author should update in <strong>' + title.replace(/</g, '&lt;') + '</strong>:</p>',
+                input: 'textarea',
+                inputPlaceholder: 'Write clear editorial feedback for the author...',
+                showCancelButton: true,
+                confirmButtonText: 'Send Feedback to Author',
+                confirmButtonColor: '#E60000',
+                inputValidator: function (val) { if (!val || !val.trim()) return 'Please write a reason for the author.'; }
+            }).then(function (res) {
+                if (!res.isConfirmed) return;
+                var fd = new FormData();
+                fd.append('_token', NH.csrf);
+                fd.append('reason', res.value.trim());
+                fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': NH.csrf }, credentials: 'same-origin' })
+                    .then(function (r) { if (!r.ok) throw r; return r.json(); })
+                    .then(function (d) {
+                        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: d.message || 'Sent!', showConfirmButton: false, timer: 1800 });
+                        setTimeout(function () { window.location.reload(); }, 700);
+                    })
+                    .catch(function () { Swal.fire({ icon: 'error', title: 'Could not send feedback' }); });
+            });
+        });
+    });
+
+    document.querySelectorAll('[data-eic-forward]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var url = btn.getAttribute('data-eic-forward');
+            var title = btn.getAttribute('data-story-title') || 'this story';
+            var defReason = btn.getAttribute('data-default-reason') || '';
+            if (!window.Swal) return;
+            Swal.fire({
+                title: 'Notify Author Why Story Is Hidden',
+                html: '<p style="font-size:13.5px;color:#4B5563;margin:0 0 10px">Send this message to the author of <strong>' + title.replace(/</g, '&lt;') + '</strong> so they can edit and fix their story:</p>',
+                input: 'textarea',
+                inputValue: defReason,
+                showCancelButton: true,
+                confirmButtonText: 'Send Notification to Author',
+                confirmButtonColor: '#3874FF',
+                inputValidator: function (val) { if (!val || !val.trim()) return 'Please provide a reason for the author.'; }
+            }).then(function (res) {
+                if (!res.isConfirmed) return;
+                var fd = new FormData();
+                fd.append('_token', NH.csrf);
+                fd.append('reason', res.value.trim());
+                fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': NH.csrf }, credentials: 'same-origin' })
+                    .then(function (r) { if (!r.ok) throw r; return r.json(); })
+                    .then(function (d) {
+                        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: d.message || 'Author notified!', showConfirmButton: false, timer: 1800 });
+                        setTimeout(function () { window.location.reload(); }, 700);
+                    })
+                    .catch(function () { Swal.fire({ icon: 'error', title: 'Could not notify author' }); });
+            });
+        });
+    });
+})();
+</script>
+@endpush

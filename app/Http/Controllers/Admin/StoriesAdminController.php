@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\NahauAuthor;
+use App\Models\NahauEditorialAlert;
 use App\Models\NahauHero;
 use App\Models\NahauSeries;
 use App\Models\NahauStoryMeta;
@@ -15,6 +16,7 @@ use App\Nahau\Panel;
 use App\Nahau\Stories;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -64,7 +66,11 @@ class StoriesAdminController extends Controller
                 'm.slug',
                 'm.series_id',
                 DB::raw('COALESCE(m.visible, 1) as visible'),
+                'm.editorial_status',
+                'm.editorial_note',
+                'm.admin_hidden_reason',
                 'a.name as author_name',
+                'a.email as author_email',
                 'ser.title as series_title',
                 'ser.cover as series_cover',
                 'ser.published_at as series_published_at',
@@ -126,8 +132,25 @@ class StoriesAdminController extends Controller
     }
 
     /**
+     * Resolve story title, author email, and series id for editorial alerts.
+     */
+    private function storyAlertMeta(News $news, NahauStoryMeta $meta): array
+    {
+        $series = $meta->series_id ? NahauSeries::find($meta->series_id) : null;
+        $title = $series?->title ?: $news->title;
+        $author = $meta->author_id ? NahauAuthor::find($meta->author_id) : null;
+        $email = $author?->email ?: \App\Models\User::whereKey($news->user_id)->value('email');
+
+        return [
+            'title' => (string) $title,
+            'email' => $email ? strtolower(trim((string) $email)) : null,
+            'series_id' => $meta->series_id ? (int) $meta->series_id : null,
+        ];
+    }
+
+    /**
      * Toggle public visibility (Visible / Hidden) for a story (and all chapters if part of a series).
-     * Administrator controls visibility without approving/rejecting editorial status.
+     * When hidden, records the Admin's reason and sends an alert to the Editor-in-Chief.
      */
     public function toggleVisibility(Request $r, int $id)
     {
@@ -135,21 +158,240 @@ class StoriesAdminController extends Controller
         $news = News::findOrFail($id);
         $meta = Stories::ensureMeta($news);
         $vis = $r->boolean('value') ? 1 : 0;
+        $reason = trim((string) $r->input('reason', ''));
 
-        if ($meta->series_id) {
-            NahauStoryMeta::where('series_id', $meta->series_id)->update(['visible' => $vis]);
-        } else {
-            $meta->visible = $vis;
-            $meta->save();
+        $updates = ['visible' => $vis];
+        if (Schema::hasColumn('nahau_story_meta', 'admin_hidden_reason')) {
+            if ($vis === 0) {
+                $updates['admin_hidden_reason'] = $reason !== '' ? $reason : 'Hidden by Administrator for editorial review.';
+                $updates['admin_hidden_at'] = now();
+                $updates['admin_hidden_by'] = auth()->id();
+            } else {
+                $updates['admin_hidden_reason'] = null;
+                $updates['admin_hidden_at'] = null;
+                $updates['admin_hidden_by'] = null;
+            }
         }
 
-        Audit::log('story_visibility', $news, ($vis ? 'Visible' : 'Hidden').': '.$news->title);
+        if ($meta->series_id) {
+            NahauStoryMeta::where('series_id', $meta->series_id)->update($updates);
+        } else {
+            $meta->forceFill($updates)->save();
+        }
+
+        $info = $this->storyAlertMeta($news, $meta);
+
+        if (Schema::hasTable('nahau_editorial_alerts')) {
+            if ($vis === 0) {
+                NahauEditorialAlert::create([
+                    'news_id' => $news->id,
+                    'series_id' => $info['series_id'],
+                    'story_title' => $info['title'],
+                    'audience' => NahauEditorialAlert::AUDIENCE_EIC,
+                    'recipient_email' => $info['email'],
+                    'kind' => NahauEditorialAlert::KIND_ADMIN_HIDDEN,
+                    'reason' => $reason !== '' ? $reason : 'Hidden by Administrator for editorial review.',
+                    'sent_by' => auth()->id(),
+                ]);
+            } else {
+                NahauEditorialAlert::where('audience', NahauEditorialAlert::AUDIENCE_EIC)
+                    ->where('kind', NahauEditorialAlert::KIND_ADMIN_HIDDEN)
+                    ->where(function ($q) use ($news, $info) {
+                        $q->where('news_id', $news->id);
+                        if ($info['series_id']) {
+                            $q->orWhere('series_id', $info['series_id']);
+                        }
+                    })
+                    ->whereNull('read_at')
+                    ->update(['read_at' => now()]);
+            }
+        }
+
+        Audit::log('story_visibility', $news, ($vis ? 'Visible' : 'Hidden') . ': ' . $info['title'] . ($vis === 0 && $reason !== '' ? ' — ' . $reason : ''));
 
         return response()->json([
             'ok' => true,
             'visible' => $vis,
-            'message' => $vis ? 'Story is now visible on the site' : 'Story is now hidden from the site',
+            'reason' => $vis === 0 ? ($updates['admin_hidden_reason'] ?? null) : null,
+            'message' => $vis
+                ? 'Story is now visible on the site'
+                : 'Story hidden from site and Editor-in-Chief notified with your reason.',
         ]);
+    }
+
+    /**
+     * Editor-in-Chief approves a pending story so it becomes live and visible on the public site.
+     */
+    public function approve(Request $r, int $id)
+    {
+        abort_unless(Panel::letter() === 'E', 403);
+        $news = News::findOrFail($id);
+        $meta = Stories::ensureMeta($news);
+        $now = now();
+
+        if ($meta->series_id) {
+            $chapterIds = NahauStoryMeta::where('series_id', $meta->series_id)->pluck('news_id')->all();
+            News::whereIn('id', $chapterIds)->update(['status' => 1, 'date' => $now->toDateString()]);
+            NahauStoryMeta::where('series_id', $meta->series_id)->update([
+                'visible' => 1,
+                'editorial_status' => 'approved',
+                'editorial_note' => null,
+                'admin_hidden_reason' => null,
+                'admin_hidden_at' => null,
+                'admin_hidden_by' => null,
+                'published_at' => $now,
+            ]);
+            NahauSeries::whereKey($meta->series_id)->whereNull('published_at')->update(['published_at' => $now]);
+        } else {
+            $news->forceFill(['status' => 1, 'date' => $now->toDateString()])->save();
+            $meta->forceFill([
+                'visible' => 1,
+                'editorial_status' => 'approved',
+                'editorial_note' => null,
+                'admin_hidden_reason' => null,
+                'admin_hidden_at' => null,
+                'admin_hidden_by' => null,
+                'published_at' => $now,
+            ])->save();
+        }
+
+        $info = $this->storyAlertMeta($news, $meta);
+        if (Schema::hasTable('nahau_editorial_alerts') && $info['email']) {
+            NahauEditorialAlert::create([
+                'news_id' => $news->id,
+                'series_id' => $info['series_id'],
+                'story_title' => $info['title'],
+                'audience' => NahauEditorialAlert::AUDIENCE_AUTHOR,
+                'recipient_email' => $info['email'],
+                'kind' => NahauEditorialAlert::KIND_EIC_APPROVED,
+                'reason' => 'Your story has been approved by the Editor-in-Chief and is now live on Nahau Africa!',
+                'sent_by' => auth()->id(),
+            ]);
+        }
+
+        Audit::log('story_approved', $news, 'Editor-in-Chief approved: ' . $info['title']);
+
+        if ($r->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Story approved and published live on the site!']);
+        }
+
+        return back()->with('ok', 'Story approved and published live on the site!');
+    }
+
+    /**
+     * Editor-in-Chief rejects a pending story with a reason and notifies the author to revise.
+     */
+    public function reject(Request $r, int $id)
+    {
+        abort_unless(Panel::letter() === 'E', 403);
+        $d = $r->validate(['reason' => 'required|string|max:1000']);
+        $reason = trim($d['reason']);
+
+        $news = News::findOrFail($id);
+        $meta = Stories::ensureMeta($news);
+
+        if ($meta->series_id) {
+            $chapterIds = NahauStoryMeta::where('series_id', $meta->series_id)->pluck('news_id')->all();
+            News::whereIn('id', $chapterIds)->update(['status' => 0]);
+            NahauStoryMeta::where('series_id', $meta->series_id)->update([
+                'editorial_status' => 'rejected',
+                'editorial_note' => $reason,
+            ]);
+        } else {
+            $news->forceFill(['status' => 0])->save();
+            $meta->forceFill([
+                'editorial_status' => 'rejected',
+                'editorial_note' => $reason,
+            ])->save();
+        }
+
+        $info = $this->storyAlertMeta($news, $meta);
+        if (Schema::hasTable('nahau_editorial_alerts') && $info['email']) {
+            NahauEditorialAlert::create([
+                'news_id' => $news->id,
+                'series_id' => $info['series_id'],
+                'story_title' => $info['title'],
+                'audience' => NahauEditorialAlert::AUDIENCE_AUTHOR,
+                'recipient_email' => $info['email'],
+                'kind' => NahauEditorialAlert::KIND_EIC_REJECTED,
+                'reason' => $reason,
+                'sent_by' => auth()->id(),
+            ]);
+        }
+
+        Audit::log('story_rejected', $news, 'Editor-in-Chief requested revisions: ' . $info['title'] . ' — ' . $reason);
+
+        if ($r->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Author has been notified with your review feedback.']);
+        }
+
+        return back()->with('ok', 'Author has been notified with your review feedback.');
+    }
+
+    /**
+     * Editor-in-Chief sends the Admin's hidden reason (or an edited message) to the story's Author/User
+     * so they can see the notification and edit/fix the story.
+     */
+    public function forwardAlertToAuthor(Request $r, int $alert)
+    {
+        abort_unless(Panel::letter() === 'E', 403);
+        $row = NahauEditorialAlert::where('audience', NahauEditorialAlert::AUDIENCE_EIC)->findOrFail($alert);
+        $d = $r->validate(['reason' => 'required|string|max:1000']);
+        $reason = trim($d['reason']);
+
+        $email = $row->recipient_email;
+        if (! $email && $row->news_id) {
+            $news = News::find($row->news_id);
+            if ($news) {
+                $meta = Stories::ensureMeta($news);
+                $email = $this->storyAlertMeta($news, $meta)['email'];
+            }
+        }
+
+        if ($email) {
+            NahauEditorialAlert::create([
+                'news_id' => $row->news_id,
+                'series_id' => $row->series_id,
+                'story_title' => $row->story_title,
+                'audience' => NahauEditorialAlert::AUDIENCE_AUTHOR,
+                'recipient_email' => strtolower(trim((string) $email)),
+                'kind' => NahauEditorialAlert::KIND_EIC_HIDDEN_NOTICE,
+                'reason' => $reason,
+                'sent_by' => auth()->id(),
+            ]);
+        }
+
+        $row->forceFill([
+            'forwarded_to_author_at' => now(),
+            'read_at' => now(),
+        ])->save();
+
+        Audit::log('editorial_notice_sent', $row, 'EIC sent hidden-story notice to ' . ($email ?: 'author') . ' for "' . $row->story_title . '"');
+
+        if ($r->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Notification with reason sent to author!']);
+        }
+
+        return back()->with('ok', 'Notification with reason sent to author!');
+    }
+
+    /**
+     * Dismiss an editorial alert on the contributor/staff dashboard.
+     */
+    public function dismissAlert(Request $r, int $alert)
+    {
+        $u = auth()->user();
+        $row = NahauEditorialAlert::findOrFail($alert);
+        $isOwner = $row->recipient_email && strcasecmp((string) $row->recipient_email, (string) $u->email) === 0;
+        abort_unless($isOwner || Panel::letter() === 'E' || Panel::isAdmin(), 403);
+
+        $row->forceFill(['read_at' => now()])->save();
+
+        if ($r->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return back();
     }
 
     /**
@@ -238,7 +480,7 @@ class StoriesAdminController extends Controller
             'image' => 'nullable|image|max:4096', 'image_alt' => 'nullable|max:250', 'image_caption' => 'nullable|max:250', 'image_credit' => 'nullable|max:250',
             'sponsored_by' => 'nullable|max:160', 'corrections' => 'nullable',
         ]);
-        $publish = Panel::letter() && in_array(Panel::letter(), ['A', 'E'], true);
+        $publish = Panel::letter() === 'E';
 
         $cat = Newscategory::where('slug', $d['section'])->firstOrFail();
         $sub = Newssubcategory::where('category_id', $cat->id)->orderBy('id')->firstOrFail();

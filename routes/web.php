@@ -240,6 +240,10 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
             Route::get('{id}/edit', 'edit')->whereNumber('id')->name('.edit');
             Route::put('{id}', 'update')->whereNumber('id')->name('.update');
             Route::patch('{id}/visibility', 'toggleVisibility')->whereNumber('id')->name('.visibility');
+            Route::post('{id}/approve', 'approve')->whereNumber('id')->name('.approve');
+            Route::post('{id}/reject', 'reject')->whereNumber('id')->name('.reject');
+            Route::post('alerts/{alert}/notify-author', 'forwardAlertToAuthor')->whereNumber('alert')->name('.alerts.notifyAuthor');
+            Route::post('alerts/{alert}/dismiss', 'dismissAlert')->whereNumber('alert')->name('.alerts.dismiss');
             Route::get('{id}/preview', 'preview')->whereNumber('id')->name('.preview');
             Route::delete('{id}', 'destroy')->whereNumber('id')->name('.destroy');
         });
@@ -521,7 +525,9 @@ Route::prefix('account')->name('account.')->middleware(['auth:maanuser','adminla
     Route::delete('story/{id}', 'storyDelete')->whereNumber('id')->name('story.delete');
     Route::get('story/{id}/preview/{partId?}', 'storyReaderPreview')->whereNumber('id')->name('story.readerPreview');
     Route::get('notifications','notifications')->name('notifications');
+    Route::get('notifications/open','notificationsOpen')->name('notifications.open');
     Route::post('notifications/read','notificationsRead')->name('notifications.read');
+    Route::post('notifications/clear','notificationsClear')->name('notifications.clear');
     Route::get('profile','profile')->name('profile');
     Route::post('profile','profileSave')->name('profile.save');
     Route::post('password','password')->name('password');

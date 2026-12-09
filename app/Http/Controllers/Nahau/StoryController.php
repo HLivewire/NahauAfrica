@@ -43,9 +43,6 @@ class StoryController extends Controller
             return redirect($canonical, 301);
         }
 
-        // Track real unique views for all story sections so card viewer proof stays accurate
-        \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
-
         return $this->render($story, $key);
     }
 
@@ -140,7 +137,9 @@ class StoryController extends Controller
         abort_unless($story, 404);
 
         if (! $isAdminPreview) {
-            \App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null);
+            if (\App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null)) {
+                $story->viewers = (int) News::where('id', $story->id)->value('viewers');
+            }
         }
 
         $author = $story->author_id ? NahauAuthor::find($story->author_id) : null;
@@ -333,18 +332,44 @@ class StoryController extends Controller
     public function author(string $slug)
     {
         $author = NahauAuthor::where('slug', $slug)->firstOrFail();
+
+        // Always pull fresh First/Last name, email, photo, and cover from the owning account if present
+        $ownerReader = $author->email
+            ? \App\Models\Maanuser::whereRaw('LOWER(email) = ?', [strtolower((string) $author->email)])->first()
+            : null;
+        $ownerStaff = $author->user_id
+            ? \App\Models\User::find($author->user_id)
+            : ($author->email ? \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower((string) $author->email)])->first() : null);
+
+        $liveName = '';
+        if ($ownerReader) {
+            $liveName = trim(($ownerReader->first_name ?? '') . ' ' . ($ownerReader->last_name ?? ''));
+        }
+        if ($liveName === '' && $ownerStaff) {
+            $liveName = trim(($ownerStaff->first_name ?? '') . ' ' . ($ownerStaff->last_name ?? ''));
+        }
+        $displayName = $liveName !== '' ? $liveName : (string) $author->name;
+        if ($liveName !== '' && $liveName !== $author->name) {
+            $author->name = $liveName;
+        }
+
+        $displayEmail = (string) ($ownerReader?->email ?: ($ownerStaff?->email ?: $author->email));
+        $displayPhoto = $ownerReader?->photo ?: $author->photo;
+        $displayBanner = $ownerReader?->cover ?: $author->cover;
+        $isOfficialAuthor = (bool) ($author->is_official_author ?? false);
+
+        // Only published & verified (visible) stories across Fiction, Relationships, and African Heroes
         $stories = Stories::inCatalog()->where('m.author_id', $author->id)->get();
-        $followers = \App\Models\NahauFollow::where('author_id', $author->id)->with('maanuser')->latest()->get();
-        $followersCount = $followers->count();
-        $isFollowing = auth('maanuser')->check() && \App\Models\NahauFollow::where('author_id', $author->id)->where('maanuser_id', auth('maanuser')->id())->exists();
-        $seriesCount = \App\Models\NahauSeries::where('author_id', $author->id)->count();
 
-        // Following: authors followed by this author's registered account
-        $authorUser = \App\Models\Maanuser::where('email', $author->email)->first();
-        $following = $authorUser ? \App\Models\NahauFollow::where('maanuser_id', $authorUser->id)->with('author')->latest()->get() : collect();
-        $followingCount = $following->count();
-
-        return view('nahau.author', compact('author', 'stories', 'followers', 'followersCount', 'isFollowing', 'seriesCount', 'following', 'followingCount'));
+        return view('nahau.author', compact(
+            'author',
+            'stories',
+            'isOfficialAuthor',
+            'displayName',
+            'displayEmail',
+            'displayPhoto',
+            'displayBanner'
+        ));
     }
 
     public function series(string $slug)

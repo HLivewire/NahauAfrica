@@ -68,8 +68,15 @@ class PanelController extends Controller
             // Serials / Novels by this author
             $mySeries = \App\Models\NahauSeries::where('author_id', $author->id)->latest()->get();
 
-            // Editorial inbox messages (feedback notes from Administrator / Editor-in-Chief)
+            // Editorial inbox messages & alerts (including Admin-hidden reasons forwarded by EIC & rejections)
             $editorialNotes = \App\Models\NahauMessage::where('email', $u->email)->latest()->take(6)->get();
+            $editorialAlerts = \Illuminate\Support\Facades\Schema::hasTable('nahau_editorial_alerts')
+                ? \App\Models\NahauEditorialAlert::where('audience', \App\Models\NahauEditorialAlert::AUDIENCE_AUTHOR)
+                    ->whereRaw('LOWER(recipient_email) = ?', [strtolower(trim((string) $u->email))])
+                    ->whereNull('read_at')
+                    ->orderByDesc('id')
+                    ->get()
+                : collect();
 
             return view('nahau-admin.dashboard', [
                 'role' => 'W',
@@ -83,6 +90,7 @@ class PanelController extends Controller
                 'mySeries' => $mySeries,
                 'totalViews' => $totalViews,
                 'editorialNotes' => $editorialNotes,
+                'editorialAlerts' => $editorialAlerts,
             ]);
         }
 
@@ -92,14 +100,57 @@ class PanelController extends Controller
             $pendingSubmissions = \App\Models\NahauSubmission::whereIn('status', ['new', 'under_review'])->latest()->get();
             $expiringSlides = \App\Nahau\Panel::canRes('carousel') ? \App\Models\NahauSlide::expiring()->orderBy('ends_at')->get() : collect();
             $recentReviews = \App\Models\NahauReview::latest()->take(6)->get();
-            $allPublished = Stories::query()->count();
-            $allDrafts = News::where('status', 0)->count();
+            $allPublished = Stories::inCatalog()->count();
+
+            // Stories submitted/published by normal users, contributors, or admins awaiting Editor-in-Chief approval
+            $pendingStories = News::query()
+                ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
+                ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
+                ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+                ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
+                ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+                ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
+                ->where('news.status', 0)
+                ->where(function ($w) {
+                    $w->whereNull('m.series_id')
+                        ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                })
+                ->select(
+                    'news.id',
+                    'news.title',
+                    'news.created_at',
+                    'news.updated_at',
+                    'newscategories.name as section_name',
+                    'newscategories.slug as section_slug',
+                    'm.language',
+                    'm.editorial_status',
+                    'm.editorial_note',
+                    'm.series_id',
+                    'a.name as author_name',
+                    'a.email as author_email',
+                    'ser.title as series_title'
+                )
+                ->orderByDesc('news.updated_at')
+                ->limit(30)
+                ->get();
+
+            $allDrafts = $pendingStories->count();
+
+            // Stories hidden by Administrator with reason — EIC can review & notify the Author/User
+            $adminHiddenAlerts = \Illuminate\Support\Facades\Schema::hasTable('nahau_editorial_alerts')
+                ? \App\Models\NahauEditorialAlert::where('audience', \App\Models\NahauEditorialAlert::AUDIENCE_EIC)
+                    ->whereNull('read_at')
+                    ->orderByDesc('id')
+                    ->get()
+                : collect();
 
             return view('nahau-admin.dashboard', [
                 'role' => 'E',
                 'u' => $u,
                 'unverifiedOpps' => $unverifiedOpps,
                 'pendingSubmissions' => $pendingSubmissions,
+                'pendingStories' => $pendingStories,
+                'adminHiddenAlerts' => $adminHiddenAlerts,
                 'expiringSlides' => $expiringSlides,
                 'recentReviews' => $recentReviews,
                 'allPublished' => $allPublished,
@@ -431,12 +482,14 @@ class PanelController extends Controller
             while (\App\Models\NahauAuthor::where('slug', $slug)->exists()) {
                 $slug = $baseSlug.'-'.$counter++;
             }
-            \App\Models\NahauAuthor::firstOrCreate(
+            \App\Models\NahauAuthor::updateOrCreate(
                 ['email' => $data['email']],
                 [
                     'name' => $fullName,
                     'slug' => $slug,
-                    'role' => 'Contributor (Author)',
+                    'role' => 'Author',
+                    'is_official_author' => true,
+                    'user_id' => $u->id,
                     'bio' => 'Contributor at Nahau Africa.',
                 ]
             );
@@ -570,11 +623,30 @@ class PanelController extends Controller
     public function profileSave(Request $r)
     {
         $u = auth()->user();
+        $oldEmail = strtolower(trim((string) $u->email));
         $data = $r->validate(['first_name' => 'required|max:100', 'last_name' => 'nullable|max:100', 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($u->id)], 'phone' => 'nullable|max:50']);
         $data['last_name'] = $data['last_name'] ?? '';
         $u->forceFill($data)->save();
 
-        return response()->json(['message' => 'Wasifu umehifadhiwa']);
+        // Sync first/last name (and email) across NahauAuthor rows and matching reader account so all stories update automatically
+        $fullName = trim($u->first_name . ' ' . $u->last_name) ?: $u->email;
+        $newEmail = strtolower(trim((string) $u->email));
+        \App\Models\NahauAuthor::where('user_id', $u->id)
+            ->orWhereRaw('LOWER(email) = ?', [$oldEmail])
+            ->orWhereRaw('LOWER(email) = ?', [$newEmail])
+            ->update([
+                'name' => $fullName,
+                'email' => $u->email,
+            ]);
+
+        \App\Models\Maanuser::whereRaw('LOWER(email) = ?', [$oldEmail])
+            ->orWhereRaw('LOWER(email) = ?', [$newEmail])
+            ->update([
+                'first_name' => (string) $u->first_name,
+                'last_name' => (string) $u->last_name,
+            ]);
+
+        return response()->json(['message' => 'Profile updated successfully']);
     }
 
     public function duties(Request $r)

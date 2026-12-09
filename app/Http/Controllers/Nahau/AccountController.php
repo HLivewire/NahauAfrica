@@ -739,7 +739,8 @@ class AccountController extends Controller
             ->firstOrFail();
 
         $now = now();
-        $part->status = 1; // Published
+        // All submitted/published stories from normal users await Editor-in-Chief approval before appearing publicly
+        $part->status = 0;
         $part->date = $now->toDateString();
         if ($r->filled('title')) {
             $part->title = $r->input('title');
@@ -754,6 +755,7 @@ class AccountController extends Controller
         $meta = NahauStoryMeta::where('news_id', $part->id)->first();
         if ($meta) {
             $meta->published_at = $now;
+            $meta->editorial_status = 'pending_approval';
             $meta->save();
         }
 
@@ -770,16 +772,17 @@ class AccountController extends Controller
             }
         }
 
+        $msg = 'Submitted for Editor-in-Chief approval! Your story will go live on the site once approved.';
         if ($r->expectsJson()) {
             return response()->json([
-                'status' => 'published',
+                'status' => 'pending_approval',
                 'published_at' => $now->format('M d, Y · h:i A'),
                 'time_ago' => $now->diffForHumans(),
-                'message' => 'Chapter published successfully!',
+                'message' => $msg,
             ]);
         }
 
-        return redirect()->route('account.story.edit', ['id' => $part->series_id, 'tab' => 'contents'])->with('ok', 'Chapter published successfully!');
+        return redirect()->route('account.story.edit', ['id' => $part->series_id, 'tab' => 'contents'])->with('ok', $msg);
     }
 
     public function partDelete(int $partId)
@@ -925,7 +928,47 @@ class AccountController extends Controller
     {
         $all = ReaderNotes::for($this->me(), 200);
 
-        return view('nahau-account.notifications', ['pageNotes' => $this->paged($all, 10), 'unread' => ReaderNotes::unread($all)]);
+        return view('nahau-account.notifications', [
+            'pageNotes' => $this->paged($all, 12),
+            'unread' => ReaderNotes::unread($all),
+            'totalNotes' => count($all),
+        ]);
+    }
+
+    public function notificationsOpen(Request $r)
+    {
+        $u = $this->me();
+        $key = trim((string) $r->query('key', ''));
+        $to = trim((string) $r->query('to', ''));
+
+        if ($key !== '') {
+            ReaderNotes::dismiss((int) $u->id, [$key]);
+
+            if (str_starts_with($key, 'editorial:') && Schema::hasTable('nahau_editorial_alerts')) {
+                $alertId = (int) substr($key, strlen('editorial:'));
+                if ($alertId > 0) {
+                    \App\Models\NahauEditorialAlert::where('id', $alertId)
+                        ->whereRaw('LOWER(recipient_email) = ?', [strtolower((string) $u->email)])
+                        ->update(['read_at' => now()]);
+                }
+            }
+        }
+
+        // Allow only safe relative paths or same-host URLs
+        $safeTarget = route('account.notifications');
+        if ($to !== '') {
+            if (str_starts_with($to, '/')) {
+                $safeTarget = $to;
+            } else {
+                $toHost = parse_url($to, PHP_URL_HOST);
+                $appHost = parse_url(url('/'), PHP_URL_HOST);
+                if ($toHost && ($toHost === $appHost || $toHost === $r->getHost())) {
+                    $safeTarget = $to;
+                }
+            }
+        }
+
+        return redirect()->to($safeTarget);
     }
 
     public function notificationsRead()
@@ -933,6 +976,30 @@ class AccountController extends Controller
         $this->me()->forceFill(['notif_seen_at' => now()])->save();
 
         return back();
+    }
+
+    public function notificationsClear(Request $r)
+    {
+        $u = $this->me();
+        $all = ReaderNotes::for($u, 200);
+        $keys = array_column($all, 'key');
+
+        ReaderNotes::dismiss((int) $u->id, $keys);
+
+        if (Schema::hasTable('nahau_editorial_alerts') && ! empty($u->email)) {
+            \App\Models\NahauEditorialAlert::where('audience', \App\Models\NahauEditorialAlert::AUDIENCE_AUTHOR)
+                ->whereRaw('LOWER(recipient_email) = ?', [strtolower((string) $u->email)])
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        }
+
+        $u->forceFill(['notif_seen_at' => now()])->save();
+
+        if ($r->expectsJson()) {
+            return response()->json(['ok' => true, 'cleared' => count($keys)]);
+        }
+
+        return back()->with('ok', 'All notifications cleared.');
     }
 
     public function getOrCreateAuthor(Maanuser $u): NahauAuthor
@@ -950,8 +1017,9 @@ class AccountController extends Controller
                 'name' => $name,
                 'slug' => $slug,
                 'email' => $u->email,
-                'role' => 'Author',
-                'bio' => $u->bio ?: 'Author sharing captivating stories on Nahau Africa.',
+                'role' => null,
+                'is_official_author' => false,
+                'bio' => $u->bio ?: 'Storyteller sharing original stories on Nahau Africa.',
                 'photo' => $u->photo,
                 'cover' => $u->cover,
                 'country' => $u->country ?: 'Tanzania',
@@ -1040,26 +1108,43 @@ class AccountController extends Controller
 
         $u->forceFill($d)->save();
 
-        // Sync with author record
+        // Sync with ALL matching author records (updates author name across every story automatically)
+        $fullName = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: 'Author';
         $author = $this->getOrCreateAuthor($u);
-        $author->name = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: 'Author';
-        $author->bio = $u->bio;
-        $author->country = $u->country;
-        $author->city = $u->country;
-        if (!empty($d['photo'])) {
-            $author->photo = $d['photo'];
-        } elseif (!empty($u->photo)) {
-            $author->photo = $u->photo;
+        $syncFields = [
+            'name' => $fullName,
+            'bio' => $u->bio,
+            'country' => $u->country,
+            'city' => $u->country,
+        ];
+        if (! empty($d['photo'])) {
+            $syncFields['photo'] = $d['photo'];
+        } elseif (! empty($u->photo)) {
+            $syncFields['photo'] = $u->photo;
         }
-        if (!empty($d['cover'])) {
-            $author->cover = $d['cover'];
-        } elseif (!empty($u->cover)) {
-            $author->cover = $u->cover;
+        if (! empty($d['cover'])) {
+            $syncFields['cover'] = $d['cover'];
+        } elseif (! empty($u->cover)) {
+            $syncFields['cover'] = $u->cover;
         }
         if (isset($d['featured_stories'])) {
-            $author->featured_stories = $d['featured_stories'];
+            $syncFields['featured_stories'] = $d['featured_stories'];
         }
-        $author->save();
+        $author->fill($syncFields)->save();
+
+        // Ensure any duplicate author rows with the same email also stay in sync
+        if (! empty($u->email)) {
+            NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $u->email)])
+                ->where('id', '!=', $author->id)
+                ->update(['name' => $fullName]);
+
+            // Sync matching staff User account if the same person also has a staff account
+            \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower((string) $u->email)])
+                ->update([
+                    'first_name' => (string) $u->first_name,
+                    'last_name' => (string) ($u->last_name ?? ''),
+                ]);
+        }
 
         return back()->with('ok', __('Profile updated successfully.'))->withCookie(cookie('nh_lang', $d['lang'], 60 * 24 * 365));
     }

@@ -135,26 +135,18 @@
                             <span class="nx-wt-avatar-initials">{{ strtoupper(substr($authorName, 0, 1)) }}</span>
                         @endif
                     </span>
-                    <span class="nx-wt-author-name">{{ $authorSlug }}</span>
+                    <span class="nx-wt-author-name">{{ $authorName }}</span>
                 </a>
 
-                {{-- Telemetry / Stats: Real Views, Real Stars, Parts --}}
+                {{-- Telemetry / Stats: Combined Chapter Views & Parts (no star icons) --}}
                 <div class="nx-wt-stats">
-                    {{-- Views --}}
-                    <span class="nx-wt-stat" title="{{ __('Reads / Views') }}">
+                    {{-- Total Views across all chapters --}}
+                    <span class="nx-wt-stat" title="{{ __('Total views across all chapters') }}">
                         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                             <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                             <circle cx="12" cy="12" r="3" stroke-width="2"/>
                         </svg>
                         <span>{{ $displayViews }}</span>
-                    </span>
-
-                    {{-- Stars / Votes --}}
-                    <span class="nx-wt-stat nx-wt-stat-star" title="{{ __('Stars / Votes') }}">
-                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>{{ $displayStars }}</span>
                     </span>
 
                     {{-- Parts count --}}

@@ -59,7 +59,12 @@
     <div class="lsw" role="group" aria-label="Language"><a href="{{ route('account.lang', 'en') }}" class="{{ $lg === 'en' ? 'on' : '' }}" aria-current="{{ $lg === 'en' ? 'true' : 'false' }}">ENG</a><a href="{{ route('account.lang', 'sw') }}" class="{{ $lg === 'sw' ? 'on' : '' }}" aria-current="{{ $lg === 'sw' ? 'true' : 'false' }}">SWH</a></div>
     <div class="dwrap"><button class="ib" data-dd="ddN" aria-label="Notifications" aria-haspopup="true">{!! Icons::svg('bell') !!}@if($unreadN)<span class="dot"></span>@endif</button>
       <div class="dd dd-n" id="ddN" role="menu">
-        <div class="dd-h"><b>Notifications</b>@if($unreadN)<form method="post" action="{{ route('account.notifications.read') }}" style="margin-left:auto">@csrf<button type="submit" style="border:0;background:none;color:var(--pri);font-weight:700;font-size:12px">Mark all as read</button></form>@endif</div>
+        <div class="dd-h">
+          <b>Notifications</b>
+          @if(count($allNotes))
+            <form method="post" action="{{ route('account.notifications.clear') }}" style="margin-left:auto">@csrf<button type="submit" style="border:0;background:none;color:var(--red);font-weight:700;font-size:12px">Clear all</button></form>
+          @endif
+        </div>
         <div class="nlist">@forelse(array_slice($allNotes, 0, 8) as $n)<a class="nrow{{ $n['unread'] ? ' un' : '' }}" href="{{ $n['url'] }}"><span class="av" style="background:var(--pri-soft);color:var(--pri);display:grid;place-items:center">{!! Icons::svg($n['icon'], 'sm') !!}</span><div><b>{{ $n['title'] }}</b><span>{{ $n['body'] }}</span><small>{{ $n['label'] }} · {{ $n['at']->locale('en')->diffForHumans() }}</small></div></a>@empty<div class="empty">No new notifications</div>@endforelse</div>
         <div class="dd-f"><a href="{{ route('account.notifications') }}">All notifications</a></div>
       </div></div>

@@ -38,7 +38,7 @@
 </div>
 
 {{-- Main Dashboard Grid --}}
-<div class="dgrid rise" style="margin-bottom:24px;grid-template-columns:1.35fr 1fr">
+<div class="dgrid ac-dash-grid rise" style="margin-bottom:24px">
   {{-- Card 1: Read Later / Continue Reading --}}
   <div class="card">
     <div class="sechd" style="margin-bottom:14px">
@@ -47,7 +47,7 @@
         <p class="sub-t" style="margin:0">Stories you stopped partway through — pick up right where you left off.</p>
       </div>
       <div class="sp"></div>
-      <a href="{{ route('account.later') }}" class="btn sm sec" style="border-radius:9999px;font-size:12px">View All ({{ $later }})</a>
+      <a href="{{ route('account.later') }}" class="btn sm sec" style="border-radius:9999px;font-size:12px;white-space:nowrap">View All ({{ $later }})</a>
     </div>
 
     @if(isset($readLaterItems) && $readLaterItems->isNotEmpty())
@@ -58,11 +58,11 @@
             $img = nimage($st);
             $pct = max(0, min(100, (int) ($item->progress ?? 0)));
           @endphp
-          <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border-col, #E5E7EB);border-radius:12px;background:var(--hov, #F9FAFB)">
-            <div style="width:42px;height:58px;border-radius:7px;background-size:cover;background-position:center;background-color:#E5E7EB;flex-shrink:0;@if($img) background-image:url('{{ $img }}') @endif"></div>
-            <div style="min-width:0;flex:1">
-              <b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg, #111827)">{{ $item->title }}</b>
-              <div style="font-size:12px;color:var(--mut);margin-top:2px">
+          <div class="ac-rl-row">
+            <div class="ac-rl-cover" style="@if($img) background-image:url('{{ $img }}') @endif"></div>
+            <div class="ac-rl-info">
+              <b class="ac-rl-title">{{ $item->title }}</b>
+              <div class="ac-rl-meta">
                 @if($item->resume_chapter)
                   <span>{{ $item->resume_chapter }}</span> ·
                 @endif
@@ -74,7 +74,7 @@
                 </div>
               @endif
             </div>
-            <a class="btn sm" href="{{ $item->resume_url }}" style="background:var(--pri);color:#fff;display:inline-flex;align-items:center;gap:5px;border-radius:9999px;padding:7px 14px;font-weight:700;flex-shrink:0">
+            <a class="btn sm ac-rl-btn" href="{{ $item->resume_url }}">
               <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Continue</span>
             </a>
@@ -97,7 +97,7 @@
     <div class="lg-row"><i style="background:var(--pri)"></i>Published<span>{{ $subsOk }}</span></div>
     <div class="lg-row"><i style="background:var(--hov)"></i>Total Works<span>{{ $subsTotal }}</span></div>
     <div style="margin-top:14px">
-      <a href="{{ route('account.mine') }}" class="btn sm" style="background:var(--pri);color:#fff;border-radius:9999px;font-size:12px;display:inline-flex;align-items:center;gap:6px">
+      <a href="{{ route('account.mine') }}" class="btn sm" style="background:var(--pri);color:#fff;border-radius:9999px;font-size:12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:0 16px;height:34px">
         <span>Go to Story Pipeline →</span>
       </a>
     </div>
@@ -109,10 +109,15 @@
   <div class="sechd">
     <div>
       <h4>Recent Notifications</h4>
-      <p class="sub-t">New releases, editorial updates, story reviews, and community alerts.</p>
+      <p class="sub-t">New approved releases, editorial updates, and story alerts.</p>
     </div>
     <div class="sp"></div>
-    <a class="btn sm sec" href="{{ route('account.notifications') }}" style="border-radius:9999px">View All</a>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      @if(count($notes))
+        <form method="post" action="{{ route('account.notifications.clear') }}">@csrf<button class="btn sm dng" type="submit" style="border-radius:9999px">Clear All</button></form>
+      @endif
+      <a class="btn sm sec" href="{{ route('account.notifications') }}" style="border-radius:9999px">View All</a>
+    </div>
   </div>
   @include('nahau-account._notes', ['list' => array_slice($notes, 0, 5)])
 </div>

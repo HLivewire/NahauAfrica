@@ -353,8 +353,8 @@ class ReaderCommentsAndCardsTest extends TestCase
                 );
             }
 
-            // Have our real viewer view Hero B (creates real nahau_reads row)
-            $this->actingAs($viewer, 'maanuser')->get('/african-heroes/hero-b-p1-' . $ts)->assertOk();
+            // Have our real viewer start reading Hero B chapter (creates real unique nahau_reads row)
+            $this->actingAs($viewer, 'maanuser')->get('/read/hero-b-p1-' . $ts)->assertOk();
 
             // Visit Hero A detail page -> check summary has NO read duration, Hero B appears ONCE in "You may also like", and shows real viewer name (NOT "friends like this")
             $html = $this->get('/african-heroes/hero-a-ch1-' . $ts)->assertOk()->getContent();

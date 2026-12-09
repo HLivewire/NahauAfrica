@@ -132,10 +132,12 @@
                         (document.referrer && document.referrer.indexOf('android-app://') !== -1) ||
                         (window.location.search && window.location.search.indexOf('source=pwa') !== -1);
             var isForced = window.location.search && (window.location.search.indexOf('splash=1') !== -1 || window.location.search.indexOf('welcome=1') !== -1);
+            var isStaffSession = {{ auth('web')->check() ? 'true' : 'false' }};
+            var isSameOriginNav = !!(document.referrer && document.referrer.indexOf(window.location.origin) === 0);
+            var isPreviewUrl = !!(window.location.search && window.location.search.indexOf('admin_preview=1') !== -1);
 
-            // The anthem welcome splash appears ONLY in the installed PWA app (or via explicit test param ?welcome=1),
-            // and only on cold app launch (once per session). It is NEVER shown in normal website browsing or reload!
-            if ((isPwa || isForced) && !sessionStorage.getItem('nx_pwa_splash_seen')) {
+            // Never show welcome splash for staff (Visit Site / Preview) or same-origin navigation!
+            if (!isStaffSession && !isSameOriginNav && !isPreviewUrl && (isPwa || isForced) && !sessionStorage.getItem('nx_pwa_splash_seen')) {
                 document.documentElement.classList.add('is-pwa-launch');
                 try {
                     sessionStorage.setItem('nx_pwa_splash_seen', '1');
@@ -233,6 +235,7 @@
 
 <body class="{{$settings->theme_color??'theme-broadcast'}}">
 
+@unless(auth('web')->check() || request()->boolean('admin_preview'))
 <!-- App Opening / Welcome Splash Screen (Clean off-white background, anthem logo, no borders or cards) -->
 <div id="nx-app-splash" class="nx-app-splash" aria-hidden="true">
     <div class="nx-splash-inner">
@@ -246,6 +249,7 @@
         </div>
     </div>
 </div>
+@endunless
 
 <div id="main-wrapper">
     @empty($headers)

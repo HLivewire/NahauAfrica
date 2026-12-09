@@ -90,8 +90,7 @@
                 ]);
             }
         }
-        $realNamedTotal = count($readerIdsOrdered) + count($staffIdsOrdered);
-        $effectiveViewersTotal = max($viewersCount, $realNamedTotal, $viewers->count());
+        $effectiveViewersTotal = max($viewersCount, $viewers->count());
         $otherViewersCount = max(0, $effectiveViewersTotal - 1);
 
         $heroPortrait = null;
@@ -197,12 +196,12 @@
                         @if($viewers->isNotEmpty())
                             @php $firstViewerName = $viewers->first()['name']; @endphp
                             @if($otherViewersCount > 0)
-                                {{ $firstViewerName }} {{ __('and') }} {{ number_format($otherViewersCount) }} {{ $otherViewersCount === 1 ? __('other reader') : __('other readers') }} {{ __('viewed this') }}
+                                {{ $firstViewerName }} {{ __('and') }} {{ number_format($otherViewersCount) }} {{ $otherViewersCount === 1 ? __('other') : __('others') }} {{ __('viewed this') }}
                             @else
                                 {{ $firstViewerName }} {{ __('viewed this') }}
                             @endif
                         @elseif($viewersCount > 0)
-                            {{ __('Viewed by') }} {{ number_format($viewersCount) }} {{ $viewersCount === 1 ? __('reader') : __('readers') }}
+                            {{ number_format($viewersCount) }} {{ $viewersCount === 1 ? __('view') : __('views') }}
                         @else
                             {{ __('Be the first to view this story') }}
                         @endif
@@ -304,12 +303,12 @@
                     @if($viewers->isNotEmpty())
                         @php $firstViewerName = $viewers->first()['name']; @endphp
                         @if($otherViewersCount > 0)
-                            {{ $firstViewerName }} {{ __('and') }} {{ number_format($otherViewersCount) }} {{ $otherViewersCount === 1 ? __('other reader') : __('other readers') }} {{ __('viewed this') }}
+                            {{ $firstViewerName }} {{ __('and') }} {{ number_format($otherViewersCount) }} {{ $otherViewersCount === 1 ? __('other') : __('others') }} {{ __('viewed this') }}
                         @else
                             {{ $firstViewerName }} {{ __('viewed this') }}
                         @endif
                     @elseif($viewersCount > 0)
-                        {{ __('Viewed by') }} {{ number_format($viewersCount) }} {{ $viewersCount === 1 ? __('reader') : __('readers') }}
+                        {{ number_format($viewersCount) }} {{ $viewersCount === 1 ? __('view') : __('views') }}
                     @else
                         {{ __('Be the first to view this story') }}
                     @endif

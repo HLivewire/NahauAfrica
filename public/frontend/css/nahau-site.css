@@ -3665,20 +3665,42 @@ header,
 }
 .nx .nx-xs-btn.is-xs-loading {
     position: relative !important;
-    opacity: 0.92;
+    opacity: 0.94;
     pointer-events: none;
     cursor: progress;
     color: transparent !important;
 }
-.nx .nx-xs-btn.is-xs-loading span {
+.nx .nx-xs-btn.is-xs-loading span,
+.nx .nx-xs-btn.is-xs-loading i {
     opacity: 0 !important;
     visibility: hidden !important;
 }
-.nx .nx-xs-btn.is-xs-loading i {
+.nx .nx-xs-btn.is-xs-loading::after {
+    content: '' !important;
     position: absolute !important;
     left: 50% !important;
     top: 50% !important;
-    transform: translate(-50%, -50%) !important;
+    width: 22px !important;
+    height: 22px !important;
+    margin: -11px 0 0 -11px !important;
+    border-radius: 50% !important;
+    border: 2.8px solid rgba(230, 0, 0, 0.25) !important;
+    border-top-color: #E60000 !important;
+    animation: nxXsSpin 0.65s linear infinite !important;
+    box-sizing: border-box !important;
+}
+@media (max-width: 991px) {
+    .nx-pwa-popover {
+        position: fixed !important;
+        left: 16px !important;
+        right: 16px !important;
+        bottom: 18px !important;
+        top: auto !important;
+        width: auto !important;
+        max-width: 380px !important;
+        margin: 0 auto !important;
+        z-index: 10050 !important;
+    }
 }
 .nx .nx-xs-btn.is-xs-loading i::before {
     content: '' !important;

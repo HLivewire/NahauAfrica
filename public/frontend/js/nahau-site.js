@@ -271,9 +271,23 @@
             }
         }
 
+        function showPwaToast(msg) {
+            var old = document.getElementById('nxPwaToast');
+            if (old) old.remove();
+            var t = document.createElement('div');
+            t.id = 'nxPwaToast';
+            t.setAttribute('role', 'status');
+            t.textContent = msg;
+            t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 18px;border-radius:999px;font:600 13px/1.35 system-ui,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.28);z-index:10060;max-width:calc(100vw - 32px);text-align:center;transition:opacity .3s ease;';
+            document.body.appendChild(t);
+            setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 320); }, 3600);
+        }
+
         btn.addEventListener('click', function (e) {
             e.stopPropagation();
             if (deferredPrompt) {
+                togglePop(false);
+                if (typeof window.nhCloseMobileMenu === 'function') window.nhCloseMobileMenu();
                 deferredPrompt.prompt();
                 deferredPrompt.userChoice.then(function (choiceResult) {
                     if (choiceResult.outcome === 'accepted') {
@@ -300,6 +314,10 @@
         if (actionBtn) {
             actionBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
+                // Always close the install card & mobile drawer immediately on click
+                togglePop(false);
+                if (typeof window.nhCloseMobileMenu === 'function') window.nhCloseMobileMenu();
+
                 if (deferredPrompt) {
                     deferredPrompt.prompt();
                     deferredPrompt.userChoice.then(function (choiceResult) {
@@ -315,18 +333,14 @@
                 } else {
                     var isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
                     if (isIos) {
-                        actionBtn.innerHTML = '<span>Tap Share ⎋ & "Add to Home Screen" ➕</span>';
+                        showPwaToast('Tap Share and choose "Add to Home Screen" to install Nahau Africa.');
                     } else {
-                        actionBtn.innerHTML = '<i class="fas fa-check" style="margin-right:6px"></i> <span>Installed!</span>';
                         localStorage.setItem('pwa_installed', 'true');
                         try {
                             document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
                         } catch(err){}
-                        document.documentElement.classList.add('pwa-installed');
-                        setTimeout(function () {
-                            if (pop) togglePop(false);
-                            hidePwaButton();
-                        }, 700);
+                        hidePwaButton();
+                        showPwaToast('Nahau Africa app ready! You can also pin it from your browser menu.');
                     }
                 }
             });
@@ -689,6 +703,17 @@
 
 /* ---- Story card click loading state (dimmed opacity + centered spinning loader) ---- */
 (function() {
+  function clearCardLoading() {
+    document.querySelectorAll('.is-card-loading').forEach(function (el) {
+      el.classList.remove('is-card-loading');
+    });
+    document.querySelectorAll('.nx-card-spinner-overlay').forEach(function (ov) {
+      ov.remove();
+    });
+  }
+
+  window.nhClearCardLoading = clearCardLoading;
+
   window.nhTriggerCardLoading = function(card, url) {
     if (!card) return;
     card.classList.add('is-card-loading');
@@ -702,6 +727,12 @@
       setTimeout(function() { window.location.href = url; }, 35);
     }
   };
+
+  // Clear stuck card spinners whenever returning via Browser Back (bfcache) or tab restore
+  window.addEventListener('pageshow', clearCardLoading);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') clearCardLoading();
+  });
 
   document.addEventListener('click', function(e) {
     // Skip if clicking internal action buttons (favourite heart, author profile, share dots, etc.)
