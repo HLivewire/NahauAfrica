@@ -154,4 +154,20 @@ class CloudStorageIntegrationTest extends TestCase
         Config::set('filesystems.default', 'local');
         $this->assertSame('media', media_disk_name());
     }
+
+    public function test_inline_story_images_with_localhost_urls_rewrite_to_cloud_bucket_url_and_login_drawer_uses_logo(): void
+    {
+        Storage::fake('public');
+        Config::set('filesystems.media_disk', 'public');
+        Config::set('filesystems.default', 'public');
+        Config::set('filesystems.disks.public.url', 'https://fls-test.laravel.cloud');
+
+        $legacyHtml = '<figure class="nx-story-img-block"><img src="http://127.0.0.1:4040/uploads/images/nahau/part_inline_81_1796631355_g90d.jpg" alt="Story image"></figure>';
+        $cleaned = nclean($legacyHtml);
+        $this->assertStringNotContainsString('127.0.0.1:4040', $cleaned);
+        $this->assertStringContainsString('uploads/images/nahau/part_inline_81_1796631355_g90d.jpg', $cleaned);
+
+        // Login drawer on homepage renders the crisp broadcast_logo_footer.png
+        $this->get('/')->assertOk()->assertSee('uploads/images/logo/broadcast_logo_footer.png');
+    }
 }

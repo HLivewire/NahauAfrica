@@ -229,7 +229,7 @@
 </head>
 <body>
 @php
-    $logoUrl = settings()->logo ? media_url(settings()->logo) : asset('adminassets/img/nahau/nahau-brand-logo.png');
+    $logoUrl = asset('uploads/images/logo/broadcast_logo_footer.png');
     $eyeBtn = '<button type="button" class="nh-rp-eye" data-rp-eye aria-label="'.e(__('Show password')).'" data-show="'.e(__('Show password')).'" data-hide="'.e(__('Hide password')).'" aria-pressed="false">'
         .'<svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>'
         .'<svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.9 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 4M6.1 7.4A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4-.9"/><path d="M9.9 9.9a3.2 3.2 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>'

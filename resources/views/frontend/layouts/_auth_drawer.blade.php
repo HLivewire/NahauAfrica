@@ -18,7 +18,7 @@
 <aside class="nahau-drawer" id="nahauDrawer" role="dialog" aria-modal="true" aria-label="{{ __('Account') }}" aria-hidden="true" @if($nahauStart) data-nahau-start="{{ $nahauStart }}" @elseif($nahauAlert || $nahauNotice) data-nahau-start="login" @endif>
     <button type="button" class="nahau-drawer-close" data-nahau-close="drawer" aria-label="{{ __('Close') }}">&times;</button>
     <div class="nahau-drawer-body">
-        <a class="nahau-d-logo" href="{{ URL('/') }}"><img src="{{ settings()->logo ? media_url(settings()->logo) : asset('adminassets/img/nahau/nahau-brand-logo.png') }}" alt="{{ config('app.name') }}"></a>
+        <a class="nahau-d-logo" href="{{ URL('/') }}"><img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" alt="{{ config('app.name') }}"></a>
 
         {{-- LOGIN --}}
         <section class="nahau-panel is-active" data-panel="login">

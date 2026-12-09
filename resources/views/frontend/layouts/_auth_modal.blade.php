@@ -7,7 +7,7 @@
 
         {{-- Brand Logo --}}
         <div style="text-align:center;margin-bottom:16px">
-            <img src="{{ settings()->logo ? media_url(settings()->logo) : asset('adminassets/img/nahau/nahau-brand-logo.png') }}" alt="{{ config('app.name') }}" style="height:38px;max-width:180px;object-fit:contain">
+            <img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" alt="{{ config('app.name') }}" style="height:38px;max-width:180px;object-fit:contain">
         </div>
 
         {{-- ============================================================= --}}

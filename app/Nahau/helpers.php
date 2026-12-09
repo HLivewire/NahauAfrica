@@ -152,7 +152,7 @@ if (! function_exists('nclean')) {
         $html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
         $html = preg_replace('/(href|src)\s*=\s*(["\'])\s*javascript:[^"\']*\2/i', '$1="#"', $html);
 
-        return $html;
+        return media_rewrite_html($html);
     }
 }
 

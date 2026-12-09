@@ -76,7 +76,10 @@ function media_url($path)
     if (empty($path) || !is_string($path)) {
         return '';
     }
-    if (preg_match('#^(https?:)?//#i', $path)) {
+    // Strip stale local dev origins (e.g. http://127.0.0.1:4040/uploads/...) so cloud bucket serves them properly
+    if (preg_match('#^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?/(?:public/)?(uploads/.+)$#i', $path, $lm)) {
+        $path = $lm[1];
+    } elseif (preg_match('#^(https?:)?//#i', $path)) {
         return $path;
     }
     $key = media_key($path);
@@ -84,6 +87,38 @@ function media_url($path)
         return asset($key);
     }
     return media_disk()->url($key);
+}
+function media_rewrite_html(?string $html): string
+{
+    if ($html === null || $html === '' || stripos($html, '<img') === false) {
+        return (string) $html;
+    }
+
+    return (string) preg_replace_callback(
+        '/(<img\b[^>]*?\bsrc\s*=\s*)(["\'])([^"\']+)\2/i',
+        static function (array $m): string {
+            $src = trim($m[3]);
+            if ($src === '' || str_starts_with($src, 'data:')) {
+                return $m[0];
+            }
+            if (preg_match('~^(?:https?://(?:127\.0\.0\.1|localhost)(?::\d+)?/|/(?:public/)?|(?:public/)?)?(uploads/[^\s"\'?#]+)(.*)$~i', $src, $um)) {
+                $rewritten = media_url($um[1]) . ($um[2] ?? '');
+
+                return $m[1] . $m[2] . htmlspecialchars($rewritten, ENT_QUOTES, 'UTF-8') . $m[2];
+            }
+            $appUrl = rtrim((string) config('app.url', ''), '/');
+            if ($appUrl !== '' && str_starts_with($src, $appUrl . '/uploads/')) {
+                $rel = ltrim(substr($src, strlen($appUrl)), '/');
+                $parts = explode('?', $rel, 2);
+                $rewritten = media_url($parts[0]) . (isset($parts[1]) ? '?' . $parts[1] : '');
+
+                return $m[1] . $m[2] . htmlspecialchars($rewritten, ENT_QUOTES, 'UTF-8') . $m[2];
+            }
+
+            return $m[0];
+        },
+        $html
+    );
 }
 function media_exists($path)
 {
