@@ -179,6 +179,7 @@ Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,s
     Route::get('/stories/{news}', 'storyShow')->whereNumber('news')->name('stories.show');
     Route::get('/notifications', 'notificationsIndex')->name('notifications.index');
     Route::post('/notifications/{news}/clear', 'notificationClear')->whereNumber('news')->name('notifications.clear');
+    Route::post('/notifications/alerts/{alert}/clear', 'alertClear')->whereNumber('alert')->name('notifications.alerts.clear');
     Route::post('/notifications/clear-all', 'notificationsClearAll')->name('notifications.clearAll');
     Route::post('/languages', 'storeLanguage')->name('languages.store');
     Route::delete('/languages/{code}', 'destroyLanguage')->name('languages.destroy');
@@ -221,6 +222,14 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
         Route::get('/', 'index');
         Route::get('export', 'export')->name('.export');
         Route::get('{log}', 'show')->whereNumber('log')->name('.show');
+    });
+
+    // Translations & Chapter Audios moderation (Administrator & Editor-in-Chief)
+    Route::middleware('role:super-admin,admin,editor')->prefix('translations')->name('translations.')->controller(\App\Http\Controllers\Admin\TranslationModerationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('preview/{news}', 'preview')->whereNumber('news')->name('preview');
+        Route::patch('{translation}/visibility', 'toggleTranslation')->whereNumber('translation')->name('visibility');
+        Route::patch('audios/{audio}/visibility', 'toggleAudio')->whereNumber('audio')->name('audios.visibility');
     });
 
     Route::prefix('stories')->name('stories')->middleware('role:super-admin,admin,editor,translator,contributor,reporter')->group(function () {

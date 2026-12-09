@@ -14,6 +14,9 @@ class NahauChapterAudio extends Model
         'news_id' => 'integer',
         'generated_by' => 'integer',
         'duration_seconds' => 'float',
+        'admin_hidden' => 'boolean',
+        'admin_hidden_by' => 'integer',
+        'admin_hidden_at' => 'datetime',
         'published_at' => 'datetime',
     ];
 

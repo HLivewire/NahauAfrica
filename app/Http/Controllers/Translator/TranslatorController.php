@@ -7,12 +7,14 @@ use App\Models\NahauChapterAudio;
 use App\Models\NahauChapterTranslation;
 use App\Models\NahauLanguage;
 use App\Models\NahauStoryMeta;
+use App\Models\NahauTranslatorAlert;
 use App\Models\News;
 use App\Nahau\Audit;
 use App\Nahau\ChapterAudioGenerator;
 use App\Nahau\ChapterImagePreserver;
 use App\Nahau\Stories;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -397,8 +399,18 @@ class TranslatorController extends Controller
             return true;
         })->values();
 
+        $perPage = 12;
+        $page = max(1, (int) $r->query('page', 1));
+        $paginatedStories = new LengthAwarePaginator(
+            $filtered->forPage($page, $perPage)->values(),
+            $filtered->count(),
+            $perPage,
+            $page,
+            ['path' => $r->url(), 'query' => $r->query()]
+        );
+
         return view('translator.stories', [
-            'stories' => $filtered,
+            'stories' => $paginatedStories,
             'totalAll' => $catalog->count(),
             'translatedAll' => $catalog->where('has_translation', true)->count(),
             'untranslatedAll' => $catalog->where('has_translation', false)->count(),
@@ -520,9 +532,83 @@ class TranslatorController extends Controller
         return $unread->values();
     }
 
+    /**
+     * Unread Admin moderation alerts (translation hidden or chapter audio hidden by Administrator).
+     */
+    public static function unreadAdminAlertsForUser(int $userId): Collection
+    {
+        if (! Schema::hasTable('nahau_translator_alerts')) {
+            return collect();
+        }
+
+        $alerts = NahauTranslatorAlert::unreadFor($userId)->latest('id')->get();
+        if ($alerts->isEmpty()) {
+            return collect();
+        }
+
+        $newsIds = $alerts->pluck('news_id')->unique()->all();
+        $metaRows = DB::table('news')
+            ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+            ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+            ->leftJoin('newssubcategories as sc', 'sc.id', '=', 'news.subcategory_id')
+            ->leftJoin('newscategories as c', 'c.id', '=', 'sc.category_id')
+            ->whereIn('news.id', $newsIds)
+            ->select('news.id', 'news.title', 'news.image', 'm.series_id', 'm.chapter_no', 'ser.cover as series_cover', 'ser.title as series_title', 'c.slug as section')
+            ->get()
+            ->keyBy('id');
+
+        return $alerts->map(function (NahauTranslatorAlert $a) use ($metaRows) {
+            $row = $metaRows->get($a->news_id);
+            $bookId = (int) $a->news_id;
+            if ($row && $row->series_id) {
+                $firstId = NahauStoryMeta::where('series_id', $row->series_id)->orderBy('chapter_no')->value('news_id');
+                if ($firstId) {
+                    $bookId = (int) $firstId;
+                }
+            }
+            $cover = $row
+                ? ($row->series_cover ? media_url($row->series_cover) : ($row->image ? media_url($row->image) : null))
+                : null;
+            $secKey = $row->section ?? 'fiction';
+
+            return [
+                'type' => 'admin_alert',
+                'alert_id' => (int) $a->id,
+                'kind' => (string) $a->kind,
+                'news_id' => (int) $a->news_id,
+                'book_id' => $bookId,
+                'language' => strtolower((string) $a->language),
+                'language_label' => NahauLanguage::label((string) $a->language),
+                'title' => (string) ($a->title ?: ($row?->series_title ?: ($row?->title ?: 'Story'))),
+                'chapter_title' => (string) ($row?->title ?: ''),
+                'chapter_no' => $row?->chapter_no ? (int) $row->chapter_no : null,
+                'section_name' => self::SECTIONS[$secKey] ?? ucfirst((string) $secKey),
+                'message' => (string) $a->message,
+                'reason' => $a->reason,
+                'cover' => $cover,
+                'date' => $a->created_at,
+                'studio_url' => route('translator.stories.show', [
+                    'news' => $bookId,
+                    'chapter' => (int) $a->news_id,
+                    'lang' => strtolower((string) $a->language),
+                    'alert' => (int) $a->id,
+                ]),
+            ];
+        })->values();
+    }
+
+    public static function unreadAdminAlertsCount(int $userId): int
+    {
+        if (! Schema::hasTable('nahau_translator_alerts')) {
+            return 0;
+        }
+
+        return NahauTranslatorAlert::unreadFor($userId)->count();
+    }
+
     public static function unreadNotificationsCount(int $userId): int
     {
-        return self::unreadNotificationsForUser($userId)->count();
+        return self::unreadAdminAlertsCount($userId) + self::unreadNotificationsForUser($userId)->count();
     }
 
     /** Mark a story (all its chapters) as seen/cleared for the given translator. */
@@ -548,17 +634,32 @@ class TranslatorController extends Controller
         }
     }
 
-    /** GET /translator/notifications — New published stories awaiting translation (disappear on view or clear). */
-    public function notificationsIndex()
+    /** GET /translator/notifications — Admin hide alerts + new published stories awaiting translation (paginated). */
+    public function notificationsIndex(Request $r)
     {
-        $items = self::unreadNotificationsForUser((int) auth()->id());
+        $uid = (int) auth()->id();
+        $adminAlerts = self::unreadAdminAlertsForUser($uid);
+        $newStories = self::unreadNotificationsForUser($uid)->map(fn (array $s) => $s + ['type' => 'new_story']);
+        $combined = $adminAlerts->concat($newStories)->values();
+
+        $perPage = 10;
+        $page = max(1, (int) $r->query('page', 1));
+        $paginated = new LengthAwarePaginator(
+            $combined->forPage($page, $perPage)->values(),
+            $combined->count(),
+            $perPage,
+            $page,
+            ['path' => $r->url(), 'query' => $r->query()]
+        );
 
         return view('translator.notifications', [
-            'items' => $items,
+            'items' => $paginated,
+            'adminAlertsCount' => $adminAlerts->count(),
+            'newStoriesCount' => $newStories->count(),
         ]);
     }
 
-    /** POST /translator/notifications/{news}/clear — Clear a single notification. */
+    /** POST /translator/notifications/{news}/clear — Clear a single new-story notification. */
     public function notificationClear(int $news)
     {
         $uid = (int) auth()->id();
@@ -571,12 +672,34 @@ class TranslatorController extends Controller
         ]);
     }
 
-    /** POST /translator/notifications/clear-all — Clear all current notifications. */
+    /** POST /translator/notifications/alerts/{alert}/clear — Clear a single Admin-hidden alert. */
+    public function alertClear(int $alert)
+    {
+        $uid = (int) auth()->id();
+        if (Schema::hasTable('nahau_translator_alerts')) {
+            NahauTranslatorAlert::where('id', $alert)
+                ->where(function ($w) use ($uid) {
+                    $w->whereNull('user_id')->orWhere('user_id', $uid);
+                })
+                ->update(['read_at' => now()]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'remaining' => self::unreadNotificationsCount($uid),
+            'message' => 'Alert cleared.',
+        ]);
+    }
+
+    /** POST /translator/notifications/clear-all — Clear all current notifications & admin alerts. */
     public function notificationsClearAll()
     {
         $uid = (int) auth()->id();
         foreach (self::unreadNotificationsForUser($uid) as $item) {
             self::markStoryNotificationsSeen($uid, (int) $item['book_id']);
+        }
+        if (Schema::hasTable('nahau_translator_alerts')) {
+            NahauTranslatorAlert::unreadFor($uid)->update(['read_at' => now()]);
         }
 
         return response()->json([
@@ -589,9 +712,17 @@ class TranslatorController extends Controller
     /** GET /translator/stories/{news} — Per-chapter Responsive Translation & Audio Studio. */
     public function storyShow(Request $r, int $news)
     {
-        // Viewing a story automatically clears its unread notification for this translator
+        // Viewing a story automatically clears its unread notification / clicked Admin alert for this translator
         if (auth()->check()) {
-            self::markStoryNotificationsSeen((int) auth()->id(), $news);
+            $uid = (int) auth()->id();
+            self::markStoryNotificationsSeen($uid, $news);
+            if ($r->filled('alert') && Schema::hasTable('nahau_translator_alerts')) {
+                NahauTranslatorAlert::where('id', (int) $r->query('alert'))
+                    ->where(function ($w) use ($uid) {
+                        $w->whereNull('user_id')->orWhere('user_id', $uid);
+                    })
+                    ->update(['read_at' => now()]);
+            }
         }
         $story = Stories::query(false)->where('news.id', $news)->firstOrFail();
         $series = $story->series_id ? \App\Models\NahauSeries::find($story->series_id) : null;
@@ -617,6 +748,8 @@ class TranslatorController extends Controller
                 'title' => $t->title,
                 'description' => $t->description,
                 'status' => $t->status,
+                'admin_hidden' => (bool) ($t->admin_hidden ?? false),
+                'admin_hidden_reason' => $t->admin_hidden_reason ?? null,
                 'updated_at' => $t->updated_at?->format('M j, Y H:i'),
                 'published_at' => $t->published_at?->format('M j, Y H:i'),
             ];
@@ -631,6 +764,8 @@ class TranslatorController extends Controller
                 'url' => $au->url() . '?v=' . ($au->updated_at?->timestamp ?? time()),
                 'duration' => (float) $au->duration_seconds,
                 'status' => $au->status,
+                'admin_hidden' => (bool) ($au->admin_hidden ?? false),
+                'admin_hidden_reason' => $au->admin_hidden_reason ?? null,
                 'synced' => count($cues) > 0,
                 'cues' => $cues,
                 'updated_at' => $au->updated_at?->format('M j, Y H:i'),

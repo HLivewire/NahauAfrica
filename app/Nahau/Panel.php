@@ -153,6 +153,7 @@ class Panel
             ['file', 'Stories', [
                 ['Hadithi zote', route('admin.stories'), 'AETWC', 'news'],
             ]],
+            ['headphones', 'Translations & Audio', route('admin.translations.index'), 'AE', 'translations'],
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],
             ], \App\Models\NahauSlide::expiring()->count()],

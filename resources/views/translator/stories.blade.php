@@ -148,6 +148,26 @@
                 @endforeach
             </tbody>
         </table>
+        @if($stories->total() > 0)
+            <div class="pgn">
+                <span style="margin-right:auto;color:var(--mut);border:0">
+                    Showing {{ $stories->firstItem() }}–{{ $stories->lastItem() }} of {{ $stories->total() }}
+                </span>
+                @if($stories->currentPage() > 1)
+                    <a href="{{ $stories->previousPageUrl() }}" aria-label="Previous">&lsaquo;</a>
+                @endif
+                @foreach(range(max(1, $stories->currentPage() - 2), min($stories->lastPage(), $stories->currentPage() + 2)) as $pg)
+                    @if($pg == $stories->currentPage())
+                        <span class="on">{{ $pg }}</span>
+                    @else
+                        <a href="{{ $stories->url($pg) }}">{{ $pg }}</a>
+                    @endif
+                @endforeach
+                @if($stories->hasMorePages())
+                    <a href="{{ $stories->nextPageUrl() }}" aria-label="Next">&rsaquo;</a>
+                @endif
+            </div>
+        @endif
     @endif
 </div>
 @endsection

@@ -117,22 +117,88 @@ class PanelController extends Controller
             return redirect()->route('translator.dashboard');
         }
 
-        // 5. Administrator Dashboard ([A]): Preserved
+        // 5. Administrator Dashboard ([A]): 100% exact live database records
         $published = Stories::query()->count();
-        $languages = DB::table('nahau_story_meta as m')->join('news', 'news.id', '=', 'm.news_id')->where('news.status', 1)
-            ->select('m.language', DB::raw('count(*) as c'))->groupBy('m.language')->pluck('c', 'language')->all();
+        $drafts = Stories::query(false)->where('news.status', 0)->count();
+        $views = (int) Stories::query(false)->where('news.status', 1)->sum('news.viewers');
+
+        // Exact language distribution across all active languages (originals + published visible translations)
+        $langMap = \App\Models\NahauLanguage::allMap();
+        $origLangRows = Stories::query()
+            ->reorder()
+            ->select(DB::raw("LOWER(COALESCE(NULLIF(m.language, ''), 'en')) as lang"), DB::raw('count(*) as c'))
+            ->groupBy('lang')
+            ->pluck('c', 'lang')
+            ->all();
+        $trLangRows = \Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_translations')
+            ? \App\Models\NahauChapterTranslation::where('status', 'published')
+                ->where('admin_hidden', false)
+                ->select(DB::raw('LOWER(language) as lang'), DB::raw('count(*) as c'))
+                ->groupBy('lang')
+                ->pluck('c', 'lang')
+                ->all()
+            : [];
+        $languagesChart = [];
+        foreach ($langMap as $code => $meta) {
+            $cnt = (int) ($origLangRows[$code] ?? 0) + (int) ($trLangRows[$code] ?? 0);
+            if ($cnt > 0 || in_array($code, ['sw', 'en'], true)) {
+                $languagesChart[] = [$meta['name'], $cnt];
+            }
+        }
+
+        // Exact published Nahau stories per month (last 6 months, using COALESCE(date, DATE(created_at)))
         $months = [];
         for ($i = 5; $i >= 0; $i--) {
             $d = now()->subMonths($i);
-            $months[] = [$d->translatedFormat('M'), News::where('status', 1)->whereYear('date', $d->year)->whereMonth('date', $d->month)->count()];
+            $cnt = Stories::query(false)
+                ->where('news.status', 1)
+                ->whereRaw('YEAR(COALESCE(news.date, news.created_at)) = ? AND MONTH(COALESCE(news.date, news.created_at)) = ?', [$d->year, $d->month])
+                ->count();
+            $months[] = [$d->translatedFormat('M'), $cnt];
         }
-        $top = News::where('status', 1)->where('viewers', '>', 0)->orderByDesc('viewers')->take(6)->get(['title', 'viewers'])->map(fn ($n) => [Str::limit($n->title, 34), (int) $n->viewers])->all();
+        $top = Stories::query()
+            ->reorder()
+            ->where('news.viewers', '>', 0)
+            ->orderByDesc('news.viewers')
+            ->take(6)
+            ->get()
+            ->map(fn ($n) => [Str::limit((string) ($n->series_title ?: $n->title), 34), (int) $n->viewers])
+            ->all();
+
+        // Live Translation & Chapter Audio Moderation Metrics
+        $hasTr = \Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_translations');
+        $hasAu = \Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_audios');
+        $trStats = [
+            'translations_total' => $hasTr ? \App\Models\NahauChapterTranslation::count() : 0,
+            'translations_visible' => $hasTr ? \App\Models\NahauChapterTranslation::where('status', 'published')->where('admin_hidden', false)->count() : 0,
+            'translations_hidden' => $hasTr ? \App\Models\NahauChapterTranslation::where('admin_hidden', true)->count() : 0,
+            'audios_total' => $hasAu ? \App\Models\NahauChapterAudio::count() : 0,
+            'audios_visible' => $hasAu ? \App\Models\NahauChapterAudio::where('status', 'published')->where('admin_hidden', false)->count() : 0,
+            'audios_hidden' => $hasAu ? \App\Models\NahauChapterAudio::where('admin_hidden', true)->count() : 0,
+        ];
+
+        $recentModItems = $hasTr
+            ? \App\Models\NahauChapterTranslation::query()
+                ->from('nahau_chapter_translations as tr')
+                ->join('news as n', 'n.id', '=', 'tr.news_id')
+                ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'n.id')
+                ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+                ->leftJoin('users as u', 'u.id', '=', 'tr.translator_id')
+                ->select([
+                    'tr.id', 'tr.news_id', 'tr.language', 'tr.title', 'tr.status', 'tr.admin_hidden', 'tr.updated_at',
+                    'n.title as chapter_title', 'ser.title as series_title',
+                    DB::raw("TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))) as translator_name"),
+                ])
+                ->orderByDesc('tr.updated_at')
+                ->take(5)
+                ->get()
+            : collect();
 
         $d = [
             'role' => 'A',
             'published' => $published,
-            'drafts' => News::where('status', 0)->count(),
-            'views' => (int) News::where('status', 1)->sum('viewers'),
+            'drafts' => $drafts,
+            'views' => $views,
             'subs' => \App\Models\NahauSubscriber::whereNotNull('confirmed_at')->whereNull('unsubscribed_at')->count(),
             'opps' => \App\Models\NahauOpportunity::open()->count(),
             'oppsUnverified' => \App\Models\NahauOpportunity::whereNull('verified_by')->count(),
@@ -140,8 +206,10 @@ class PanelController extends Controller
             'newMsgs' => \App\Models\NahauMessage::where('status', 'new')->count(),
             'newOpp' => \App\Models\NahauOpportunitySubmission::where('status', 'new')->count(),
             'authors' => \App\Models\NahauAuthor::count(),
-            'languages' => [['Kiswahili', (int) ($languages['sw'] ?? 0)], ['English', (int) ($languages['en'] ?? 0)]],
+            'languages' => $languagesChart,
             'months' => $months, 'top' => $top,
+            'trStats' => $trStats,
+            'recentModItems' => $recentModItems,
             'pending' => \App\Models\NahauSubmission::where('status', 'new')->latest()->take(5)->get(),
             'expiring' => \App\Nahau\Panel::canRes('carousel') ? \App\Models\NahauSlide::expiring()->orderBy('ends_at')->get() : collect(),
         ];
@@ -179,10 +247,34 @@ class PanelController extends Controller
         }
         $uniq = fn ($f, $t) => $has ? (int) $reads()->whereBetween('day', [$f->toDateString(), $t->toDateString()])->distinct()->count('visitor') : 0;
         $uNow = $uniq($from, $to); $uPrev = $uniq($prevFrom, $from->copy()->subDay());
-        $pubNow = News::where('status', 1)->whereBetween('date', [$from->toDateString(), $to->toDateString()])->count();
-        $pubPrev = News::where('status', 1)->whereBetween('date', [$prevFrom->toDateString(), $from->copy()->subDay()->toDateString()])->count();
 
-        $perDay = fn ($model, $col, $status = null) => collect(range(6, 0))->map(fn ($i) => $model::whereDate($col, now()->subDays($i))->when($status !== null, fn ($q) => $q->where('status', $status))->count())->all();
+        $pubNow = Stories::query(false)
+            ->where('news.status', 1)
+            ->whereRaw('DATE(COALESCE(news.date, news.created_at)) BETWEEN ? AND ?', [$from->toDateString(), $to->toDateString()])
+            ->count();
+        $pubPrev = Stories::query(false)
+            ->where('news.status', 1)
+            ->whereRaw('DATE(COALESCE(news.date, news.created_at)) BETWEEN ? AND ?', [$prevFrom->toDateString(), $from->copy()->subDay()->toDateString()])
+            ->count();
+
+        // Exact 7-day sparklines: published stories/day AND unique readers/day (fixes old subSpark mismatch!)
+        $pubSpark = collect(range(6, 0))->map(function ($i) {
+            $day = now()->subDays($i)->toDateString();
+
+            return Stories::query(false)
+                ->where('news.status', 1)
+                ->whereRaw('DATE(COALESCE(news.date, news.created_at)) = ?', [$day])
+                ->count();
+        })->all();
+
+        $uniqueSpark = collect(range(6, 0))->map(function ($i) use ($has, $reads) {
+            if (! $has) {
+                return 0;
+            }
+            $day = now()->subDays($i)->toDateString();
+
+            return (int) $reads()->where('day', $day)->distinct()->count('visitor');
+        })->all();
 
         $countries = $has ? $reads()->whereBetween('day', [$from->toDateString(), $to->toDateString()])->whereNotNull('country')
             ->select('country', DB::raw('count(distinct visitor) as c'))->groupBy('country')->orderByDesc('c')->get() : collect();
@@ -194,13 +286,28 @@ class PanelController extends Controller
 
         $mostRead = $has ? $reads()->join('news', 'news.id', '=', 'nahau_reads.news_id')->whereBetween('day', [$from->toDateString(), $to->toDateString()])
             ->select('news.title', 'nahau_reads.language', DB::raw('count(*) as c'))->groupBy('news.id', 'news.title', 'nahau_reads.language')->orderByDesc('c')->take(5)->get()
-            ->map(fn ($x) => [Str::limit($x->title, 48), strtoupper($x->language === 'en' ? 'en' : 'sw'), (int) $x->c])->all() : [];
+            ->map(fn ($x) => [Str::limit($x->title, 48), strtoupper($x->language ?: 'en'), (int) $x->c])->all() : [];
+        $mostReadFallback = false;
+        if (empty($mostRead)) {
+            $mostRead = Stories::query()
+                ->reorder()
+                ->where('news.viewers', '>', 0)
+                ->orderByDesc('news.viewers')
+                ->take(5)
+                ->get()
+                ->map(fn ($x) => [Str::limit((string) ($x->series_title ?: $x->title), 48), strtoupper($x->language ?: 'en'), (int) $x->viewers])
+                ->all();
+            $mostReadFallback = ! empty($mostRead);
+        }
 
         $mLabels = $mSw = $mEn = [];
         for ($i = 9; $i >= 0; $i--) {
             $m = now()->subMonths($i);
-            $q = fn ($lang) => DB::table('news')->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')->where('news.status', 1)
-                ->whereYear('news.date', $m->year)->whereMonth('news.date', $m->month)->where('m.language', $lang)->count();
+            $q = fn ($lang) => Stories::query(false)
+                ->where('news.status', 1)
+                ->whereRaw('YEAR(COALESCE(news.date, news.created_at)) = ? AND MONTH(COALESCE(news.date, news.created_at)) = ?', [$m->year, $m->month])
+                ->whereRaw("LOWER(COALESCE(NULLIF(m.language, ''), 'en')) = ?", [$lang])
+                ->count();
             $mLabels[] = $m->translatedFormat('M'); $mSw[] = $q('sw'); $mEn[] = $q('en');
         }
 
@@ -216,21 +323,27 @@ class PanelController extends Controller
         $subsNow = \App\Models\NahauSubscriber::whereNotNull('confirmed_at')->whereBetween('confirmed_at', [$from, $to])->count();
         $subsPrev = \App\Models\NahauSubscriber::whereNotNull('confirmed_at')->whereBetween('confirmed_at', [$prevFrom, $from->copy()->subSecond()])->count();
         $pct = fn ($n, $p) => $p > 0 ? round(($n - $p) / $p * 100, 1) : null;
-        $closed = \App\Models\NahauOpportunity::count() - \App\Models\NahauOpportunity::open()->count();
+        $oppTotal = \App\Models\NahauOpportunity::count();
+        $oppOpen = (int) \App\Models\NahauOpportunity::open()->count();
+        $closed = max(0, $oppTotal - $oppOpen);
 
-        $stories = DB::table('news')->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
-            ->select('news.id', 'news.title', 'news.status', 'news.date', 'm.language', 'm.label', 'a.name as author')
-            ->orderByDesc('news.date')->orderByDesc('news.id')->paginate(5, ['*'], 'sp')->withQueryString();
+        $stories = Stories::query(false)
+            ->reorder()
+            ->select('news.id', 'news.title', 'news.status', 'news.date', 'news.created_at', 'm.language', 'm.slug', 'm.visible', 'a.name as author', 'ser.title as series_title')
+            ->orderByDesc(DB::raw('COALESCE(news.date, DATE(news.created_at))'))
+            ->orderByDesc('news.id')
+            ->paginate(10, ['*'], 'sp')
+            ->withQueryString();
 
         return [
             'range' => $range, 'rFrom' => $from, 'rTo' => $to, 'hasReads' => $has,
             'readsTotal' => array_sum($a), 'rLabels2' => $labels, 'rReads' => $a, 'rUniq' => $b,
             'uNow' => $uNow, 'uDelta' => $pct($uNow, $uPrev), 'pubNow' => $pubNow, 'pubDelta' => $pubNow - $pubPrev,
-            'subsNow' => $subsNow, 'subsDelta' => $pct($subsNow, $subsPrev), 'pubSpark' => $perDay(News::class, 'date', 1),
-            'subSpark' => $perDay(\App\Models\NahauSubscriber::class, 'confirmed_at'),
-            'cList' => $cList, 'cTotal' => (int) $countries->sum('c'), 'mostRead' => $mostRead,
+            'subsNow' => $subsNow, 'subsDelta' => $pct($subsNow, $subsPrev), 'pubSpark' => $pubSpark,
+            'subSpark' => $uniqueSpark,
+            'cList' => $cList, 'cTotal' => (int) $countries->sum('c'), 'mostRead' => $mostRead, 'mostReadFallback' => $mostReadFallback,
             'mLabels' => $mLabels, 'mSw' => $mSw, 'mEn' => $mEn, 'ret' => [$rLabels, $rRet, $rNew],
-            'oppOpen' => (int) \App\Models\NahauOpportunity::open()->count(), 'oppClosed' => (int) $closed, 'stories' => $stories,
+            'oppOpen' => $oppOpen, 'oppClosed' => (int) $closed, 'stories' => $stories,
         ];
     }
 
@@ -248,10 +361,22 @@ class PanelController extends Controller
 
     public function users(Request $r)
     {
-        $users = User::with('roles')->whereHas('roles', fn ($q) => $q->whereIn('slug', collect(Panel::ROLES)->flatMap(fn ($x) => $x[1])->all()))
-            ->orderBy('first_name')->get();
+        $q = trim((string) $r->query('q', ''));
+        $users = User::with('roles')
+            ->whereHas('roles', fn ($qr) => $qr->whereIn('slug', collect(Panel::ROLES)->flatMap(fn ($x) => $x[1])->all()))
+            ->when($q !== '', function ($qr) use ($q) {
+                $like = '%' . $q . '%';
+                $qr->where(function ($w) use ($like) {
+                    $w->where('first_name', 'like', $like)
+                        ->orWhere('last_name', 'like', $like)
+                        ->orWhere('email', 'like', $like);
+                });
+            })
+            ->orderBy('first_name')
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('nahau-admin.users', ['users' => $users, 'admins' => $this->adminCount()]);
+        return view('nahau-admin.users', ['users' => $users, 'admins' => $this->adminCount(), 'q' => $q]);
     }
 
     private function adminCount(): int

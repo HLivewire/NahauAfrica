@@ -209,6 +209,10 @@
         </div>
 
         <form id="trTranslationForm">
+            <div id="trHiddenBanner" style="display:none;margin-bottom:12px;padding:11px 14px;border-radius:10px;background:var(--red-bg);border:1px solid rgba(220,38,38,.35);color:var(--red);font-size:13px;font-weight:700">
+                <i class="fas fa-eye-slash" aria-hidden="true"></i>
+                <span id="trHiddenBannerText">This translation is currently hidden by Administrator.</span>
+            </div>
             @if(!empty($origImagesCount))
                 <div style="margin-bottom:12px;padding:9px 12px;border-radius:9px;background:var(--pri-soft);color:var(--pri);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px">
                     <i class="fas fa-images" aria-hidden="true"></i>
@@ -253,6 +257,11 @@
             <p class="sub-t" style="margin:4px 0 0">Generate AI voice audio or upload your own recorded narration, link &amp; sync it with the chapter words for faded-red reading highlight, test it, then publish.</p>
         </div>
         <span id="trAudioStatusBadge" class="bdg">No audio yet</span>
+    </div>
+
+    <div id="trAudioHiddenBanner" style="display:none;margin-top:12px;padding:11px 14px;border-radius:10px;background:var(--red-bg);border:1px solid rgba(220,38,38,.35);color:var(--red);font-size:13px;font-weight:700">
+        <i class="fas fa-eye-slash" aria-hidden="true"></i>
+        <span id="trAudioHiddenBannerText">This chapter audio is currently hidden by Administrator.</span>
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -481,18 +490,32 @@
         titleInput.value = rec ? (rec.title || '') : '';
         bodyInput.value = rec ? htmlToEditableText(rec.description || '') : '';
 
+        const trHiddenBanner = document.getElementById('trHiddenBanner');
+        const trHiddenBannerText = document.getElementById('trHiddenBannerText');
+
         if (!rec) {
             statusBadge.textContent = 'Not started';
             statusBadge.className = 'bdg';
             btnUnpublish.style.display = 'none';
+            if (trHiddenBanner) trHiddenBanner.style.display = 'none';
+        } else if (rec.admin_hidden) {
+            statusBadge.textContent = 'Hidden by Admin';
+            statusBadge.className = 'bdg er';
+            btnUnpublish.style.display = rec.status === 'published' ? '' : 'none';
+            if (trHiddenBanner && trHiddenBannerText) {
+                trHiddenBannerText.textContent = 'This ' + langName(lang) + ' translation was hidden by Administrator.' + (rec.admin_hidden_reason ? ' Note: ' + rec.admin_hidden_reason : ' Please revise and save your updates.');
+                trHiddenBanner.style.display = '';
+            }
         } else if (rec.status === 'published') {
             statusBadge.textContent = 'Published · Live';
             statusBadge.className = 'bdg ok';
             btnUnpublish.style.display = '';
+            if (trHiddenBanner) trHiddenBanner.style.display = 'none';
         } else {
             statusBadge.textContent = 'Draft saved';
             statusBadge.className = 'bdg wr';
             btnUnpublish.style.display = 'none';
+            if (trHiddenBanner) trHiddenBanner.style.display = 'none';
         }
     }
 
@@ -755,6 +778,9 @@
             audioHint.textContent = 'Audio will link with your ' + langName(lang) + ' chapter translation.';
         }
 
+        const auHiddenBanner = document.getElementById('trAudioHiddenBanner');
+        const auHiddenBannerText = document.getElementById('trAudioHiddenBannerText');
+
         if (!rec) {
             audioBadge.textContent = 'No audio yet';
             audioBadge.className = 'bdg';
@@ -765,9 +791,18 @@
             if (btnPubAudio2) btnPubAudio2.style.display = 'none';
             if (btnUnpubAudio2) btnUnpubAudio2.style.display = 'none';
             if (btnDelAudio) btnDelAudio.style.display = 'none';
+            if (auHiddenBanner) auHiddenBanner.style.display = 'none';
         } else {
             const isPub = rec.status === 'published';
             const isSynced = Boolean(rec.synced || (rec.cues && rec.cues.length > 0));
+            if (auHiddenBanner && auHiddenBannerText) {
+                if (rec.admin_hidden) {
+                    auHiddenBannerText.textContent = 'This ' + langName(lang) + ' chapter audio was hidden by Administrator.' + (rec.admin_hidden_reason ? ' Note: ' + rec.admin_hidden_reason : ' Please review, regenerate, or upload improved audio.');
+                    auHiddenBanner.style.display = '';
+                } else {
+                    auHiddenBanner.style.display = 'none';
+                }
+            }
             audioBadge.textContent = isPub ? 'Audio Published · Live' : 'Audio Draft · Ready to Test';
             audioBadge.className = isPub ? 'bdg ok' : 'bdg wr';
             syncPanel.style.display = '';

@@ -36,10 +36,66 @@
   @unless($hasReads && $readsTotal)<div class="empty">Takwimu za wasomaji zinaanza kuhesabiwa sasa; zitaonekana wasomaji wakifungua hadithi.</div>@endunless</div>
 
 <div class="chips rise" style="margin:0">
-  @foreach(array_filter([['file','pri-soft','pri',$published,'Hadithi zilizochapishwa'],['clock','org-bg','org',$drafts,'Draft'],$canInbox?['inbox','cy-bg','cy',$newSubs + $newMsgs + $newOpp,'Mpya kwenye Inbox']:null,$full?['briefcase','grn-bg','grn',$opps,'Fursa zilizo wazi']:null]) as [$ic,$bg,$fg,$n,$l])
+  @foreach(array_filter([
+      ['file','pri-soft','pri',$published,'Hadithi zilizochapishwa'],
+      ['clock','org-bg','org',$drafts,'Draft'],
+      $full ? ['globe','pri-soft','pri',$trStats['translations_visible'] ?? 0,'Translated Chapters'] : null,
+      $full ? ['headphones','cy-bg','cy',$trStats['audios_visible'] ?? 0,'Chapter Audios'] : null,
+      $canInbox ? ['inbox','cy-bg','cy',$newSubs + $newMsgs + $newOpp,'Mpya kwenye Inbox'] : null,
+      $full ? ['briefcase','grn-bg','grn',$opps,'Fursa zilizo wazi'] : null,
+  ]) as [$ic,$bg,$fg,$n,$l])
   <div class="chip2"><div class="bl" style="background:var(--{{ $bg }});color:var(--{{ $fg }})">{!! Icons::svg($ic) !!}</div><div><b>{{ number_format($n) }}</b><span>{{ $l }}</span></div></div>
   @endforeach
 </div>
+
+@if($full && isset($trStats))
+<div class="card rise" style="margin-bottom:20px">
+  <div class="sechd" style="margin-bottom:14px">
+    <div>
+      <h4><i class="fas fa-language" style="color:var(--pri);margin-right:6px" aria-hidden="true"></i>Translations &amp; Chapter Audios</h4>
+      <p class="sub-t">
+        Live translator submissions: <b>{{ $trStats['translations_visible'] }}</b> visible translations, <b>{{ $trStats['audios_visible'] }}</b> visible audios
+        @if(($trStats['translations_hidden'] + $trStats['audios_hidden']) > 0)
+          · <span style="color:var(--red);font-weight:700">{{ $trStats['translations_hidden'] + $trStats['audios_hidden'] }} hidden by Admin</span>
+        @endif
+      </p>
+    </div>
+    <div class="sp"></div>
+    <a class="btn sm" href="{{ route('admin.translations.index') }}"><i class="fas fa-sliders-h" aria-hidden="true"></i>Manage Translations &amp; Audio</a>
+  </div>
+  @if(isset($recentModItems) && $recentModItems->isNotEmpty())
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th>Translated Story / Chapter</th><th>Language</th><th>Translator</th><th>Status</th><th style="text-align:right">Preview</th></tr>
+        </thead>
+        <tbody>
+          @foreach($recentModItems as $rm)
+            @php
+                $rmHidden = (bool) $rm->admin_hidden;
+                $rmPub = $rm->status === 'published';
+            @endphp
+            <tr>
+              <td>
+                <div class="t">{{ \Illuminate\Support\Str::limit($rm->title, 48) }}</div>
+                <div class="s">{{ \Illuminate\Support\Str::limit($rm->series_title ?: $rm->chapter_title, 44) }}</div>
+              </td>
+              <td><span class="bdg {{ $rm->language === 'sw' ? 'sw' : 'en' }}">{{ \App\Models\NahauLanguage::label((string) $rm->language) }} ({{ strtoupper($rm->language) }})</span></td>
+              <td>{{ $rm->translator_name ?: 'Translator' }}</td>
+              <td><span class="bdg {{ $rmHidden ? 'er' : ($rmPub ? 'ok' : 'wr') }}">{{ $rmHidden ? 'Hidden by Admin' : ($rmPub ? 'Visible' : 'Draft') }}</span></td>
+              <td style="text-align:right">
+                <a class="btn sm soft" target="_blank" rel="noopener" href="{{ route('admin.translations.preview', ['news' => $rm->news_id, 'lang' => $rm->language]) }}"><i class="fas fa-eye" aria-hidden="true"></i>Preview</a>
+              </td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  @else
+    <div class="empty" style="padding:18px 12px">No translations saved yet. Translations and chapter audios will appear here as soon as translators publish them.</div>
+  @endif
+</div>
+@endif
 
 <div class="top3 rise">
   <div class="card"><h4>Hadithi zilizochapishwa kwa mwezi</h4><p class="sub-t">Miezi 6 iliyopita (kwa tarehe ya hadithi)</p>
@@ -56,14 +112,14 @@
   <div class="card"><div class="kpi"><h4>Hadithi zilizochapishwa</h4>@if($pubDelta)<span class="dlt {{ $pubDelta>0?'up':'dn' }}">{{ $pubDelta>0?'+':'' }}{{ $pubDelta }}</span>@endif<b>{{ number_format($pubNow) }}</b></div><p class="sub-t">Kwenye kipindi ulichochagua</p><div id="sPub"></div>
     <div class="lg-row"><i style="background:var(--pri)"></i>Published<span>{{ $published + $drafts ? round($published/($published+$drafts)*100) : 0 }}%</span></div><div class="lg-row"><i style="background:#9DB6FF"></i>Draft<span>{{ $published + $drafts ? round($drafts/($published+$drafts)*100) : 0 }}%</span></div></div>
   <div class="card"><div class="kpi"><h4>Wasomaji wapya</h4>@if($uDelta!==null)<span class="dlt {{ $uDelta>=0?'up':'dn' }}">{{ $uDelta>=0?'+':'' }}{{ $uDelta }}%</span>@endif<b>{{ number_format($uNow) }}</b></div><p class="sub-t">Wasomaji wa kipekee kwenye kipindi</p><div id="sRead"></div></div>
-  <div class="card"><h4>Hadithi kwa lugha</h4><p class="sub-t">Kiswahili dhidi ya English</p><div id="cLang2"></div></div>
+  <div class="card"><h4>Hadithi kwa lugha</h4><p class="sub-t">Original stories + visible translations across active languages</p><div id="cLang2"></div></div>
   <div class="card"><h4>Maombi ya fursa</h4><p class="sub-t">Fursa zilizo wazi dhidi ya zilizofungwa</p><div id="cGauge"></div>
     <div class="lg-row"><i style="background:var(--pri)"></i>Zilizo wazi<span>{{ $oppOpen }}</span></div><div class="lg-row"><i style="background:var(--hov)"></i>Zilizofungwa<span>{{ $oppClosed }}</span></div></div>
 </div>
 
 <div class="card rise" style="margin-bottom:20px"><div class="sechd"><div><h4>Hadithi zote</h4><p class="sub-t">Zilizochapishwa na draft, mpya kwanza</p></div><div class="sp"></div><a class="btn sm sec" href="{{ route('admin.stories') }}">Dhibiti</a></div>
   <div class="tw"><table><thead><tr><th>Kichwa</th><th>Mwandishi</th><th>Lugha</th><th>Hali</th><th>Tarehe</th><th></th></tr></thead><tbody>
-  @forelse($stories as $st)<tr><td><div class="t">{{ \Illuminate\Support\Str::limit($st->title, 46) }}</div></td><td>{{ $st->author ?: 'Nahau Africa' }}</td><td><span class="bdg {{ $st->language==='en'?'en':'sw' }}">{{ $st->language==='en'?'English':'Kiswahili' }}</span></td><td><span class="tag {{ $st->status?'g':'o' }}">{{ $st->status?'Imechapishwa':'Draft' }}</span></td><td>{{ \Illuminate\Support\Carbon::parse($st->date)->format('d M Y') }}</td><td><a class="btn sm soft" href="{{ route('admin.stories') }}">Fungua</a></td></tr>@empty<tr><td colspan="6"><div class="empty">Hakuna hadithi bado.</div></td></tr>@endforelse
+  @forelse($stories as $st)<tr><td><div class="t">{{ \Illuminate\Support\Str::limit($st->series_title ?: $st->title, 46) }}</div></td><td>{{ $st->author ?: 'Nahau Africa' }}</td><td><span class="bdg {{ ($st->language ?: 'en')==='en'?'en':'sw' }}">{{ \App\Models\NahauLanguage::label((string) ($st->language ?: 'en')) }}</span></td><td><span class="tag {{ $st->status?'g':'o' }}">{{ $st->status?'Imechapishwa':'Draft' }}</span></td><td>{{ \Illuminate\Support\Carbon::parse($st->date ?: $st->created_at)->format('d M Y') }}</td><td style="text-align:right"><a class="btn sm soft" target="_blank" rel="noopener" href="{{ route('admin.stories.preview', $st->id) }}">Preview</a></td></tr>@empty<tr><td colspan="6"><div class="empty">Hakuna hadithi bado.</div></td></tr>@endforelse
   </tbody></table></div>
   @if($stories->total())<div class="pgn"><span style="margin-right:auto;color:var(--mut)">{{ $stories->firstItem() }} hadi {{ $stories->lastItem() }} kati ya {{ $stories->total() }}</span>
     @if($stories->currentPage()>1)<a href="{{ $stories->previousPageUrl() }}">&lsaquo;</a>@endif
@@ -75,7 +131,7 @@
   @else<div class="ctry"><div class="cl">@foreach($cList as $c)<div><small>{{ $c[0] }}</small><strong>{{ number_format($c[1]) }}</strong></div>@endforeach</div><div id="cCtry"></div></div>@endif</div>
 
 <div class="dgrid rise" style="margin-bottom:20px">
-  <div class="card"><h4>Hadithi zinazosomwa zaidi</h4><p class="sub-t">Kwenye kipindi ulichochagua</p>
+  <div class="card"><h4>Hadithi zinazosomwa zaidi</h4><p class="sub-t">{{ !empty($mostReadFallback) ? 'Jumla ya views za hadithi' : 'Kwenye kipindi ulichochagua' }}</p>
    @forelse($mostRead as $mr)<div class="mr"><div class="t"><span>{{ $mr[0] }}</span><span class="bdg {{ $mr[1]==='EN'?'en':'sw' }}" style="margin-left:auto">{{ $mr[1] }}</span><span>{{ number_format($mr[2]) }}</span></div><div class="br"><i style="width:{{ round($mr[2]/max(1,$mostRead[0][2])*100) }}%"></i></div></div>@empty<div class="empty">Bado hakuna kusoma kulikorekodiwa.</div>@endforelse</div>
   <div class="card"><h4>Hadithi kwa mwezi</h4><p class="sub-t">Kiswahili na English zilizochapishwa</p><div id="cMonth"></div></div>
 </div>

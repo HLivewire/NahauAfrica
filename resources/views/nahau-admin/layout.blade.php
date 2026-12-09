@@ -24,7 +24,16 @@
     ];
     $notes = [];
     if (Panel::isTranslator($u)) {
-        foreach (\App\Http\Controllers\Translator\TranslatorController::unreadNotificationsForUser((int) $u->id)->take(6) as $tn) {
+        foreach (\App\Http\Controllers\Translator\TranslatorController::unreadAdminAlertsForUser((int) $u->id)->take(4) as $al) {
+            $kindLbl = $al['kind'] === 'audio_hidden' ? 'Audio Hidden · Admin' : 'Translation Hidden · Admin';
+            $notes[] = [
+                $kindLbl,
+                $al['title'] . ' (' . strtoupper($al['language']) . ')' . ($al['reason'] ? ' — ' . \Illuminate\Support\Str::limit($al['reason'], 55) : ''),
+                $al['date'] ? \Illuminate\Support\Carbon::parse($al['date'])->diffForHumans() : 'Just now',
+                $al['studio_url'],
+            ];
+        }
+        foreach (\App\Http\Controllers\Translator\TranslatorController::unreadNotificationsForUser((int) $u->id)->take(4) as $tn) {
             $notes[] = [
                 $tn['section_name'] . ' · New Story',
                 $tn['title'] . ' — ready for translation',

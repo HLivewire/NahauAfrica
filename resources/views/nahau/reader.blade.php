@@ -222,6 +222,15 @@
         $activeAudio = $publishedAudiosByLang[$activeLang] ?? null;
     @endphp
     <main class="rd-content">
+        @if(!empty($isAdminPreview) && !empty($previewHiddenNotices))
+            <div style="margin:0 auto 18px;max-width:740px;padding:12px 16px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <div>
+                    <strong><i class="fas fa-eye-slash" aria-hidden="true"></i> Admin Preview:</strong>
+                    {{ implode(' ', $previewHiddenNotices) }}
+                </div>
+                <a href="{{ route('admin.translations.index') }}" style="color:#b91c1c;font-weight:700;text-decoration:underline;white-space:nowrap">Manage in Admin &rarr;</a>
+            </div>
+        @endif
         {{-- Chapter Title --}}
         <h1 class="rd-chapter-title" id="rd-chapter-title">{{ $activeLangData['title'] ?? $story->title }}</h1>
 

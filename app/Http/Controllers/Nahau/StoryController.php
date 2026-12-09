@@ -128,11 +128,14 @@ class StoryController extends Controller
     /** Full-screen reading page for a book (fiction, relationships, heroes). */
     public function read(string $slug)
     {
-        $isAdminPreview = false;
+        $isStaffUser = auth('web')->check();
+        $isAdminPreview = $isStaffUser && request()->boolean('admin_preview');
         $story = Stories::find('fiction', $slug) ?: Stories::query()->where('m.slug', $slug)->first();
-        if (! $story && auth('web')->check()) {
+        if (! $story && $isStaffUser) {
             $story = Stories::query(false)->where('m.slug', $slug)->first();
-            $isAdminPreview = (bool) $story;
+            if ($story) {
+                $isAdminPreview = true;
+            }
         }
         abort_unless($story, 404);
 
@@ -238,13 +241,16 @@ class StoryController extends Controller
                 'title' => (string) $story->title,
                 'html' => $formatBodyHtml((string) $story->description),
                 'is_original' => true,
+                'admin_hidden' => false,
+                'admin_hidden_reason' => null,
             ],
         ];
         if (\Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_translations')) {
-            $pubTranslations = \App\Models\NahauChapterTranslation::where('news_id', $story->id)
-                ->where('status', 'published')
-                ->orderBy('id')
-                ->get();
+            $trQuery = \App\Models\NahauChapterTranslation::where('news_id', $story->id);
+            if (! $isAdminPreview) {
+                $trQuery->where('status', 'published')->where('admin_hidden', false);
+            }
+            $pubTranslations = $trQuery->orderBy('id')->get();
             foreach ($pubTranslations as $pt) {
                 $code = strtolower((string) $pt->language);
                 $mergedTranslatedHtml = \App\Nahau\ChapterImagePreserver::mergeOriginalImages(
@@ -257,6 +263,8 @@ class StoryController extends Controller
                     'title' => (string) $pt->title,
                     'html' => nclean($mergedTranslatedHtml),
                     'is_original' => false,
+                    'admin_hidden' => (bool) $pt->admin_hidden,
+                    'admin_hidden_reason' => $pt->admin_hidden_reason,
                 ];
             }
         }
@@ -266,9 +274,11 @@ class StoryController extends Controller
 
         $publishedAudiosByLang = [];
         if (\Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_audios')) {
-            $pubAudios = \App\Models\NahauChapterAudio::where('news_id', $story->id)
-                ->where('status', 'published')
-                ->get();
+            $auQuery = \App\Models\NahauChapterAudio::where('news_id', $story->id);
+            if (! $isAdminPreview) {
+                $auQuery->where('status', 'published')->where('admin_hidden', false);
+            }
+            $pubAudios = $auQuery->get();
             foreach ($pubAudios as $au) {
                 $code = strtolower((string) $au->language);
                 $publishedAudiosByLang[$code] = [
@@ -277,7 +287,21 @@ class StoryController extends Controller
                     'url' => $au->url() . '?v=' . ($au->updated_at?->timestamp ?? time()),
                     'duration' => (float) $au->duration_seconds,
                     'cues' => $au->cues(),
+                    'admin_hidden' => (bool) $au->admin_hidden,
+                    'admin_hidden_reason' => $au->admin_hidden_reason,
                 ];
+            }
+        }
+
+        $previewHiddenNotices = [];
+        if ($isAdminPreview) {
+            if (! empty($availableLanguages[$activeLang]['admin_hidden'])) {
+                $previewHiddenNotices[] = $availableLanguages[$activeLang]['name'] . ' translation is currently hidden from public readers'
+                    . (! empty($availableLanguages[$activeLang]['admin_hidden_reason']) ? ' (' . $availableLanguages[$activeLang]['admin_hidden_reason'] . ')' : '') . '.';
+            }
+            if (! empty($publishedAudiosByLang[$activeLang]['admin_hidden'])) {
+                $previewHiddenNotices[] = $publishedAudiosByLang[$activeLang]['label'] . ' chapter audio is currently hidden from public readers'
+                    . (! empty($publishedAudiosByLang[$activeLang]['admin_hidden_reason']) ? ' (' . $publishedAudiosByLang[$activeLang]['admin_hidden_reason'] . ')' : '') . '.';
             }
         }
 
@@ -300,7 +324,9 @@ class StoryController extends Controller
             'resumeProgress',
             'availableLanguages',
             'activeLang',
-            'publishedAudiosByLang'
+            'publishedAudiosByLang',
+            'isAdminPreview',
+            'previewHiddenNotices'
         ));
     }
 

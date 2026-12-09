@@ -13,6 +13,9 @@ class NahauChapterTranslation extends Model
     protected $casts = [
         'news_id' => 'integer',
         'translator_id' => 'integer',
+        'admin_hidden' => 'boolean',
+        'admin_hidden_by' => 'integer',
+        'admin_hidden_at' => 'datetime',
         'published_at' => 'datetime',
     ];
 

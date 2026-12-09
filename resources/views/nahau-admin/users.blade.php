@@ -1,11 +1,15 @@
 @extends('nahau-admin.layout')
 @section('title', 'Users na Roles')
 @section('content')
-<div class="ph"><div><h2>Users na Roles</h2><p>Watu wanaoweza kuingia admin, na wanachoweza kufanya.</p></div><div class="sp"></div>
+<div class="ph"><div><h2>Users na Roles</h2><p>{{ $users->total() }} {{ $users->total() === 1 ? 'user' : 'users' }} · Watu wanaoweza kuingia admin, na wanachoweza kufanya.</p></div><div class="sp"></div>
+  <form method="get" action="{{ route('admin.panel.users') }}" class="tools" style="margin:0">
+    <input type="search" name="q" value="{{ $q ?? '' }}" placeholder="Search name or email…" aria-label="Search users">
+    @if(!empty($q))<a class="btn sm sec" href="{{ route('admin.panel.users') }}">Reset</a>@endif
+  </form>
   <button class="btn" data-modal="{{ route('admin.panel.users.create') }}">{!! \App\Nahau\Icons::svg('userplus') !!}Alika mtumiaji</button></div>
 <div class="card"><div class="tw"><table>
   <thead><tr><th>Mtumiaji</th><th>Role</th><th>Hali</th><th></th></tr></thead><tbody>
-  @foreach($users as $x)
+  @forelse($users as $x)
     <tr><td><div class="cell"><span class="mini">{{ strtoupper(mb_substr($x->first_name,0,1)) }}</span><div><div class="t">{{ trim($x->first_name.' '.$x->last_name) }}</div><div class="s">{{ $x->email }}</div></div></div></td>
       <td><span class="bdg pr">{{ \App\Nahau\Panel::roleName($x) }}</span></td>
       <td>@if(!$x->is_active)<span class="bdg er">Amezimwa</span>@elseif($x->invitation_token)<span class="bdg wr">Mwaliko umetumwa</span>@elseif($x->must_change_password)<span class="bdg wr">Anasubiri kubadilisha nenosiri</span>@else<span class="bdg ok">Yuko hai</span>@endif</td>
@@ -15,8 +19,21 @@
         @endif
         <button class="btn sm sec" data-modal="{{ route('admin.panel.users.edit', $x) }}">{!! \App\Nahau\Icons::svg('edit','sm') !!}Role</button>
         @if($x->id !== auth()->id())<button class="btn sm dng ico" aria-label="Futa" data-del="{{ route('admin.panel.users.destroy', $x) }}" data-name="{{ trim($x->first_name.' '.$x->last_name) }}">{!! \App\Nahau\Icons::svg('trash','sm') !!}</button>@endif</div></td></tr>
-  @endforeach
-  </tbody></table></div></div>
+  @empty
+    <tr><td colspan="4"><div class="empty">No matching users found.</div></td></tr>
+  @endforelse
+  </tbody></table></div>
+  @if($users->total() > 0)
+    <div class="pgn">
+      <span style="margin-right:auto;color:var(--mut);border:0">Showing {{ $users->firstItem() }}–{{ $users->lastItem() }} of {{ $users->total() }}</span>
+      @if($users->currentPage() > 1)<a href="{{ $users->previousPageUrl() }}" aria-label="Previous">&lsaquo;</a>@endif
+      @foreach(range(max(1, $users->currentPage() - 2), min($users->lastPage(), $users->currentPage() + 2)) as $pg)
+        @if($pg == $users->currentPage())<span class="on">{{ $pg }}</span>@else<a href="{{ $users->url($pg) }}">{{ $pg }}</a>@endif
+      @endforeach
+      @if($users->hasMorePages())<a href="{{ $users->nextPageUrl() }}" aria-label="Next">&rsaquo;</a>@endif
+    </div>
+  @endif
+</div>
 <div class="card"><h4>Ruhusa za kila role</h4>
 <div class="tw" style="margin-top:10px"><table class="matrix"><thead><tr><th>Kazi</th><th>Administrator</th><th>Editor-in-Chief</th><th>Section editor</th><th>Translator</th><th>Contributor (Author)</th></tr></thead><tbody>
 @foreach([['Stories & Series','AEW'],['Translations & Chapter Audio','AET'],['Site Sections, Policies, Team & Opportunities','AES'],['Contributors','AE'],['Inbox (submissions & messages)','AEW'],['Subscribers, Settings, Audit, Users','A']] as [$l,$p])
