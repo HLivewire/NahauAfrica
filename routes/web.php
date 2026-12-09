@@ -177,6 +177,9 @@ Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,s
     Route::get('/dashboard', 'dashboard');
     Route::get('/stories', 'storiesIndex')->name('stories.index');
     Route::get('/stories/{news}', 'storyShow')->whereNumber('news')->name('stories.show');
+    Route::get('/notifications', 'notificationsIndex')->name('notifications.index');
+    Route::post('/notifications/{news}/clear', 'notificationClear')->whereNumber('news')->name('notifications.clear');
+    Route::post('/notifications/clear-all', 'notificationsClearAll')->name('notifications.clearAll');
     Route::post('/languages', 'storeLanguage')->name('languages.store');
     Route::delete('/languages/{code}', 'destroyLanguage')->name('languages.destroy');
     Route::post('/chapters/{news}/translation', 'saveTranslation')->whereNumber('news')->name('chapters.translation.save');
@@ -184,6 +187,7 @@ Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,s
     Route::post('/chapters/{news}/audio/upload', 'uploadAudio')->whereNumber('news')->name('chapters.audio.upload');
     Route::post('/chapters/{news}/audio/sync', 'syncAudio')->whereNumber('news')->name('chapters.audio.sync');
     Route::post('/chapters/{news}/audio/publish', 'publishAudio')->whereNumber('news')->name('chapters.audio.publish');
+    Route::delete('/chapters/{news}/audio', 'destroyAudio')->whereNumber('news')->name('chapters.audio.destroy');
 });
 
 // Route admin all

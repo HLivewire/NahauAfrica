@@ -67,6 +67,8 @@
 .tr-w{border-radius:4px;padding:0 1px;transition:background-color .12s ease,color .12s ease;cursor:pointer}
 .tr-w.is-lit{background-color:rgba(220,38,38,.15);color:#b85450;box-shadow:0 0 0 2px rgba(220,38,38,.08)}
 .tr-btn-spin{display:none;width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:trSpin .7s linear infinite}
+.btn.sec .tr-btn-spin{border-color:rgba(56,116,255,.25);border-top-color:var(--pri)}
+.btn.dng .tr-btn-spin{border-color:rgba(255,255,255,.35);border-top-color:#fff}
 .btn.is-busy .tr-btn-lbl{display:none}
 .btn.is-busy .tr-btn-spin{display:inline-block}
 @keyframes trSpin{to{transform:rotate(360deg)}}
@@ -144,7 +146,7 @@
                 <span class="tr-ch-dot" title="Published translation"></span>
             @endif
             @if($hasPubAu)
-                <span title="Published audio" style="font-size:12px">🎧</span>
+                <i class="fas fa-headphones" title="Published audio" style="font-size:12px" aria-hidden="true"></i>
             @endif
         </a>
     @endforeach
@@ -209,7 +211,7 @@
         <form id="trTranslationForm">
             @if(!empty($origImagesCount))
                 <div style="margin-bottom:12px;padding:9px 12px;border-radius:9px;background:var(--pri-soft);color:var(--pri);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px">
-                    <span>📷</span>
+                    <i class="fas fa-images" aria-hidden="true"></i>
                     <span>{{ $origImagesCount }} original chapter {{ $origImagesCount === 1 ? 'image' : 'images' }} will automatically stay in {{ $origImagesCount === 1 ? 'its' : 'their' }} exact position when you publish.</span>
                 </div>
             @endif
@@ -276,18 +278,10 @@
     <p id="trAudioHint" style="margin:10px 0 0;font-size:13px;color:var(--mut)"></p>
     <div id="trAudioFeedback" style="display:none;margin-top:10px;padding:10px 14px;border-radius:9px;font-size:13px;font-weight:700"></div>
 
-    {{-- Mode 1: Fast Parallel AI Audio Generation --}}
+    {{-- Mode 1: Fast Parallel AI Audio Generation (Publish/Unpublish/Delete live cleanly in the Sync/Action bar below) --}}
     <div id="trAudioModeGenerate" class="tr-audio-controls">
         <button type="button" class="btn" id="btnGenerateAudio">
-            <span class="tr-btn-lbl">{!! Icons::svg('volume', 'sm') !!}Generate Audio</span>
-            <span class="tr-btn-spin" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="btn" id="btnPublishAudio" style="display:none;background:#16a34a;border-color:#16a34a">
-            <span class="tr-btn-lbl">{!! Icons::svg('check', 'sm') !!}Publish Audio</span>
-            <span class="tr-btn-spin" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="btn sec" id="btnUnpublishAudio" style="display:none">
-            <span class="tr-btn-lbl">Unpublish Audio</span>
+            <span class="tr-btn-lbl"><i class="fas fa-volume-up" aria-hidden="true"></i> Generate Audio</span>
             <span class="tr-btn-spin" aria-hidden="true"></span>
         </button>
     </div>
@@ -325,15 +319,19 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button type="button" class="btn" id="btnSyncAudio" style="background:#dc2626;border-color:#dc2626">
-                <span class="tr-btn-lbl">{!! Icons::svg('check', 'sm') !!}Link &amp; Sync Audio with Chapter Text</span>
+                <span class="tr-btn-lbl"><i class="fas fa-link" aria-hidden="true"></i> Link &amp; Sync Audio with Chapter Text</span>
                 <span class="tr-btn-spin" aria-hidden="true"></span>
             </button>
             <button type="button" class="btn" id="btnPublishAudio2" style="display:none;background:#16a34a;border-color:#16a34a">
-                <span class="tr-btn-lbl">{!! Icons::svg('check', 'sm') !!}Publish Audio</span>
+                <span class="tr-btn-lbl"><i class="fas fa-check" aria-hidden="true"></i> Publish Audio</span>
                 <span class="tr-btn-spin" aria-hidden="true"></span>
             </button>
             <button type="button" class="btn sec" id="btnUnpublishAudio2" style="display:none">
-                <span class="tr-btn-lbl">Unpublish Audio</span>
+                <span class="tr-btn-lbl"><i class="fas fa-eye-slash" aria-hidden="true"></i> Unpublish Audio</span>
+                <span class="tr-btn-spin" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="btn dng" id="btnDeleteAudio" style="display:none">
+                <span class="tr-btn-lbl"><i class="fas fa-trash-alt" aria-hidden="true"></i> Delete Audio</span>
                 <span class="tr-btn-spin" aria-hidden="true"></span>
             </button>
         </div>
@@ -343,7 +341,7 @@
     <div class="tr-preview-box" id="trAudioPreviewBox" style="display:none">
         <div class="tr-preview-player">
             <button type="button" class="tr-play-btn" id="trPreviewPlayBtn" aria-label="Play / Pause test audio">
-                <span id="trPreviewPlayIcon">▶</span>
+                <i class="fas fa-play" id="trPreviewPlayIcon" aria-hidden="true"></i>
             </button>
             <div class="tr-scrub-wrap">
                 <input type="range" id="trPreviewScrub" class="tr-scrub" min="0" max="100" step="0.1" value="0">
@@ -428,6 +426,7 @@
     const uploadAudioUrl = @json(route('translator.chapters.audio.upload', $activeChapter->id));
     const syncAudioUrl = @json(route('translator.chapters.audio.sync', $activeChapter->id));
     const pubAudioUrl = @json(route('translator.chapters.audio.publish', $activeChapter->id));
+    const delAudioUrl = @json(route('translator.chapters.audio.destroy', $activeChapter->id));
     const storeLangUrl = @json(route('translator.languages.store'));
     const csrf = document.querySelector('meta[name=csrf-token]').content;
 
@@ -618,10 +617,9 @@
     const audioBadge = document.getElementById('trAudioStatusBadge');
     const audioHint = document.getElementById('trAudioHint');
     const btnGenAudio = document.getElementById('btnGenerateAudio');
-    const btnPubAudio = document.getElementById('btnPublishAudio');
-    const btnUnpubAudio = document.getElementById('btnUnpublishAudio');
     const btnPubAudio2 = document.getElementById('btnPublishAudio2');
     const btnUnpubAudio2 = document.getElementById('btnUnpublishAudio2');
+    const btnDelAudio = document.getElementById('btnDeleteAudio');
 
     const fileInput = document.getElementById('trAudioFileInput');
     const btnPickFile = document.getElementById('btnPickAudioFile');
@@ -669,7 +667,7 @@
     function stopPreviewAudio() {
         if (!audioEl.paused) audioEl.pause();
         if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-        playIcon.textContent = '▶';
+        if (playIcon) playIcon.className = 'fas fa-play';
     }
 
     function renderSyncWords(cues) {
@@ -762,10 +760,11 @@
             audioBadge.className = 'bdg';
             syncPanel.style.display = 'none';
             previewBox.style.display = 'none';
-            btnPubAudio.style.display = 'none';
-            btnUnpubAudio.style.display = 'none';
-            btnPubAudio2.style.display = 'none';
-            btnUnpubAudio2.style.display = 'none';
+            audioEl.removeAttribute('src');
+            audioEl.removeAttribute('data-url');
+            if (btnPubAudio2) btnPubAudio2.style.display = 'none';
+            if (btnUnpubAudio2) btnUnpubAudio2.style.display = 'none';
+            if (btnDelAudio) btnDelAudio.style.display = 'none';
         } else {
             const isPub = rec.status === 'published';
             const isSynced = Boolean(rec.synced || (rec.cues && rec.cues.length > 0));
@@ -786,10 +785,9 @@
             scrubEl.value = 0;
             renderSyncWords(rec.cues || []);
 
-            btnPubAudio.style.display = isPub ? 'none' : '';
-            btnUnpubAudio.style.display = isPub ? '' : 'none';
-            btnPubAudio2.style.display = isPub ? 'none' : '';
-            btnUnpubAudio2.style.display = isPub ? '' : 'none';
+            if (btnPubAudio2) btnPubAudio2.style.display = isPub ? 'none' : '';
+            if (btnUnpubAudio2) btnUnpubAudio2.style.display = isPub ? '' : 'none';
+            if (btnDelAudio) btnDelAudio.style.display = '';
         }
     }
 
@@ -800,9 +798,9 @@
         if (audioEl.paused) audioEl.play().catch(() => {});
         else audioEl.pause();
     });
-    audioEl.addEventListener('play', () => { playIcon.textContent = '❚❚'; rafId = requestAnimationFrame(tickHighlight); });
-    audioEl.addEventListener('pause', () => { playIcon.textContent = '▶'; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } });
-    audioEl.addEventListener('ended', () => { playIcon.textContent = '▶'; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } });
+    audioEl.addEventListener('play', () => { if (playIcon) playIcon.className = 'fas fa-pause'; rafId = requestAnimationFrame(tickHighlight); });
+    audioEl.addEventListener('pause', () => { if (playIcon) playIcon.className = 'fas fa-play'; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } });
+    audioEl.addEventListener('ended', () => { if (playIcon) playIcon.className = 'fas fa-play'; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } });
     audioEl.addEventListener('loadedmetadata', () => {
         if (audioEl.duration && isFinite(audioEl.duration)) {
             durEl.textContent = fmtTime(audioEl.duration);
@@ -959,8 +957,10 @@
 
             audios[lang] = data.audio;
             refreshAudioUI();
-            if (window.Swal) Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 3000 });
+            showFeedback(audioFeedback, '✓ ' + data.message, 'ok');
+            if (window.Swal) Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 2800 });
         } catch (err) {
+            showFeedback(audioFeedback, '✕ ' + err.message, 'err');
             if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message });
         } finally {
             btn.disabled = false;
@@ -968,8 +968,47 @@
         }
     }
 
-    [btnPubAudio, btnPubAudio2].forEach(b => b?.addEventListener('click', () => toggleAudioPublish(true, b)));
-    [btnUnpubAudio, btnUnpubAudio2].forEach(b => b?.addEventListener('click', () => toggleAudioPublish(false, b)));
+    btnPubAudio2?.addEventListener('click', () => toggleAudioPublish(true, btnPubAudio2));
+    btnUnpubAudio2?.addEventListener('click', () => toggleAudioPublish(false, btnUnpubAudio2));
+
+    // Delete Generated or Uploaded Chapter Audio
+    btnDelAudio?.addEventListener('click', async () => {
+        const lang = audioLangSel.value;
+        if (window.Swal) {
+            const ask = await Swal.fire({
+                icon: 'warning',
+                title: 'Delete ' + langName(lang) + ' audio?',
+                text: 'This will remove the audio file from this chapter and hide the player for readers.',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, delete',
+                confirmButtonColor: '#dc2626'
+            });
+            if (!ask.isConfirmed) return;
+        }
+        btnDelAudio.disabled = true;
+        btnDelAudio.classList.add('is-busy');
+        showFeedback(audioFeedback, 'Deleting ' + langName(lang) + ' audio…', 'info');
+        try {
+            const res = await fetch(delAudioUrl, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+                body: JSON.stringify({ language: lang })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.message || 'Could not delete audio.');
+
+            delete audios[lang];
+            refreshAudioUI();
+            showFeedback(audioFeedback, '✓ ' + data.message, 'ok');
+            if (window.Swal) Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 2500 });
+        } catch (err) {
+            showFeedback(audioFeedback, '✕ ' + err.message, 'err');
+            if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+        } finally {
+            btnDelAudio.disabled = false;
+            btnDelAudio.classList.remove('is-busy');
+        }
+    });
 
     loadLang(currentLang);
     refreshAudioUI();

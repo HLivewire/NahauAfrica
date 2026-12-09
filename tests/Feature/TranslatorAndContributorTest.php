@@ -205,19 +205,39 @@ class TranslatorAndContributorTest extends TestCase
                 $createdCustomLang = true;
             }
 
-            // Dashboard graph & table now track French (FR)!
+            // Dashboard graph & table now track French (FR), 9-dot menu ddA removed, nav says Stories + Notifications!
             $dashHtml = $this->actingAs($translator)->get('/translator')->assertOk()->getContent();
             $this->assertStringContainsString('French (FR)', $dashHtml);
             $this->assertStringContainsString('Add Language', $dashHtml);
+            $this->assertStringNotContainsString('id="ddA"', $dashHtml);
+            $this->assertStringNotContainsString('>My Stories<', $dashHtml);
+            $this->assertStringContainsString('>Stories<', $dashHtml);
+            $this->assertStringContainsString('>Notifications<', $dashHtml);
+            $this->assertStringContainsString('min-width:0 !important', $dashHtml);
+
+            // Notifications lists newly published visible story, and clearing/viewing removes it!
+            $notifHtml = $this->actingAs($translator)->get('/translator/notifications')->assertOk()->getContent();
+            $this->assertStringContainsString('River of Stars ' . $ts, $notifHtml);
+            $this->actingAs($translator)
+                ->postJson("/translator/notifications/{$chapter->id}/clear")
+                ->assertOk()
+                ->assertJsonPath('ok', true);
+            $notifAfterClear = $this->actingAs($translator)->get('/translator/notifications')->assertOk()->getContent();
+            $this->assertStringNotContainsString('River of Stars ' . $ts, $notifAfterClear);
 
             // Cannot delete default Swahili
             $this->actingAs($translator)->deleteJson('/translator/languages/sw')->assertStatus(422);
 
-            // 2. Studio page has responsive CSS fixes (minmax(0,1fr) + max-width:100% images) & Upload+Sync UI
+            // 2. Studio page has responsive CSS fixes, NO duplicate btnPublishAudio, has Delete Audio & FA icons (no emojis)
             $studioHtml = $this->actingAs($translator)->get('/translator/stories/' . $chapter->id)->assertOk()->getContent();
             $this->assertStringContainsString('minmax(0,1fr)', $studioHtml);
             $this->assertStringContainsString('Link &amp; Sync Audio with Chapter Text', $studioHtml);
             $this->assertStringContainsString('Upload Audio &amp; Sync Text', $studioHtml);
+            $this->assertStringNotContainsString('id="btnPublishAudio"', $studioHtml);
+            $this->assertStringContainsString('id="btnDeleteAudio"', $studioHtml);
+            $this->assertStringContainsString('fa-images', $studioHtml);
+            $this->assertStringNotContainsString('📷', $studioHtml);
+            $this->assertStringNotContainsString('🎧', $studioHtml);
 
             // 3. Publish Swahili translation (plain text) -> original chapter image is preserved in exact middle position!
             $this->actingAs($translator)
@@ -296,6 +316,16 @@ class TranslatorAndContributorTest extends TestCase
             $this->assertStringContainsString('data-rd-lang="sw"', $readerHtml);
             $this->assertStringContainsString('/uploads/images/nahau/test_scene.jpg', $readerHtml);
 
+            // 7. Delete generated English audio removes DB record & file cleanly
+            $enPath = public_path($enRec->audio_path);
+            $this->assertTrue(File::exists($enPath));
+            $this->actingAs($translator)
+                ->deleteJson("/translator/chapters/{$chapter->id}/audio", ['language' => 'en'])
+                ->assertOk()
+                ->assertJsonPath('ok', true);
+            $this->assertFalse(NahauChapterAudio::where('news_id', $chapter->id)->where('language', 'en')->exists());
+            $this->assertFalse(File::exists($enPath));
+
             // Confirm temporary QA story is absent from DB
             $this->assertFalse(NahauSeries::where('slug', 'qa-golden-horizon')->exists());
         } finally {
@@ -305,6 +335,7 @@ class TranslatorAndContributorTest extends TestCase
                 }
             }
             if ($chapter) {
+                \Illuminate\Support\Facades\DB::table('nahau_translator_notifications_seen')->where('news_id', $chapter->id)->delete();
                 NahauChapterAudio::where('news_id', $chapter->id)->delete();
                 NahauChapterTranslation::where('news_id', $chapter->id)->delete();
                 NahauStoryMeta::where('news_id', $chapter->id)->delete();

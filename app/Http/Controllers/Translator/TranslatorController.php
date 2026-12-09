@@ -413,9 +413,186 @@ class TranslatorController extends Controller
         ]);
     }
 
+    /**
+     * Newly published & visible stories (Fiction, Relationships, African Heroes)
+     * that this translator has not yet viewed or cleared.
+     */
+    public static function unreadNotificationsForUser(int $userId): Collection
+    {
+        $seenIds = Schema::hasTable('nahau_translator_notifications_seen')
+            ? DB::table('nahau_translator_notifications_seen')
+                ->where('user_id', $userId)
+                ->pluck('news_id')
+                ->map(fn ($id) => (int) $id)
+                ->all()
+            : [];
+        $seenLookup = array_flip($seenIds);
+
+        $rows = DB::table('news')
+            ->join('newssubcategories as sc', 'sc.id', '=', 'news.subcategory_id')
+            ->join('newscategories as c', 'c.id', '=', 'sc.category_id')
+            ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+            ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+            ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
+            ->where('news.status', 1)
+            ->where(function ($w) {
+                $w->whereNull('m.visible')->orWhere('m.visible', 1);
+            })
+            ->whereIn('c.slug', array_keys(self::SECTIONS))
+            ->whereNull('m.translation_of')
+            ->select(
+                'news.id',
+                'news.title',
+                'news.image',
+                'news.date',
+                'news.created_at',
+                'c.slug as section',
+                'm.language as meta_language',
+                'm.series_id',
+                'm.chapter_no',
+                'ser.title as series_title',
+                'ser.cover as series_cover',
+                'ser.language as series_language',
+                'a.name as author_name'
+            )
+            ->orderByDesc('news.id')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        // Group by book (series_id or news.id) so a multi-chapter story creates one clean notification
+        $books = [];
+        foreach ($rows as $r) {
+            $gKey = $r->series_id ? ('series:' . $r->series_id) : ('news:' . $r->id);
+            if (! isset($books[$gKey])) {
+                $books[$gKey] = [
+                    'book_id' => (int) $r->id,
+                    'chapter_ids' => [],
+                    'title' => $r->series_title ?: $r->title,
+                    'section' => $r->section,
+                    'section_name' => self::SECTIONS[$r->section] ?? ucfirst($r->section),
+                    'author_name' => $r->author_name ?: 'Nahau Africa',
+                    'cover' => $r->series_cover ? media_url($r->series_cover) : nimage($r),
+                    'orig_lang' => strtolower((string) ($r->series_language ?: $r->meta_language ?: 'en')),
+                    'date' => $r->created_at ?: $r->date,
+                    'chapters_count' => 0,
+                ];
+            }
+            $books[$gKey]['chapter_ids'][] = (int) $r->id;
+            $books[$gKey]['chapters_count']++;
+            if ((int) ($r->chapter_no ?: 1) === 1) {
+                $books[$gKey]['book_id'] = (int) $r->id;
+            }
+        }
+
+        $allChapterIds = $rows->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $translatedChapterIds = Schema::hasTable('nahau_chapter_translations')
+            ? NahauChapterTranslation::whereIn('news_id', $allChapterIds)
+                ->where('status', 'published')
+                ->pluck('news_id')
+                ->map(fn ($id) => (int) $id)
+                ->flip()
+                ->all()
+            : [];
+
+        $unread = collect();
+        foreach ($books as $b) {
+            // Skip if any chapter in this book was already cleared/viewed by this translator or already published in another language
+            $alreadySeen = false;
+            $alreadyTranslated = false;
+            foreach ($b['chapter_ids'] as $cid) {
+                if (isset($seenLookup[$cid])) {
+                    $alreadySeen = true;
+                    break;
+                }
+                if (isset($translatedChapterIds[$cid])) {
+                    $alreadyTranslated = true;
+                }
+            }
+            if ($alreadySeen || $alreadyTranslated) {
+                continue;
+            }
+            $unread->push($b);
+        }
+
+        return $unread->values();
+    }
+
+    public static function unreadNotificationsCount(int $userId): int
+    {
+        return self::unreadNotificationsForUser($userId)->count();
+    }
+
+    /** Mark a story (all its chapters) as seen/cleared for the given translator. */
+    protected static function markStoryNotificationsSeen(int $userId, int $newsId): void
+    {
+        if (! Schema::hasTable('nahau_translator_notifications_seen')) {
+            return;
+        }
+        $meta = NahauStoryMeta::where('news_id', $newsId)->first();
+        $ids = ($meta && $meta->series_id)
+            ? NahauStoryMeta::where('series_id', $meta->series_id)->pluck('news_id')->map(fn ($id) => (int) $id)->all()
+            : [$newsId];
+        if (! in_array($newsId, $ids, true)) {
+            $ids[] = $newsId;
+        }
+
+        $now = now();
+        foreach ($ids as $cid) {
+            DB::table('nahau_translator_notifications_seen')->updateOrInsert(
+                ['user_id' => $userId, 'news_id' => $cid],
+                ['cleared_at' => $now, 'updated_at' => $now, 'created_at' => $now]
+            );
+        }
+    }
+
+    /** GET /translator/notifications — New published stories awaiting translation (disappear on view or clear). */
+    public function notificationsIndex()
+    {
+        $items = self::unreadNotificationsForUser((int) auth()->id());
+
+        return view('translator.notifications', [
+            'items' => $items,
+        ]);
+    }
+
+    /** POST /translator/notifications/{news}/clear — Clear a single notification. */
+    public function notificationClear(int $news)
+    {
+        $uid = (int) auth()->id();
+        self::markStoryNotificationsSeen($uid, $news);
+
+        return response()->json([
+            'ok' => true,
+            'remaining' => self::unreadNotificationsCount($uid),
+            'message' => 'Notification cleared.',
+        ]);
+    }
+
+    /** POST /translator/notifications/clear-all — Clear all current notifications. */
+    public function notificationsClearAll()
+    {
+        $uid = (int) auth()->id();
+        foreach (self::unreadNotificationsForUser($uid) as $item) {
+            self::markStoryNotificationsSeen($uid, (int) $item['book_id']);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'remaining' => 0,
+            'message' => 'All notifications cleared.',
+        ]);
+    }
+
     /** GET /translator/stories/{news} — Per-chapter Responsive Translation & Audio Studio. */
     public function storyShow(Request $r, int $news)
     {
+        // Viewing a story automatically clears its unread notification for this translator
+        if (auth()->check()) {
+            self::markStoryNotificationsSeen((int) auth()->id(), $news);
+        }
         $story = Stories::query(false)->where('news.id', $news)->firstOrFail();
         $series = $story->series_id ? \App\Models\NahauSeries::find($story->series_id) : null;
         $langMap = NahauLanguage::allMap();
@@ -857,6 +1034,44 @@ class TranslatorController extends Controller
                 'cues' => $cues,
                 'updated_at' => $audio->updated_at?->format('M j, Y H:i'),
             ],
+        ]);
+    }
+
+    /** DELETE /translator/chapters/{news}/audio — Delete generated or uploaded chapter audio & file. */
+    public function destroyAudio(Request $r, int $news)
+    {
+        [$chapter] = $this->fastChapterLookup($news);
+
+        $allowedLangs = array_keys(NahauLanguage::allMap());
+        $data = $r->validate([
+            'language' => ['required', 'string', 'in:' . implode(',', $allowedLangs)],
+        ]);
+
+        $audio = NahauChapterAudio::where('news_id', $chapter->id)
+            ->where('language', $data['language'])
+            ->first();
+
+        if (! $audio) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'No audio found for this language.',
+            ], 404);
+        }
+
+        $relPath = (string) $audio->audio_path;
+        $langName = NahauLanguage::label($audio->language);
+        $audio->delete();
+
+        if ($relPath !== '' && str_starts_with($relPath, 'uploads/audio/nahau/')) {
+            $abs = public_path($relPath);
+            if (File::exists($abs)) {
+                @File::delete($abs);
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => "{$langName} audio deleted.",
         ]);
     }
 }

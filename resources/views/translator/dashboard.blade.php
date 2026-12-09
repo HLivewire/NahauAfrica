@@ -13,8 +13,10 @@
 .tr-sec-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
 .tr-sec-pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--bd);color:var(--ink);white-space:nowrap}
 
-/* Compact, responsive Language List Table (no awkward wrapping or horizontal cut-off) */
-.tr-lang-table{width:100%;border-collapse:collapse;table-layout:auto}
+/* Compact, responsive Language List Table (min-width:0 overrides global table min-width:680px!) */
+.tr-lang-table{width:100%;min-width:0 !important;border-collapse:collapse;table-layout:auto}
+.tr-kpis,.tr-graphs,.card{min-width:0;max-width:100%;box-sizing:border-box}
+.card{overflow:hidden}
 .tr-lang-table th,.tr-lang-table td{padding:12px 10px;vertical-align:middle}
 .tr-lang-act{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .tr-lang-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;padding:7px 13px;font-size:12.5px;font-weight:700}

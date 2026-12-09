@@ -23,7 +23,18 @@
         ['opportunity-submissions', \App\Models\NahauOpportunitySubmission::where('status', 'new')->latest()->take(3)->get(), fn ($r) => [$r->organisation, 'Fursa mpya: '.$r->title]],
     ];
     $notes = [];
-    foreach ($new as [$res, $rows, $fmt]) { if (!Panel::canRes($res)) continue; foreach ($rows as $r) { [$a, $b] = $fmt($r); $notes[] = [$a, $b, $r->created_at?->diffForHumans(), route('admin.nahau.index', $res)]; } }
+    if (Panel::isTranslator($u)) {
+        foreach (\App\Http\Controllers\Translator\TranslatorController::unreadNotificationsForUser((int) $u->id)->take(6) as $tn) {
+            $notes[] = [
+                $tn['section_name'] . ' · New Story',
+                $tn['title'] . ' — ready for translation',
+                $tn['date'] ? \Illuminate\Support\Carbon::parse($tn['date'])->diffForHumans() : 'Published',
+                route('translator.stories.show', ['news' => $tn['book_id'], 'from_notif' => 1]),
+            ];
+        }
+    } else {
+        foreach ($new as [$res, $rows, $fmt]) { if (!Panel::canRes($res)) continue; foreach ($rows as $r) { [$a, $b] = $fmt($r); $notes[] = [$a, $b, $r->created_at?->diffForHumans(), route('admin.nahau.index', $res)]; } }
+    }
     if (Panel::canRes('carousel')) {
         foreach (\App\Models\NahauSlide::expiring()->orderBy('ends_at')->get() as $sl) {
             $en = \App\Nahau\AdminLang::current() === 'en';
@@ -42,6 +53,7 @@
 <link rel="icon" type="image/png" href="{{ asset('adminassets/img/nahau/favicon-180.png') }}"><link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
 <link rel="stylesheet" href="{{ asset('adminassets/css/nahau-admin.css') }}?v={{ @filemtime(public_path('adminassets/css/nahau-admin.css')) }}">
 <script>try{var t=localStorage.getItem('nh_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
 </head>
@@ -70,31 +82,12 @@
       <div class="dd dd-n" id="ddN" role="menu">
         <div class="dd-h"><b>Arifa</b></div>
         <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av">{{ strtoupper(mb_substr($n[0], 0, 1)) }}</span><div><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
-        @if(Panel::canRes('submissions'))<div class="dd-f"><a href="{{ route('admin.nahau.index', 'submissions') }}">Fungua Inbox</a></div>@endif
-      </div></div>
-    <div class="dwrap hide-m"><button class="ib hide-m" data-dd="ddA" aria-label="Njia za mkato" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></svg></button>
-      <div class="dd dd-a" id="ddA" role="menu"><div class="agrid">
-        @if(Panel::isSectionEditor())
-          <a class="qa" href="{{ route('sectioneditor.pages.index') }}"><i>{!! Icons::svg('file') !!}</i>Policy pages</a>
-          <a class="qa" href="{{ route('sectioneditor.team.index') }}"><i>{!! Icons::svg('users') !!}</i>Our Team</a>
-          <a class="qa" href="{{ route('sectioneditor.write.index') }}"><i>{!! Icons::svg('edit') !!}</i>Write for Us</a>
-          <a class="qa" href="{{ route('sectioneditor.mission.edit') }}"><i>{!! Icons::svg('star') !!}</i>Mission &amp; Vision</a>
-          <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
-          <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
-        @elseif(Panel::isTranslator())
-          <a class="qa" href="{{ route('translator.dashboard') }}"><i>{!! Icons::svg('home') !!}</i>Dashboard</a>
-          <a class="qa" href="{{ route('translator.stories.index') }}"><i>{!! Icons::svg('book') !!}</i>All Stories</a>
-          <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Password</button>
-          <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>View site</a>
-        @else
-          @if(Panel::canRes('story'))<a class="qa" href="{{ route('admin.stories.studio.mine') }}"><i>{!! Icons::svg('file') !!}</i>Hadithi mpya</a>@endif
-          @if(Panel::canRes('opportunities') && !Panel::isAdmin())<button data-modal="{{ route('admin.nahau.create', 'opportunities') }}"><i>{!! Icons::svg('briefcase') !!}</i>Fursa mpya</button>@endif
-          @if(Panel::canRes('authors'))<button data-modal="{{ Panel::isAdmin() ? route('admin.nahau.authors.inviteForm') : route('admin.nahau.create', 'authors') }}"><i>{!! Icons::svg('user') !!}</i>Contributor</button>@endif
-          @if(Panel::isAdmin())<button data-modal="{{ route('admin.panel.users.create') }}"><i>{!! Icons::svg('userplus') !!}</i>Alika mtumiaji</button>@endif
-          <button data-modal="{{ route('admin.panel.password') }}"><i>{!! Icons::svg('lock') !!}</i>Nenosiri</button>
-          <a class="qa" href="{{ url('/') }}" target="_blank" rel="noopener"><i>{!! Icons::svg('globe') !!}</i>Tazama site</a>
+        @if(Panel::isTranslator($u))
+          <div class="dd-f"><a href="{{ route('translator.notifications.index') }}">View all notifications</a></div>
+        @elseif(Panel::canRes('submissions'))
+          <div class="dd-f"><a href="{{ route('admin.nahau.index', 'submissions') }}">Fungua Inbox</a></div>
         @endif
-      </div></div></div>
+      </div></div>
     <div class="dwrap"><button class="ib" data-dd="ddP" aria-label="Akaunti yangu" aria-haspopup="true"><span class="av">{{ $initials }}</span></button>
       <div class="dd dd-p" id="ddP" role="menu">
         <div class="pcard"><span class="av lgv">{{ $initials }}</span><b>{{ trim(($u->first_name ?? '').' '.($u->last_name ?? '')) ?: $u->email }}</b><span class="chip">{{ Panel::roleName() }}</span></div>
@@ -117,9 +110,9 @@
   @foreach($nav as $it)
     @if(isset($it['section']))<div class="sl">{{ $it['section'] }}</div>
     @elseif(isset($it['url']))
-      <a class="ni{{ $best === 'k:'.$it['key'] ? ' on' : '' }}" href="{{ $it['url'] }}" title="{{ $it['label'] }}">{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span></a>
+      <a class="ni{{ $best === 'k:'.$it['key'] ? ' on' : '' }}" href="{{ $it['url'] }}" title="{{ $it['label'] }}">{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span>@if(isset($it['badge']) && (int) $it['badge'] > 0)<span class="bd" id="nav-badge-{{ $it['key'] }}">{{ (int) $it['badge'] }}</span>@endif</a>
     @else
-      @php $act = collect($it['kids'])->contains(fn ($c) => $best === 'k:'.$c[3]) || (Panel::isSectionEditor() && ($it['label'] ?? '') === 'Site') || (Panel::isTranslator() && ($it['label'] ?? '') === 'My Stories'); @endphp
+      @php $act = collect($it['kids'])->contains(fn ($c) => $best === 'k:'.$c[3]) || (Panel::isSectionEditor() && ($it['label'] ?? '') === 'Site') || (Panel::isTranslator() && ($it['label'] ?? '') === 'Stories'); @endphp
       <button class="ni{{ $act ? ' open' : '' }}" data-g="{{ $it['label'] }}" title="{{ $it['label'] }}" aria-expanded="{{ $act ? 'true' : 'false' }}">{!! Icons::svg('chev', 'car') !!}{!! Icons::svg($it['icon']) !!}<span class="lb">{{ $it['label'] }}</span>@if(isset($it['badge']))<span class="bd{{ (int) $it['badge'] === 0 ? ' z' : '' }}">{{ (int) $it['badge'] }}</span>@endif</button>
       <div class="gr{{ $act ? ' open' : '' }}"><div>@foreach($it['kids'] as $c)<a class="sub{{ $best === 'k:'.$c[3] ? ' on' : '' }}" href="{{ $c[1] }}">{{ $c[0] }}</a>@endforeach</div></div>
     @endif

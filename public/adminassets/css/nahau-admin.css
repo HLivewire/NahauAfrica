@@ -121,8 +121,9 @@ h1,h2,h3,h4{margin:0;font-weight:800;color:var(--tx)}
 .sb-c .side.peek{width:236px;box-shadow:var(--shadow)}
 .sb-c .tb-l{width:236px}
 /* main */
-.main{margin-left:var(--sw);padding-top:60px;min-height:100vh;transition:margin-left .3s var(--ease)}
-.content{padding:28px 32px 56px;max-width:1500px;display:flex;flex-direction:column;gap:28px;transition:opacity .16s var(--ease),transform .16s var(--ease)}
+html,body{max-width:100%;overflow-x:clip}
+.main{margin-left:var(--sw);padding-top:60px;min-height:100vh;max-width:100%;overflow-x:clip;transition:margin-left .3s var(--ease)}
+.content{padding:28px 32px 56px;max-width:1500px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:28px;transition:opacity .16s var(--ease),transform .16s var(--ease)}
 .content.out{opacity:0;transform:translateY(6px)}
 .rise{animation:rise .5s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}

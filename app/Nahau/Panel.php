@@ -126,13 +126,17 @@ class Panel
 
         // Dedicated Translator workspace under /translator/*
         if ($l === 'T') {
+            $uid = auth()->id();
+            $unreadNotes = $uid ? \App\Http\Controllers\Translator\TranslatorController::unreadNotificationsCount((int) $uid) : 0;
+
             return [
                 ['section' => 'Home'],
                 ['icon' => 'home', 'label' => 'Dashboard', 'url' => route('translator.dashboard'), 'key' => 'tr-dashboard'],
                 ['section' => 'Translation & Audio'],
-                ['icon' => 'book', 'label' => 'My Stories', 'kids' => [
+                ['icon' => 'book', 'label' => 'Stories', 'kids' => [
                     ['All Stories', route('translator.stories.index'), 'T', 'tr-stories'],
                 ], 'badge' => null],
+                ['icon' => 'bell', 'label' => 'Notifications', 'url' => route('translator.notifications.index'), 'key' => 'tr-notifications', 'badge' => $unreadNotes],
             ];
         }
 
