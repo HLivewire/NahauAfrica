@@ -247,14 +247,11 @@ class ChapterAudioGenerator
         }
 
         $relDir = 'uploads/audio/nahau';
-        $absDir = public_path($relDir);
-        if (! File::isDirectory($absDir)) {
-            File::makeDirectory($absDir, 0755, true);
-        }
-
         $fileName = 'ch_' . $newsId . '_' . $lang . '_' . time() . '.mp3';
         $relPath = $relDir . '/' . $fileName;
-        File::put(public_path($relPath), $mp3Buffer);
+        if (! media_put_bytes($relPath, $mp3Buffer, 'audio/mpeg')) {
+            throw new RuntimeException('Could not save generated audio to configured storage disk.');
+        }
 
         $existing = NahauChapterAudio::where('news_id', $newsId)->where('language', $lang)->first();
         $oldPath = $existing?->audio_path;
@@ -272,10 +269,7 @@ class ChapterAudioGenerator
         );
 
         if ($oldPath && $oldPath !== $relPath && str_starts_with($oldPath, 'uploads/audio/nahau/')) {
-            $oldAbs = public_path($oldPath);
-            if (File::exists($oldAbs)) {
-                @File::delete($oldAbs);
-            }
+            media_delete($oldPath);
         }
 
         return $record->fresh();

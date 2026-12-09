@@ -64,10 +64,59 @@ function media_exists($path)
 function media_delete($path)
 {
     $key = media_key($path);
+    $deleted = false;
     if ($key !== '' && media_disk()->exists($key)) {
-        return media_disk()->delete($key);
+        $deleted = (bool) media_disk()->delete($key);
     }
-    return false;
+    if ($key !== '' && config('filesystems.media_disk', 'media') !== 'media') {
+        $local = public_path($key);
+        if (is_file($local)) {
+            @unlink($local);
+        }
+    }
+    return $deleted;
+}
+function media_put_bytes(string $path, string $contents, string $contentType = 'application/octet-stream'): bool
+{
+    $key = media_key($path);
+    if ($key === '') {
+        return false;
+    }
+    $options = ['visibility' => 'public'];
+    if ($contentType !== '') {
+        $options['ContentType'] = $contentType;
+    }
+    return (bool) media_disk()->put($key, $contents, $options);
+}
+function media_put_audio($file, string $directory, string $fileName): bool
+{
+    $allowedExt = ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'webm', 'mpga'];
+    $ext = strtolower(pathinfo((string) $fileName, PATHINFO_EXTENSION));
+    $mimeMap = [
+        'mp3' => 'audio/mpeg',
+        'mpga' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'm4a' => 'audio/mp4',
+        'ogg' => 'audio/ogg',
+        'aac' => 'audio/aac',
+        'webm' => 'audio/webm',
+    ];
+    if (!in_array($ext, $allowedExt, true)) {
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'audio_file' => 'Unsupported audio format. Please upload MP3, WAV, M4A, OGG, AAC, or WebM.',
+        ]);
+    }
+    $contentType = $mimeMap[$ext] ?? ($file->getMimeType() ?: 'audio/mpeg');
+    $key = trim(media_key(rtrim($directory, '/\\') . '/'), '/') . '/' . $fileName;
+    $stream = fopen($file->getRealPath(), 'r');
+    $saved = media_disk()->put($key, $stream, [
+        'visibility' => 'public',
+        'ContentType' => $contentType,
+    ]);
+    if (is_resource($stream)) {
+        fclose($stream);
+    }
+    return (bool) $saved;
 }
 function media_put($file, $directory, $fileName)
 {
@@ -90,7 +139,10 @@ function media_put($file, $directory, $fileName)
     }
     $key = trim(media_key(rtrim($directory, '/\\') . '/'), '/') . '/' . $fileName;
     $stream = fopen($file->getRealPath(), 'r');
-    $saved = media_disk()->put($key, $stream, 'public');
+    $saved = media_disk()->put($key, $stream, [
+        'visibility' => 'public',
+        'ContentType' => $mime ?: 'application/octet-stream',
+    ]);
     if (is_resource($stream)) {
         fclose($stream);
     }

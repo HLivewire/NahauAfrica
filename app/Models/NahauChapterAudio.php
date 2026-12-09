@@ -48,7 +48,7 @@ class NahauChapterAudio extends Model
 
     public function url(): string
     {
-        return asset(ltrim((string) $this->audio_path, '/'));
+        return media_url((string) $this->audio_path);
     }
 
     public function cues(): array

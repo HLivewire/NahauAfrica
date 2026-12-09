@@ -989,18 +989,20 @@ class TranslatorController extends Controller
         }
 
         $relDir = 'uploads/audio/nahau';
-        $absDir = public_path($relDir);
-        if (! File::isDirectory($absDir)) {
-            File::makeDirectory($absDir, 0755, true);
-        }
-
         $fileName = 'ch_' . $chapter->id . '_' . $lang . '_upload_' . time() . '.' . $ext;
-        $file->move($absDir, $fileName);
         $relPath = $relDir . '/' . $fileName;
 
+        // Detect duration from the temporary uploaded file BEFORE streaming to local/cloud bucket
         $dur = (float) ($data['duration_seconds'] ?? 0);
         if ($dur <= 0.1) {
-            $dur = ChapterAudioGenerator::detectFileDuration(public_path($relPath));
+            $dur = ChapterAudioGenerator::detectFileDuration($file->getRealPath());
+        }
+
+        if (! media_put_audio($file, $relDir, $fileName)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Could not store uploaded audio on the configured storage disk.',
+            ], 500);
         }
 
         $existing = NahauChapterAudio::where('news_id', $chapter->id)->where('language', $lang)->first();
@@ -1020,10 +1022,7 @@ class TranslatorController extends Controller
         );
 
         if ($oldPath && $oldPath !== $relPath && str_starts_with($oldPath, 'uploads/audio/nahau/')) {
-            $oldAbs = public_path($oldPath);
-            if (File::exists($oldAbs)) {
-                @File::delete($oldAbs);
-            }
+            media_delete($oldPath);
         }
 
         $langName = NahauLanguage::label($lang);
@@ -1089,7 +1088,20 @@ class TranslatorController extends Controller
 
         $duration = (float) ($data['duration_seconds'] ?? $audio->duration_seconds);
         if ($duration <= 0.2) {
-            $duration = ChapterAudioGenerator::detectFileDuration(public_path($audio->audio_path));
+            $localPath = public_path($audio->audio_path);
+            if (is_file($localPath)) {
+                $duration = ChapterAudioGenerator::detectFileDuration($localPath);
+            } elseif (media_exists($audio->audio_path)) {
+                $tmp = tempnam(sys_get_temp_dir(), 'nh_aud_');
+                if ($tmp !== false) {
+                    try {
+                        @file_put_contents($tmp, (string) media_disk()->get(media_key($audio->audio_path)));
+                        $duration = ChapterAudioGenerator::detectFileDuration($tmp);
+                    } finally {
+                        @unlink($tmp);
+                    }
+                }
+            }
         }
         if ($duration <= 0.2) {
             $duration = max(2.0, round(count($words) * 0.42, 2));
@@ -1198,10 +1210,7 @@ class TranslatorController extends Controller
         $audio->delete();
 
         if ($relPath !== '' && str_starts_with($relPath, 'uploads/audio/nahau/')) {
-            $abs = public_path($relPath);
-            if (File::exists($abs)) {
-                @File::delete($abs);
-            }
+            media_delete($relPath);
         }
 
         return response()->json([
