@@ -94,9 +94,10 @@ class GoogleLoginController extends Controller
                 ->with(['message' => __('Your Google email could not be verified.'), 'type' => 'warning']);
         }
 
-        // 1. If this email belongs to an active Staff user (Admin / EIC / Section Editor / Translator / Contributor), log into staff guard
+        // 1. If this email belongs to an active Staff user with an assigned role (Admin / EIC / Section Editor / Translator / Contributor),
+        //    log into staff guard (clearing any stale reader session) and redirect directly to their exact role dashboard.
         $staff = User::whereRaw('LOWER(email) = ?', [$email])->where('is_active', '!=', 0)->first();
-        if ($staff) {
+        if ($staff && ($staff->roles()->exists() || in_array((string) $staff->user_type, ['1', '2', '3', '4', '5'], true))) {
             if ($g->getId() && Schema::hasTable('providers')) {
                 try {
                     $rawStaffAvatar = trim((string) ($g->getAvatar() ?: ''));
@@ -109,14 +110,10 @@ class GoogleLoginController extends Controller
                 }
             }
 
+            Auth::guard('maanuser')->logout();
             Auth::guard('web')->login($staff, true);
             request()->session()->regenerate();
-
-            $intended = (string) session()->pull('url.intended', '');
-            $intendedPath = (string) (parse_url($intended, PHP_URL_PATH) ?: '');
-            if ($intended !== '' && $intendedPath !== '/' && $intendedPath !== '') {
-                return redirect()->to($intended);
-            }
+            session()->forget('url.intended');
 
             return redirect()->to(Panel::homeRoute($staff));
         }
@@ -164,9 +161,12 @@ class GoogleLoginController extends Controller
             $author->save();
         }
 
+        Auth::guard('web')->logout();
         Auth::guard('maanuser')->login($user, Schema::hasColumn('maanusers', 'remember_token'));
         request()->session()->regenerate();
+        session()->forget('url.intended');
 
-        return redirect()->intended(route('home'));
+        // Normal users always land on the Homepage first after Continue with Google
+        return redirect()->route('home');
     }
 }

@@ -32,10 +32,11 @@ foreach (['en' => '', 'sw' => 'sw'] as $loc => $prefix) {
         Route::get($pages['opportunities'][$loc], [SectionController::class, 'opportunities'])->name('opportunities');
         Route::get($pages['opportunities'][$loc].'/{slug}', [SectionController::class, 'opportunity'])->name('opportunity');
 
-        // Series, authors
+        // Series, public profiles (with 301 redirect from legacy /authors/{slug} & /waandishi/{slug})
         Route::get($pages['series'][$loc].'/{slug}', [StoryController::class, 'series'])->name('series');
         Route::get($pages['series'][$loc].'/{slug}/'.$pages['chapter'][$loc].'{n}', [StoryController::class, 'chapter'])->whereNumber('n')->name('chapter');
         Route::get($pages['authors'][$loc].'/{slug}', [StoryController::class, 'author'])->name('author');
+        Route::get(($loc === 'sw' ? 'waandishi' : 'authors').'/{slug}', fn (string $slug) => redirect()->route("n.$loc.author", ['slug' => $slug], 301));
 
 
         // Static-ish pages

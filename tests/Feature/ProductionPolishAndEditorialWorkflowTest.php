@@ -324,4 +324,39 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $resp->assertOk();
         $resp->assertDontSee('id="nx-app-splash"', false);
     }
+
+    public function test_swahili_image_dedup_profile_url_live_creator_name_and_new_ribbon(): void
+    {
+        // 1. Swahili translation image deduplication across localhost vs cloud R2 URLs
+        $origHtml = '<p>English para 1</p><figure class="nx-story-img-block"><img src="http://127.0.0.1:4040/uploads/images/nahau/harvard_test.jpg" alt="Harvard"></figure><p>English para 2</p>';
+        $swAlreadyHasCloudImg = '<p>Kiswahili aya 1</p><figure class="nx-story-img-block"><img src="https://fls-bucket.r2.dev/uploads/images/nahau/harvard_test.jpg" alt="Harvard"></figure><p>Kiswahili aya 2</p>';
+        $merged = \App\Nahau\ChapterImagePreserver::mergeOriginalImages($origHtml, $swAlreadyHasCloudImg);
+        $this->assertSame(1, \App\Nahau\ChapterImagePreserver::countImages($merged), 'Must NOT duplicate image when localhost and cloud URLs refer to the same uploads path');
+
+        // Also deduplicates pre-existing duplicate images inside saved translation HTML
+        $dupSw = '<figure><img src="https://fls-bucket.r2.dev/uploads/images/nahau/harvard_test.jpg"></figure><figure><img src="http://127.0.0.1:4040/uploads/images/nahau/harvard_test.jpg"></figure><p>Aya</p>';
+        $cleaned = \App\Nahau\ChapterImagePreserver::mergeOriginalImages($origHtml, $dupSw);
+        $this->assertSame(1, \App\Nahau\ChapterImagePreserver::countImages($cleaned), 'Pre-existing duplicate images must be collapsed to 1');
+
+        // 2. Public profile URL is /profile/{slug} and legacy /authors/{slug} 301-redirects to /profile/{slug}
+        $author = NahauAuthor::create([
+            'name' => 'Bakili Mtili',
+            'slug' => 'bakili-mtili-' . Str::lower(Str::random(5)),
+            'email' => 'bakili.' . Str::lower(Str::random(5)) . '@nahau.test',
+            'is_official_author' => false,
+        ]);
+        $expectedProfileUrl = nroute('author', ['slug' => $author->slug], 'en');
+        $this->assertStringContainsString('/profile/' . $author->slug, $expectedProfileUrl);
+        $this->get('/profile/' . $author->slug)->assertOk()->assertSee('Bakili Mtili');
+        $this->get('/authors/' . $author->slug)->assertStatus(301)->assertRedirect($expectedProfileUrl);
+
+        // 3. Homepage renders NEW corner ribbon, premium featured description, and exact flags
+        $home = $this->get('/');
+        $home->assertOk();
+        $home->assertSee('frontend/img/nahau/new-ribbon.png', false);
+        $home->assertSee('nx-featured-desc', false);
+        $home->assertSee('nahau-g-spin', false);
+        $home->assertSee('#1EB53A', false);
+        $home->assertSee('#00A3DD', false);
+    }
 }

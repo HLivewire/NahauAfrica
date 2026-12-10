@@ -9,7 +9,7 @@ use DOMNode;
 /**
  * Preserves inline images (<figure> / <img>) from a chapter's original HTML
  * in their exact corresponding positions whenever a chapter is translated
- * into Kiswahili or any other language.
+ * into Kiswahili or any other language — deduplicating across localhost/cloud URLs.
  */
 class ChapterImagePreserver
 {
@@ -24,12 +24,85 @@ class ChapterImagePreserver
     }
 
     /**
+     * Normalize any image URL (local dev, cloud R2/S3, relative path, query params)
+     * into a canonical comparison key so the same image is never injected twice.
+     */
+    public static function normalizeSrcKey(string $src): string
+    {
+        $src = trim(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($src === '') {
+            return '';
+        }
+        $noQuery = explode('?', $src, 2)[0];
+        $noQuery = explode('#', $noQuery, 2)[0];
+        if (preg_match('~(?:^|/)(?:public/)?(uploads/.+)$~i', $noQuery, $m)) {
+            return strtolower($m[1]);
+        }
+        $path = parse_url($noQuery, PHP_URL_PATH);
+
+        return strtolower(ltrim((string) ($path ?: $noQuery), '/'));
+    }
+
+    /**
+     * Remove duplicate consecutive or repeated identical image blocks from HTML.
+     */
+    public static function deduplicateImages(string $html): string
+    {
+        if (stripos($html, '<img') === false) {
+            return $html;
+        }
+
+        $dom = self::loadHtmlFragment($html);
+        $root = $dom->getElementById('nh-root');
+        if (! $root) {
+            return $html;
+        }
+
+        $seen = [];
+        $toRemove = [];
+        foreach ($root->childNodes as $node) {
+            if (! ($node instanceof DOMElement)) {
+                continue;
+            }
+            $tag = strtolower($node->tagName);
+            $imgNodes = $node->getElementsByTagName('img');
+            $hasImg = ($tag === 'img') || ($imgNodes->length > 0);
+            if (! $hasImg) {
+                continue;
+            }
+            $textOutsideCaption = trim(self::textWithoutFigcaption($node));
+            if ($tag === 'figure' || $tag === 'img' || $textOutsideCaption === '') {
+                $key = self::normalizeSrcKey(self::firstImgSrc($node));
+                if ($key !== '' && isset($seen[$key])) {
+                    $toRemove[] = $node;
+                } elseif ($key !== '') {
+                    $seen[$key] = true;
+                }
+            }
+        }
+
+        foreach ($toRemove as $rm) {
+            $rm->parentNode?->removeChild($rm);
+        }
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        return trim($out);
+    }
+
+    /**
      * Merge any missing inline images from $originalHtml into $translatedHtml
      * preserving exact relative paragraph ordering (before first paragraph,
      * between paragraphs, or after last paragraph).
      */
     public static function mergeOriginalImages(string $originalHtml, string $translatedHtml): string
     {
+        // Always clean up any pre-existing duplicate image blocks inside translated HTML first
+        $translatedHtml = self::deduplicateImages($translatedHtml);
+
         if (stripos($originalHtml, '<img') === false) {
             return $translatedHtml;
         }
@@ -39,11 +112,29 @@ class ChapterImagePreserver
             return $translatedHtml;
         }
 
-        // Skip images whose src is already present in translated HTML (prevents duplicates on re-save)
+        // Collect canonical normalized keys of all images already present in translated HTML
+        $existingKeys = [];
+        if (stripos($translatedHtml, '<img') !== false) {
+            if (preg_match_all('/<img\b[^>]*\bsrc\s*=\s*(["\'])([^"\']+)\1/i', $translatedHtml, $matches)) {
+                foreach ($matches[2] as $rawSrc) {
+                    $k = self::normalizeSrcKey((string) $rawSrc);
+                    if ($k !== '') {
+                        $existingKeys[$k] = true;
+                    }
+                }
+            }
+        }
+
+        // Skip images whose canonical key is already present in translated HTML (prevents localhost vs cloud duplicates!)
         $missingImages = [];
+        $addedKeys = [];
         foreach ($origSlots['images'] as $img) {
-            if ($img['src'] !== '' && str_contains($translatedHtml, $img['src'])) {
+            $key = self::normalizeSrcKey((string) $img['src']);
+            if ($key !== '' && (isset($existingKeys[$key]) || isset($addedKeys[$key]))) {
                 continue;
+            }
+            if ($key !== '') {
+                $addedKeys[$key] = true;
             }
             $missingImages[] = $img;
         }

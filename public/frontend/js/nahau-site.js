@@ -710,6 +710,9 @@
     document.querySelectorAll('.nx-card-spinner-overlay').forEach(function (ov) {
       ov.remove();
     });
+    document.querySelectorAll('.nahau-google.is-loading, .nh-auth-google-btn.is-loading, .nx-btn-edit-profile.is-loading').forEach(function (el) {
+      el.classList.remove('is-loading');
+    });
   }
 
   window.nhClearCardLoading = clearCardLoading;

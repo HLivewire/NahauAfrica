@@ -1,5 +1,5 @@
 @php
-    $ru = auth('maanuser')->user() ?: auth('web')->user() ?: auth()->user();
+    $ru = auth('web')->user() ?: auth('maanuser')->user() ?: auth()->user();
     if ($ru) {
         $ruPhoto = null;
         if ($ru instanceof \App\Models\User && $ru->image) {
@@ -10,10 +10,12 @@
         $rInitials = strtoupper(mb_substr($ru->first_name ?: $ru->email, 0, 1) . mb_substr($ru->last_name ?? '', 0, 1)) ?: 'M';
         $rFullName = trim(($ru->first_name ?? '') . ' ' . ($ru->last_name ?? '')) ?: $ru->email;
         $isStaff = $ru instanceof \App\Models\User;
-        
-        // Find or link author profile
-        $author = \App\Models\NahauAuthor::where('email', $ru->email)->first();
-        $profileUrl = $author ? nroute('author', ['slug' => $author->slug]) : route('account.profile');
+
+        // Find or link public profile (/profile/{slug})
+        $author = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $ru->email)])->first();
+        $profileUrl = $author
+            ? nroute('author', ['slug' => $author->slug])
+            : ($isStaff ? route('admin.panel.profile') : route('account.profile'));
         $dashboardUrl = $isStaff ? \App\Nahau\Panel::homeRoute($ru) : route('account.dashboard');
     }
 @endphp

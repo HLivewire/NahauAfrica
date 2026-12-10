@@ -227,11 +227,20 @@ body.rd[data-theme="cliff"] .rd-body .rd-w.rd-w-active{background-color:rgba(248
    Bottom Area: Prev / Next / Completed buttons, Threaded Comments, Recommendations
    ========================================================================== */
 .rd-footer-cta{margin-top:54px;padding-top:36px;border-top:1px solid var(--rd-line);display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
-.rd-btn-prev{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:190px;background:transparent;color:var(--rd-ink) !important;border:1.5px solid var(--rd-line);font:700 15px 'Jost',sans-serif;padding:15px 26px;border-radius:9999px;text-decoration:none !important;cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .15s ease;text-align:center}
-.rd-btn-prev:hover{border-color:var(--rd-ink);background:rgba(15,23,42,.05);transform:translateY(-1px)}
-body.rd[data-theme="dark"] .rd-btn-prev:hover,body.rd[data-theme="moon"] .rd-btn-prev:hover,body.rd[data-theme="stars"] .rd-btn-prev:hover,body.rd[data-theme="cliff"] .rd-btn-prev:hover{background:rgba(255,255,255,.08)}
-.rd-btn-continue{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1 1 240px;max-width:440px;background:#111827;color:#ffffff !important;font:700 15.5px 'Jost',sans-serif;padding:15px 30px;border-radius:9999px;text-decoration:none !important;cursor:pointer;transition:background .2s ease,transform .15s ease;box-shadow:0 4px 14px rgba(0,0,0,.15);text-align:center}
-.rd-btn-continue:hover{background:#27272a;transform:translateY(-1px)}
+.rd-btn-prev,.rd-btn-continue{position:relative;display:inline-flex !important;align-items:center;justify-content:center;gap:10px;min-height:52px;font:700 15px 'Jost',sans-serif !important;padding:13px 28px !important;border-radius:9999px !important;text-decoration:none !important;cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .15s ease,box-shadow .2s ease;text-align:center;box-sizing:border-box}
+.rd-btn-prev{flex:0 1 auto;min-width:200px;background:#ffffff !important;color:#111827 !important;border:1.5px solid #D1D5DB !important;box-shadow:0 3px 10px rgba(15,23,42,.07)}
+.rd-btn-prev:hover{border-color:#111827 !important;background:#F9FAFB !important;transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.11)}
+body.rd[data-theme="dark"] .rd-btn-prev,body.rd[data-theme="moon"] .rd-btn-prev,body.rd[data-theme="stars"] .rd-btn-prev,body.rd[data-theme="cliff"] .rd-btn-prev{background:rgba(255,255,255,.10) !important;color:#F9FAFB !important;border-color:rgba(255,255,255,.28) !important}
+body.rd[data-theme="dark"] .rd-btn-prev:hover,body.rd[data-theme="moon"] .rd-btn-prev:hover,body.rd[data-theme="stars"] .rd-btn-prev:hover,body.rd[data-theme="cliff"] .rd-btn-prev:hover{background:rgba(255,255,255,.18) !important;border-color:rgba(255,255,255,.5) !important}
+.rd-btn-continue{flex:1 1 250px;max-width:420px;background:#111827 !important;color:#ffffff !important;border:1.5px solid #111827 !important;box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.rd-btn-continue:hover{background:#27272a !important;border-color:#27272a !important;transform:translateY(-1px)}
+.rd-nav-spin{display:none;width:19px;height:19px;border-radius:50%;border:2.5px solid rgba(255,255,255,.32);border-top-color:#ffffff;animation:rdNavSpin .7s linear infinite;position:absolute;left:50%;top:50%;margin:-9.5px 0 0 -9.5px;pointer-events:none}
+.rd-btn-prev .rd-nav-spin{border-color:rgba(17,24,39,.22);border-top-color:#111827}
+body.rd[data-theme="dark"] .rd-btn-prev .rd-nav-spin,body.rd[data-theme="moon"] .rd-btn-prev .rd-nav-spin,body.rd[data-theme="stars"] .rd-btn-prev .rd-nav-spin,body.rd[data-theme="cliff"] .rd-btn-prev .rd-nav-spin{border-color:rgba(255,255,255,.28);border-top-color:#ffffff}
+.rd-btn-prev.is-loading,.rd-btn-continue.is-loading{pointer-events:none;opacity:.92}
+.rd-btn-prev.is-loading>*:not(.rd-nav-spin),.rd-btn-continue.is-loading>*:not(.rd-nav-spin){visibility:hidden !important;opacity:0 !important}
+.rd-btn-prev.is-loading .rd-nav-spin,.rd-btn-continue.is-loading .rd-nav-spin{display:block !important}
+@keyframes rdNavSpin{to{transform:rotate(360deg)}}
 
 /* Floating Mini Audio Dock (always reachable to Pause / Resume from anywhere on the page) */
 .rd-au-float{position:fixed;left:50%;bottom:18px;transform:translate(-50%,130%);z-index:140;width:min(520px,calc(100vw - 24px));background:rgba(17,24,39,.94);color:#ffffff;border:1px solid rgba(255,255,255,.14);border-radius:9999px;padding:8px 14px 8px 10px;display:flex;align-items:center;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,.32);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:transform .28s cubic-bezier(.16,1,.3,1),opacity .24s ease}

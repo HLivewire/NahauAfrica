@@ -20,7 +20,9 @@ class Stories
             ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
             ->leftJoin('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
             ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
+            ->leftJoin('users as au', 'au.id', '=', 'a.user_id')
             ->leftJoin('users as u', 'u.id', '=', 'news.reporter_id')
+            ->leftJoin('users as creator', 'creator.id', '=', 'news.user_id')
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->when($publishedOnly, fn ($q) => $q->where('news.status', 1)->whereRaw('COALESCE(m.visible, 1) = 1'))
             ->whereIn('newscategories.slug', array_keys(config('nahau.sections')))
@@ -31,7 +33,7 @@ class Stories
                 'm.slug', 'm.format', 'm.label', 'm.language', 'm.dek', 'm.reading_minutes', 'm.author_id',
                 'm.series_id', 'm.chapter_no', 'm.translation_of', 'm.featured', 'm.visible', 'm.image_alt', 'm.image_caption',
                 'm.image_credit', 'm.price', 'm.sponsored_by', 'm.corrections', 'm.related_1', 'm.related_2', 'm.related_3',
-                'a.name as author_name', 'a.slug as author_slug', 'a.photo as author_photo',
+                'a.name as author_name', 'a.slug as author_slug', 'a.photo as author_photo', 'a.email as author_email', 'a.user_id as author_user_id',
                 'ser.title as series_title',
                 'ser.cover as series_cover',
                 'ser.description as series_description',
@@ -41,6 +43,14 @@ class Stories
                 'ser.genre_2 as series_genre_2',
                 'ser.genre_3 as series_genre_3',
                 'ser.story_type as series_story_type',
+                DB::raw("COALESCE(
+                    NULLIF(TRIM(CONCAT(COALESCE(au.first_name,''),' ',COALESCE(au.last_name,''))), ''),
+                    (SELECT NULLIF(TRIM(CONCAT(COALESCE(mu.first_name,''),' ',COALESCE(mu.last_name,''))), '') FROM maanusers mu WHERE LOWER(mu.email) = LOWER(a.email) LIMIT 1),
+                    (SELECT NULLIF(TRIM(CONCAT(COALESCE(u2.first_name,''),' ',COALESCE(u2.last_name,''))), '') FROM users u2 WHERE LOWER(u2.email) = LOWER(a.email) LIMIT 1),
+                    NULLIF(a.name, ''),
+                    NULLIF(TRIM(CONCAT(COALESCE(creator.first_name,''),' ',COALESCE(creator.last_name,''))), ''),
+                    NULLIF(TRIM(CONCAT(COALESCE(u.first_name,''),' ',COALESCE(u.last_name,''))), '')
+                ) as live_author_name"),
                 DB::raw("CONCAT(u.first_name,' ',u.last_name) as reporter_name"),
             ])
             ->orderByDesc('news.date')->orderByDesc('news.id');
@@ -91,7 +101,20 @@ class Stories
 
     public static function authorName($s): string
     {
-        return $s->author_name ?: ($s->reporter_name ?: 'Nahau Africa');
+        $live = trim((string) ($s->live_author_name ?? ''));
+        if ($live !== '' && strcasecmp($live, 'Super Admin') !== 0) {
+            return $live;
+        }
+        $name = trim((string) ($s->author_name ?? ''));
+        if ($name !== '' && strcasecmp($name, 'Super Admin') !== 0) {
+            return $name;
+        }
+        $rep = trim((string) ($s->reporter_name ?? ''));
+        if ($rep !== '' && strcasecmp($rep, 'Super Admin') !== 0) {
+            return $rep;
+        }
+
+        return $live ?: ($name ?: 'Nahau Africa');
     }
 
     public static function dek($s): string

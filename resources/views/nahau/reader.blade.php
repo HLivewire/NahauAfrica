@@ -24,8 +24,8 @@
 @php
     use App\Nahau\Stories;
     use App\Models\NahauSeries;
-    $authorName = $author?->name ?? Stories::authorName($story);
-    $authorSlug = $author?->slug ?? \Illuminate\Support\Str::slug($authorName);
+    $authorName = Stories::authorName($story);
+    $authorSlug = $author?->slug ?? ($story->author_slug ?: \Illuminate\Support\Str::slug($authorName));
     $authorAvatar = $author?->photo ? media_url($author->photo) : null;
     $storyUrl = Stories::url($story);
     $bookTitle = $series ? $series->titleFor() : $story->title;
@@ -118,9 +118,9 @@
         @if($authUser)
             @php
                 $isStaff = $authUser instanceof \App\Models\User;
-                $authorRec = \App\Models\NahauAuthor::where('email', $authUser->email)->first();
-                $profileUrl = $authorRec ? nroute('author', ['slug' => $authorRec->slug]) : route('account.profile');
-                $dashboardUrl = route('account.dashboard');
+                $authorRec = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $authUser->email)])->first();
+                $profileUrl = $authorRec ? nroute('author', ['slug' => $authorRec->slug]) : ($isStaff ? route('admin.panel.profile') : route('account.profile'));
+                $dashboardUrl = $isStaff ? \App\Nahau\Panel::homeRoute($authUser) : route('account.dashboard');
             @endphp
             <div class="rd-profile-wrap" id="rd-profile-wrap">
                 <button type="button" class="rd-profile-btn" id="rd-profile-btn" aria-haspopup="true" aria-expanded="false" title="{{ $userName }}">
@@ -272,22 +272,25 @@
             {!! $activeLangData['html'] ?? '' !!}
         </article>
 
-        {{-- Bottom Chapter Navigation: Previous + Next / Completed Story --}}
+        {{-- Bottom Chapter Navigation: Previous Button + Next / Completed Story Button (with loading spinners) --}}
         <div class="rd-footer-cta">
             @if($prev)
-                <a href="{{ nroute('read', ['slug' => $prev->slug]) }}" class="rd-btn-prev">
+                <a href="{{ nroute('read', ['slug' => $prev->slug]) }}" class="rd-btn-prev" data-rd-nav-btn>
                     <i class="fas fa-arrow-left" aria-hidden="true"></i>
                     <span>{{ __('Previous chapter') }}</span>
+                    <span class="rd-nav-spin" aria-hidden="true"></span>
                 </a>
             @endif
             @if($next)
-                <a href="{{ nroute('read', ['slug' => $next->slug]) }}" class="rd-btn-continue">
+                <a href="{{ nroute('read', ['slug' => $next->slug]) }}" class="rd-btn-continue" data-rd-nav-btn>
                     <span>{{ __('Next chapter') }}</span>
                     <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    <span class="rd-nav-spin" aria-hidden="true"></span>
                 </a>
             @else
-                <a href="{{ nroute('home') }}" class="rd-btn-continue">
+                <a href="{{ nroute('home') }}" class="rd-btn-continue" data-rd-nav-btn>
                     <span>{{ __('Completed this story · Explore more stories') }}</span>
+                    <span class="rd-nav-spin" aria-hidden="true"></span>
                 </a>
             @endif
         </div>
@@ -534,6 +537,18 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     }
+
+    // Chapter navigation buttons spinner (Previous chapter, Next chapter, Completed story)
+    document.querySelectorAll('[data-rd-nav-btn]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            btn.classList.add('is-loading');
+        });
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('[data-rd-nav-btn].is-loading').forEach(function (btn) {
+            btn.classList.remove('is-loading');
+        });
+    });
 
     // Copy link button (FontAwesome link -> check feedback)
     const copyBtn = document.getElementById('btn-copy-link');

@@ -79,9 +79,22 @@ class PageController extends Controller
 
     public function home(Request $request)
     {
-        // Jobs & Careers live independently in the Jobs section — never mixed into Latest stories.
-        $featured = Stories::inCatalog()->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS)->where('m.featured', 1)->first()
-            ?: Stories::inCatalog()->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS)->first();
+        // Featured New Story spotlight: rotates every 2 days continuously across the 3 latest published stories
+        // across Fiction, Relationships, and African Heroes (never Jobs).
+        $latestThree = Stories::inCatalog()
+            ->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS)
+            ->reorder()
+            ->orderByRaw('COALESCE(ser.published_at, m.published_at, news.created_at) DESC')
+            ->orderByDesc('news.id')
+            ->limit(3)
+            ->get()
+            ->values();
+
+        $featured = null;
+        if ($latestThree->isNotEmpty()) {
+            $slotIndex = ((int) floor(now()->timestamp / (2 * 86400))) % $latestThree->count();
+            $featured = $latestThree->get($slotIndex);
+        }
 
         $latestBase = Stories::inCatalog()->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS);
         $latestTotal = (clone $latestBase)->count();

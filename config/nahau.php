@@ -64,7 +64,7 @@ return [
         'opportunities' => ['en' => 'jobs-careers/opportunities', 'sw' => 'kazi/fursa'],
         'series' => ['en' => 'series', 'sw' => 'mfululizo'],
         'chapter' => ['en' => 'chapter-', 'sw' => 'sura-'],
-        'authors' => ['en' => 'authors', 'sw' => 'waandishi'],
+        'authors' => ['en' => 'profile', 'sw' => 'profile'],
         'search' => ['en' => 'search', 'sw' => 'tafuta'],
         'write' => ['en' => 'write-for-us', 'sw' => 'andika-nasi'],
         'read' => ['en' => 'read', 'sw' => 'soma'],

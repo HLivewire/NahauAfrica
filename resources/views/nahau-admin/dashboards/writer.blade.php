@@ -13,7 +13,7 @@
     </div>
     <div class="sp"></div>
     <a href="{{ $authorUrl }}" target="_blank" class="btn sec" title="{{ __('Fungua wasifu wako wa umma') }}">
-        {!! Icons::svg('user') !!}Wasifu wa Umma (/author/{{ $author->slug }}) ↗
+        {!! Icons::svg('user') !!}Wasifu wa Umma (/profile/{{ $author->slug }}) ↗
     </a>
     <button class="btn sec" data-modal="{{ route('admin.nahau.create', 'series') }}">
         {!! Icons::svg('file') !!}Anzisha Riwaya / Series

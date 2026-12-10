@@ -43,16 +43,37 @@
 </div>
 
 @if($featured)
-@php $fi = ($featured->series_cover ? media_url($featured->series_cover) : null) ?: nimage($featured); @endphp
+@php
+    $fi = ($featured->series_cover ? media_url($featured->series_cover) : null) ?: nimage($featured);
+    $featuredDek = \Illuminate\Support\Str::limit(
+        trim(strip_tags((string) ($featured->series_description ?: ($featured->dek ?: ($featured->summary ?: $featured->description))))),
+        220
+    );
+@endphp
 <div class="nx-sec nx-sec--sm" style="padding-top:8px">
     <div class="nx-wrap">
-        <article class="nx-featured nx-s-{{ $featured->section }}">
-            <div class="nx-media">@if($fi)<img fetchpriority="high" decoding="async" src="{{ $fi }}" alt="{{ $featured->image_alt ?: '' }}" width="900" height="620">@else<span>{{ nsection($featured->section,'name') }}</span>@endif</div>
-            <div>
-                <p class="nx-eyebrow">{{ __('Featured story') }}</p>
-                <h2><a class="nx-stretch" href="{{ Stories::url($featured) }}">{{ Stories::title($featured) }}</a></h2>
-                <p class="nx-lead" style="margin-bottom:14px">{{ Stories::dek($featured) }}</p>
-                <p class="nx-meta">{{ Stories::authorName($featured) }} · {{ nsection($featured->section,'name') }} · {{ $featured->language === 'sw' ? 'Kiswahili' : 'English' }}</p>
+        <article class="nx-featured nx-featured--new nx-s-{{ $featured->section }}">
+            <div class="nx-featured-media-wrap">
+                <img class="nx-new-ribbon" src="{{ asset('frontend/img/nahau/new-ribbon.png') }}" alt="{{ __('New') }}" loading="eager" decoding="async" aria-hidden="true">
+                <div class="nx-media">
+                    @if($fi)
+                        <img fetchpriority="high" decoding="async" src="{{ $fi }}" alt="{{ $featured->image_alt ?: Stories::title($featured) }}" width="900" height="620">
+                    @else
+                        <span>{{ nsection($featured->section,'name') }}</span>
+                    @endif
+                </div>
+            </div>
+            <div class="nx-featured-copy">
+                <p class="nx-eyebrow nx-featured-eyebrow">{{ __('New Release') }} · {{ nsection($featured->section,'name') }}</p>
+                <h2 class="nx-featured-title"><a class="nx-stretch" href="{{ Stories::url($featured) }}">{{ Stories::title($featured) }}</a></h2>
+                <p class="nx-featured-desc">{{ $featuredDek }}</p>
+                <p class="nx-meta nx-featured-meta">
+                    <span class="nx-featured-author">{{ Stories::authorName($featured) }}</span>
+                    <span>·</span>
+                    <span>{{ nsection($featured->section,'name') }}</span>
+                    <span>·</span>
+                    <span>{{ $featured->language === 'sw' ? 'Kiswahili' : 'English' }}</span>
+                </p>
             </div>
         </article>
     </div>

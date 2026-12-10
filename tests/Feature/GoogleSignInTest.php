@@ -67,7 +67,8 @@ class GoogleSignInTest extends TestCase
         $resp = $this->withSession(['url.intended' => '/fiction/my-story'])
             ->get('/auth/google/callback?code=fake-code&state=fake-state');
 
-        $resp->assertRedirect('/fiction/my-story');
+        // Normal readers always redirect to Homepage first after Continue with Google
+        $resp->assertRedirect(route('home'));
         $this->assertTrue(Auth::guard('maanuser')->check());
 
         $reader = Maanuser::where('email', $email)->first();

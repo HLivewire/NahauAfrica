@@ -39,7 +39,7 @@
             @if($showAuthorRole)
                 <div style="margin:6px 0 8px">
                     <span class="nx-author-official-pill">
-                        <i class="fa-solid fa-pen-nib" aria-hidden="true"></i>
+                        <i class="fas fa-pen-nib" aria-hidden="true"></i>
                         <span>{{ __('Author') }}</span>
                     </span>
                 </div>
@@ -48,7 +48,7 @@
             {{-- Real Email Address --}}
             @if($profileEmail)
                 <div class="nx-author-banner-email">
-                    <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                    <i class="far fa-envelope" aria-hidden="true"></i>
                     <span>{{ $profileEmail }}</span>
                 </div>
             @endif
@@ -72,9 +72,10 @@
 
             @if($isAuthorOwner)
                 <div class="nx-author-actions">
-                    <a href="{{ auth('maanuser')->check() ? route('account.profile') : route('admin.profile') }}" class="nx-btn-edit-profile" title="{{ __('Edit your profile') }}">
-                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                    <a href="{{ auth('web')->check() ? route('admin.panel.profile') : route('account.profile') }}" class="nx-btn-edit-profile" id="nxEditProfileBtn" title="{{ __('Edit your profile') }}" onclick="this.classList.add('is-loading')">
+                        <i class="fas fa-edit" aria-hidden="true"></i>
                         <span>{{ __('Edit Profile') }}</span>
+                        <span class="nx-edit-prof-spin" aria-hidden="true"></span>
                     </a>
                 </div>
             @endif
@@ -86,28 +87,28 @@
         <aside class="nx-author-sidebar">
             @if($showAuthorRole)
                 <div class="nx-author-meta-item">
-                    <i class="fa-solid fa-feather-pointed" style="color:#E60000;width:16px;text-align:center" aria-hidden="true"></i>
+                    <i class="fas fa-feather-alt" style="color:#E60000;width:16px;text-align:center" aria-hidden="true"></i>
                     <span><strong>{{ __('Author') }}</strong> · {{ __('Verified Contributor') }}</span>
                 </div>
             @endif
 
             @if($profileEmail)
                 <div class="nx-author-meta-item">
-                    <i class="fa-regular fa-envelope" style="width:16px;text-align:center" aria-hidden="true"></i>
+                    <i class="far fa-envelope" style="width:16px;text-align:center" aria-hidden="true"></i>
                     <span style="word-break:break-all">{{ $profileEmail }}</span>
                 </div>
             @endif
 
             @if($author->country || $author->city)
                 <div class="nx-author-meta-item">
-                    <i class="fa-solid fa-location-dot" style="width:16px;text-align:center" aria-hidden="true"></i>
+                    <i class="fas fa-map-marker-alt" style="width:16px;text-align:center" aria-hidden="true"></i>
                     <span>{{ $author->country ?: $author->city }}</span>
                 </div>
             @endif
 
             @if($joinedDate)
                 <div class="nx-author-meta-item">
-                    <i class="fa-regular fa-calendar" style="width:16px;text-align:center" aria-hidden="true"></i>
+                    <i class="far fa-calendar-alt" style="width:16px;text-align:center" aria-hidden="true"></i>
                     <span>{{ __('Joined') }} {{ $joinedDate }}</span>
                 </div>
             @endif
@@ -177,10 +178,45 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
 }
+.nx-btn-edit-profile {
+    position: relative;
+}
+.nx-edit-prof-spin {
+    display: none;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2.2px solid rgba(17, 24, 39, 0.22);
+    border-top-color: #111827;
+    animation: nxEpSpin .7s linear infinite;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: -8.5px 0 0 -8.5px;
+    pointer-events: none;
+}
+.nx-btn-edit-profile.is-loading {
+    pointer-events: none;
+    opacity: .9;
+}
+.nx-btn-edit-profile.is-loading > *:not(.nx-edit-prof-spin) {
+    visibility: hidden !important;
+    opacity: 0 !important;
+}
+.nx-btn-edit-profile.is-loading .nx-edit-prof-spin {
+    display: block !important;
+}
+@keyframes nxEpSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {
     .nx-author-cards-grid {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 </style>
+<script>
+window.addEventListener('pageshow', function () {
+    var b = document.getElementById('nxEditProfileBtn');
+    if (b) b.classList.remove('is-loading');
+});
+</script>
 @endsection
