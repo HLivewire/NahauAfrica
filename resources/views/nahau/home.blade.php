@@ -53,15 +53,23 @@
 <div class="nx-sec nx-sec--sm" style="padding-top:8px">
     <div class="nx-wrap">
         <article class="nx-featured nx-featured--new nx-s-{{ $featured->section }}">
-            <div class="nx-featured-media-wrap">
-                <img class="nx-new-ribbon" src="{{ asset('frontend/img/nahau/new-ribbon.png') }}" alt="{{ __('New') }}" loading="eager" decoding="async" aria-hidden="true">
-                <div class="nx-media">
+            <div class="nx-featured-media-wrap" style="position:relative;display:block;overflow:visible">
+                <div class="nx-media" style="position:relative;border-radius:14px;overflow:hidden">
                     @if($fi)
                         <img fetchpriority="high" decoding="async" src="{{ $fi }}" alt="{{ $featured->image_alt ?: Stories::title($featured) }}" width="900" height="620">
                     @else
                         <span>{{ nsection($featured->section,'name') }}</span>
                     @endif
                 </div>
+                <img class="nx-new-ribbon"
+                     src="{{ asset('frontend/img/nahau/new-ribbon.png') }}?v=2"
+                     alt="{{ __('New') }}"
+                     width="112"
+                     height="112"
+                     loading="eager"
+                     decoding="async"
+                     aria-hidden="true"
+                     style="position:absolute;top:-5px;left:-5px;width:clamp(88px,11vw,116px);height:auto;max-width:none;z-index:6;pointer-events:none;user-select:none;display:block;filter:drop-shadow(0 5px 12px rgba(15,23,42,.26))">
             </div>
             <div class="nx-featured-copy">
                 <p class="nx-eyebrow nx-featured-eyebrow">{{ __('New Release') }} · {{ nsection($featured->section,'name') }}</p>
@@ -78,6 +86,35 @@
         </article>
     </div>
 </div>
+<style>
+.nx-featured-media-wrap { position: relative !important; display: block; overflow: visible !important; }
+.nx-featured-media-wrap .nx-new-ribbon {
+    position: absolute !important;
+    top: -5px !important;
+    left: -5px !important;
+    width: clamp(88px, 11vw, 116px) !important;
+    height: auto !important;
+    max-width: none !important;
+    z-index: 6 !important;
+    pointer-events: none !important;
+    user-select: none;
+    display: block !important;
+    filter: drop-shadow(0 5px 12px rgba(15, 23, 42, .26));
+}
+.nx-featured-title {
+    font-family: 'Playfair Display', 'Source Serif 4', Georgia, serif !important;
+    font-weight: 700 !important;
+    letter-spacing: -.015em;
+}
+.nx-featured-desc {
+    font-family: 'Source Serif 4', 'Cormorant Garamond', Georgia, serif !important;
+    font-size: clamp(18px, 1.8vw, 20.5px) !important;
+    line-height: 1.74 !important;
+    color: #374151 !important;
+    font-weight: 400 !important;
+    margin: 0 0 18px !important;
+}
+</style>
 @endif
 
 <div class="nx-sec nx-sections-sec">
