@@ -159,8 +159,11 @@ body.nahau-lock{overflow:hidden}
 .nahau-hero .nahau-hero-rule{width:100% !important;height:0;margin:52px 0 !important;background:none}
 .nahau-hero h1,.nahau-hero h2{text-transform:none}
 /* Continue with Google */
-.nahau-google{display:flex;align-items:center;justify-content:center;gap:12px;height:54px;border:1px solid #D4D4D4 !important;border-radius:8px;background:#fff;color:#0F0F0F !important;font-weight:500;font-size:16px;text-decoration:none;transition:border-color .25s,box-shadow .25s;margin-top:6px}
+.nahau-google{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;height:54px;border:1px solid #D4D4D4 !important;border-radius:8px;background:#fff;color:#0F0F0F !important;font-weight:500;font-size:16px;text-decoration:none;transition:border-color .25s,box-shadow .25s;margin-top:6px}
 .nahau-google:hover{border-color:#0F0F0F !important;box-shadow:0 0 0 4px rgba(0,0,0,.06);color:#0F0F0F !important}
+.nahau-google.is-loading{pointer-events:none;opacity:.85}
+.nahau-google.is-loading>*{visibility:hidden}
+.nahau-google.is-loading::after{content:'';position:absolute;width:20px;height:20px;border:2.5px solid rgba(15,15,15,.2);border-top-color:#0F0F0F;border-radius:50%;animation:nahauspin .7s linear infinite}
 .nahau-or{display:flex;align-items:center;gap:14px;margin:20px 0 14px;color:#6B6B6B;font-size:14px}
 .nahau-or::before,.nahau-or::after{content:'';flex:1;height:1px;background:#E6E6E6}
 
