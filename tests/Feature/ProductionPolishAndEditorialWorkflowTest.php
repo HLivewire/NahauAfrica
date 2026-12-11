@@ -350,13 +350,34 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $this->get('/profile/' . $author->slug)->assertOk()->assertSee('Bakili Mtili');
         $this->get('/authors/' . $author->slug)->assertStatus(301)->assertRedirect($expectedProfileUrl);
 
-        // 3. Homepage renders NEW corner ribbon, premium featured description, and exact flags
+        // 3. Homepage renders NEW corner ribbon, premium featured description, exact flags, and black Write-for-Us spinner on Google button
         $home = $this->get('/');
         $home->assertOk();
         $home->assertSee('frontend/img/nahau/new-ribbon.png', false);
         $home->assertSee('nx-featured-desc', false);
-        $home->assertSee('nahau-g-spin', false);
+        $home->assertSee('nahau-google nahau-d-item nx-light', false);
+        $home->assertSee('data-nx-spin', false);
         $home->assertSee('#1EB53A', false);
         $home->assertSee('#00A3DD', false);
+
+        // 4. Homepage header user dropdown does NOT contain a Profile link (only Dashboard & Log Out)
+        $reader = \App\Models\Maanuser::create([
+            'first_name' => 'Julius',
+            'last_name' => 'John',
+            'user_name' => 'julius_' . Str::lower(Str::random(5)),
+            'email' => 'julius.' . Str::lower(Str::random(5)) . '@nahau.test',
+            'password' => bcrypt('Secret123!'),
+            'email_verified_at' => now(),
+        ]);
+        try {
+            $authHome = $this->actingAs($reader, 'maanuser')->get('/');
+            $authHome->assertOk();
+            $authHome->assertSee('data-nh-reader-dropdown', false);
+            $authHome->assertSee('nh-rd-icon--dashboard', false);
+            $authHome->assertSee('Log Out');
+            $authHome->assertDontSee('nh-rd-icon--profile', false);
+        } finally {
+            $reader->delete();
+        }
     }
 }

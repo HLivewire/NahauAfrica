@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SectionEditor;
 use App\Http\Controllers\Controller;
 use App\Models\NahauOpportunity;
 use App\Models\NahauPage;
+use App\Models\NahauSiteSection;
 use App\Models\NahauTeam;
 use App\Nahau\Audit;
 use App\Nahau\SiteContent;
@@ -674,8 +675,96 @@ class SectionEditorController extends Controller
     }
 
     /* =====================================================================
-     * 9. Homepage "New Story Chapters" Spotlight (Pick Story + Copy + 1–3 Chapters)
+     * 9. Homepage "New Story Chapters" Spotlight & Chapter Notifications
      * ===================================================================== */
+    public static function seenChapterIds(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+        $data = SiteContent::get('se_seen_chapters_' . $userId, []);
+        $ids = is_array($data['ids'] ?? null) ? $data['ids'] : [];
+
+        return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+    }
+
+    public static function markChaptersSeen(int $userId, array $newsIds): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+        $clean = array_values(array_filter(array_map('intval', $newsIds), fn ($id) => $id > 0));
+        if (empty($clean)) {
+            return;
+        }
+        $merged = array_values(array_unique(array_merge(self::seenChapterIds($userId), $clean)));
+        SiteContent::put('se_seen_chapters_' . $userId, ['ids' => $merged], $userId);
+    }
+
+    public static function unreadChapterGroupsForUser(int $userId): array
+    {
+        if ($userId <= 0 || ! Schema::hasTable('news') || ! Schema::hasTable('nahau_story_meta')) {
+            return [];
+        }
+
+        $seen = array_flip(self::seenChapterIds($userId));
+        $rows = \App\Nahau\Stories::query(true)
+            ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
+            ->reorder()
+            ->orderByDesc('news.id')
+            ->get();
+
+        $groups = [];
+        foreach ($rows as $ch) {
+            $id = (int) $ch->id;
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $storyKey = $ch->series_id ? ('series:' . $ch->series_id) : ('news:' . $ch->id);
+            if (! isset($groups[$storyKey])) {
+                $groups[$storyKey] = [
+                    'story_key' => $storyKey,
+                    'series_id' => $ch->series_id ? (int) $ch->series_id : null,
+                    'title' => \App\Nahau\Stories::title($ch),
+                    'section' => nsection($ch->section, 'name', 'en'),
+                    'section_slug' => (string) $ch->section,
+                    'author' => \App\Nahau\Stories::authorName($ch),
+                    'cover' => nimage($ch),
+                    'latest_date' => $ch->date ? \Illuminate\Support\Carbon::parse($ch->date)->format('d M Y') : '',
+                    'latest_human' => $ch->date ? \Illuminate\Support\Carbon::parse($ch->date)->diffForHumans() : 'Published',
+                    'chapters' => [],
+                ];
+            }
+
+            $chSlug = $ch->slug ?: Str::slug($ch->title) . '-' . $ch->id;
+            $groups[$storyKey]['chapters'][] = [
+                'id' => $id,
+                'chapter_no' => (int) ($ch->chapter_no ?: 1),
+                'title' => (string) $ch->title,
+                'date' => $ch->date ? \Illuminate\Support\Carbon::parse($ch->date)->format('d M Y') : '',
+                'human_date' => $ch->date ? \Illuminate\Support\Carbon::parse($ch->date)->diffForHumans() : 'Published',
+                'read_url' => nroute('read', ['slug' => $chSlug]),
+            ];
+        }
+
+        return array_values($groups);
+    }
+
+    public static function unreadNotificationsCount(int $userId): int
+    {
+        if ($userId <= 0 || ! Schema::hasTable('news') || ! Schema::hasTable('nahau_story_meta')) {
+            return 0;
+        }
+        $seen = self::seenChapterIds($userId);
+        $q = \App\Nahau\Stories::query(true)
+            ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes']);
+        if (! empty($seen)) {
+            $q->whereNotIn('news.id', $seen);
+        }
+
+        return (int) $q->count();
+    }
+
     protected function publishedStoriesCatalog(): array
     {
         $catalog = \App\Nahau\Stories::inCatalog()
@@ -731,26 +820,54 @@ class SectionEditorController extends Controller
         return $out;
     }
 
-    public function newChaptersEdit()
+    public function newChaptersEdit(Request $r)
     {
         $catalog = $this->publishedStoriesCatalog();
         $saved = SiteContent::newStoryChapters();
 
-        // Pick a valid initial selection if saved story still exists in live catalog
-        $selectedKey = ($saved['story_key'] !== '' && isset($catalog[$saved['story_key']]))
-            ? $saved['story_key']
-            : (array_key_first($catalog) ?: '');
+        $reqStory = trim((string) $r->query('story', ''));
+        $reqChapter = (int) $r->query('chapter', 0);
+        $fromNotification = false;
+
+        if ($reqStory !== '' && isset($catalog[$reqStory])) {
+            $selectedKey = $reqStory;
+            $validIds = collect($catalog[$reqStory]['chapters'])->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if ($reqChapter > 0 && in_array($reqChapter, $validIds, true)) {
+                $prefillChapterIds = [$reqChapter];
+                $fromNotification = true;
+            } else {
+                $prefillChapterIds = ($saved['story_key'] === $reqStory)
+                    ? array_values(array_slice(array_map('intval', $saved['chapter_ids'] ?? []), 0, 3))
+                    : [];
+            }
+        } elseif ($saved['story_key'] !== '' && isset($catalog[$saved['story_key']])) {
+            $selectedKey = $saved['story_key'];
+            $prefillChapterIds = array_values(array_slice(array_map('intval', $saved['chapter_ids'] ?? []), 0, 3));
+        } else {
+            // Do NOT auto-select any story or chapter when nothing is explicitly saved
+            $selectedKey = '';
+            $prefillChapterIds = [];
+        }
 
         return view('section-editor.new-chapters', [
             'catalog' => $catalog,
             'saved' => $saved,
             'selectedKey' => $selectedKey,
+            'prefillChapterIds' => $prefillChapterIds,
+            'fromNotification' => $fromNotification,
         ]);
     }
 
     public function newChaptersUpdate(Request $r)
     {
         $catalog = $this->publishedStoriesCatalog();
+
+        // Filter out blank optional dropdown slots before validation
+        $rawIds = array_values(array_filter(
+            (array) $r->input('chapter_ids', []),
+            fn ($v) => $v !== null && $v !== ''
+        ));
+        $r->merge(['chapter_ids' => $rawIds]);
 
         $d = $r->validate([
             'story_key' => 'required|string|max:40',
@@ -762,6 +879,7 @@ class SectionEditorController extends Controller
             'description.required' => 'Please write an attractive description to draw readers in.',
             'chapter_ids.required' => 'Please choose at least 1 chapter (up to 3 chapters at once).',
             'chapter_ids.max' => 'You can feature up to 3 chapters at once.',
+            'chapter_ids.*.distinct' => 'Please choose different chapters in each dropdown slot.',
         ]);
 
         if (! isset($catalog[$d['story_key']])) {
@@ -788,9 +906,79 @@ class SectionEditorController extends Controller
             'chapter_ids' => $pickedIds,
         ]);
 
+        // Mark published chapters as reviewed in Section Editor notifications
+        self::markChaptersSeen((int) auth()->id(), $pickedIds);
+
         Audit::log('updated', null, 'Section editor updated New Story Chapters spotlight: ' . $chosen['title'] . ' (' . count($pickedIds) . ' chapters)');
 
         return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'New Story Chapters updated and live on the homepage!');
+    }
+
+    public function newChaptersClear()
+    {
+        if (Schema::hasTable('nahau_site_sections')) {
+            NahauSiteSection::where('key', 'home_new_story_chapters')->delete();
+            SiteContent::clearCache();
+        }
+        Audit::log('deleted', null, 'Section editor removed New Story Chapters spotlight from homepage');
+
+        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'New Story Chapters removed from the homepage.');
+    }
+
+    public function notificationsIndex()
+    {
+        $groups = self::unreadChapterGroupsForUser((int) auth()->id());
+        $totalUnread = array_sum(array_map(fn ($g) => count($g['chapters']), $groups));
+
+        return view('section-editor.notifications', [
+            'groups' => $groups,
+            'totalUnread' => $totalUnread,
+        ]);
+    }
+
+    public function notificationMarkReviewed(Request $r, int $news)
+    {
+        $uid = (int) auth()->id();
+        self::markChaptersSeen($uid, [$news]);
+
+        if ($r->boolean('publish')) {
+            $ch = \App\Nahau\Stories::query(true)
+                ->where('news.id', $news)
+                ->first();
+
+            if ($ch) {
+                $storyKey = $ch->series_id ? ('series:' . $ch->series_id) : ('news:' . $ch->id);
+
+                return redirect()
+                    ->route('sectioneditor.newchapters.edit', ['story' => $storyKey, 'chapter' => $news])
+                    ->with('success', 'Chapter loaded and ready to publish on the homepage.');
+            }
+
+            return redirect()
+                ->route('sectioneditor.notifications.index')
+                ->with('success', 'Notification reviewed.');
+        }
+
+        return redirect()
+            ->route('sectioneditor.notifications.index')
+            ->with('success', 'Notification reviewed and dismissed.');
+    }
+
+    public function notificationsClearAll()
+    {
+        $uid = (int) auth()->id();
+        $groups = self::unreadChapterGroupsForUser($uid);
+        $ids = [];
+        foreach ($groups as $g) {
+            foreach ($g['chapters'] as $ch) {
+                $ids[] = (int) $ch['id'];
+            }
+        }
+        self::markChaptersSeen($uid, $ids);
+
+        return redirect()
+            ->route('sectioneditor.notifications.index')
+            ->with('success', 'All chapter notifications cleared.');
     }
 
     /* =====================================================================

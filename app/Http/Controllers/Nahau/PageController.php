@@ -102,7 +102,7 @@ class PageController extends Controller
         $hasMoreLatest = $latestTotal > $latest->count();
         $latestPageSize = self::LATEST_PAGE_SIZE;
 
-        // "New Story Chapters" homepage spotlight curated by Section Editor (with live fallback to latest published story chapters)
+        // "New Story Chapters" homepage spotlight curated manually by Section Editor (NEVER auto-added)
         $newChaptersSpotlight = null;
         $nscSaved = \App\Nahau\SiteContent::newStoryChapters();
         if (! empty($nscSaved['chapter_ids'])) {
@@ -127,40 +127,6 @@ class PageController extends Controller
                         ? $nscSaved['description']
                         : trim(strip_tags((string) ($anchor->series_description ?: ($anchor->dek ?: $anchor->summary)))),
                     'chapters' => $orderedChapters,
-                ];
-            }
-        }
-
-        // Graceful fallback when Section Editor hasn't saved one yet (never render an empty right column!)
-        if (! $newChaptersSpotlight) {
-            $fallbackSeries = NahauSeries::where('featured', 1)->first();
-            $fallbackChapters = collect();
-            if ($fallbackSeries) {
-                $fallbackChapters = Stories::query(true)
-                    ->where('m.series_id', $fallbackSeries->id)
-                    ->reorder('m.chapter_no')
-                    ->limit(3)
-                    ->get();
-            }
-            if ($fallbackChapters->isEmpty()) {
-                $fallbackBook = Stories::inCatalog()
-                    ->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS)
-                    ->first();
-                if ($fallbackBook) {
-                    $fallbackChapters = $fallbackBook->series_id
-                        ? Stories::query(true)->where('m.series_id', $fallbackBook->series_id)->reorder('m.chapter_no')->limit(3)->get()
-                        : collect([$fallbackBook]);
-                }
-            }
-            if ($fallbackChapters->isNotEmpty()) {
-                $anchor = $fallbackChapters->first();
-                $newChaptersSpotlight = [
-                    'title' => Stories::title($anchor),
-                    'story_url' => Stories::url($anchor),
-                    'section' => nsection($anchor->section, 'name'),
-                    'author' => Stories::authorName($anchor),
-                    'description' => trim(strip_tags((string) ($anchor->series_description ?: ($anchor->dek ?: $anchor->summary)))),
-                    'chapters' => $fallbackChapters,
                 ];
             }
         }

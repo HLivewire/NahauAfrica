@@ -284,11 +284,45 @@ class SectionEditorDashboardTest extends TestCase
                 $chapterIds[] = $n->id;
             }
 
-            // 1. Section Editor page opens & lists published visible story
+            // 0. Ensure homepage does NOT auto-add New Story Chapters when nothing is explicitly published
+            NahauSiteSection::where('key', 'home_new_story_chapters')->delete();
+            SiteContent::clearCache();
+            $this->get('/')->assertOk()->assertDontSee('id="new-story-chapters"', false);
+
+            // 1. Section Editor sidebar places "New Story Chapters" & "Notifications" under "Stories"
+            //    and /sectioneditor/new-chapters uses dropdown slots (no checkbox list)
             $page = $this->actingAs($se, 'web')->get(route('sectioneditor.newchapters.edit'));
             $page->assertOk()
+                ->assertSee('<div class="sl">Stories</div>', false)
                 ->assertSee('New Story Chapters')
+                ->assertSee('Notifications')
+                ->assertSee('nscChapterSlots', false)
+                ->assertSee('nscAddSlotBtn', false)
+                ->assertDontSee('type="checkbox"', false)
                 ->assertSee('River of Stars QA');
+
+            // 1b. Notifications page shows unread published chapters grouped in collapsible story accordion
+            $notifRes = $this->actingAs($se, 'web')->get(route('sectioneditor.notifications.index'));
+            $notifRes->assertOk()
+                ->assertSee('data-se-story-accordion', false)
+                ->assertSee('River of Stars QA')
+                ->assertSee('River Star Chapter 1')
+                ->assertSee('Publish');
+
+            // Clicking Publish marks that chapter reviewed (disappears from notifications) & redirects to edit ready for publish
+            $pubRedirect = $this->actingAs($se, 'web')->post(route('sectioneditor.notifications.review', $chapterIds[0]), [
+                'publish' => 1,
+            ]);
+            $pubRedirect->assertRedirect(route('sectioneditor.newchapters.edit', [
+                'story' => 'series:' . $series->id,
+                'chapter' => $chapterIds[0],
+            ]));
+
+            // After review, chapter 1 disappears from Notifications
+            $this->actingAs($se, 'web')->get(route('sectioneditor.notifications.index'))
+                ->assertOk()
+                ->assertDontSee('River Star Chapter 1')
+                ->assertSee('River Star Chapter 2');
 
             // 2. Submitting >3 chapters is rejected
             $this->actingAs($se, 'web')->put(route('sectioneditor.newchapters.update'), [
@@ -305,7 +339,7 @@ class SectionEditorDashboardTest extends TestCase
                 'chapter_ids' => array_slice($chapterIds, 0, 3),
             ])->assertRedirect(route('sectioneditor.newchapters.edit'));
 
-            // 4. Homepage displays red "New story Chapters", story title, attractive description, and all 3 chapters with NEW badges
+            // 4. Homepage displays red "New story Chapters", story title, attractive description, black card spinner overlay & NEW badges
             $home = $this->get('/');
             $home->assertOk()
                 ->assertSee('New story Chapters')
@@ -315,7 +349,13 @@ class SectionEditorDashboardTest extends TestCase
                 ->assertSee('River Star Chapter 2')
                 ->assertSee('River Star Chapter 3')
                 ->assertSee('nx-nsc-badge-new', false)
+                ->assertSee('nx-nsc-spin-overlay', false)
                 ->assertDontSee('River Star Chapter 4');
+
+            // 5. Removing spotlight clears it from homepage cleanly (never auto-added back)
+            $this->actingAs($se, 'web')->delete(route('sectioneditor.newchapters.clear'))
+                ->assertRedirect(route('sectioneditor.newchapters.edit'));
+            $this->get('/')->assertOk()->assertDontSee('id="new-story-chapters"', false);
         } finally {
             foreach ($createdNewsIds as $nid) {
                 \App\Models\NahauStoryMeta::where('news_id', $nid)->delete();
@@ -323,6 +363,7 @@ class SectionEditorDashboardTest extends TestCase
             }
             if ($series) $series->delete();
             if ($author) $author->delete();
+            NahauSiteSection::where('key', 'se_seen_chapters_' . $se->id)->delete();
             if ($origNsc) {
                 NahauSiteSection::updateOrCreate(['key' => 'home_new_story_chapters'], ['data' => $origNsc->data, 'updated_by' => $origNsc->updated_by]);
             } else {

@@ -3,36 +3,52 @@
 @section('content')
 @php
     use App\Nahau\Icons;
-    $initKey = old('story_key', $selectedKey);
-    $initDesc = old('description', ($saved['story_key'] === $initKey && $saved['description'] !== '')
+    $initKey = (string) old('story_key', $selectedKey);
+    $initDesc = (string) old('description', ($initKey !== '' && $saved['story_key'] === $initKey && $saved['description'] !== '')
         ? $saved['description']
-        : ($catalog[$initKey]['default_description'] ?? ''));
-    $initChapterIds = array_map('intval', (array) old('chapter_ids', ($saved['story_key'] === $initKey ? $saved['chapter_ids'] : [])));
+        : ($initKey !== '' ? ($catalog[$initKey]['default_description'] ?? '') : ''));
+    $rawInitChapters = old('chapter_ids', $prefillChapterIds ?? []);
+    $initChapterIds = array_values(array_slice(array_filter(array_map('intval', (array) $rawInitChapters), fn ($id) => $id > 0), 0, 3));
+    $hasLiveSpotlight = $saved['story_key'] !== '' && !empty($saved['chapter_ids']);
 @endphp
 
 <div class="ph rise">
     <div>
         <h2>New Story Chapters</h2>
-        <p>Highlight a published story and feature up to <strong>3 chapters at once</strong> with a live <strong>NEW</strong> badge on the homepage.</p>
+        <p>Manually choose a published story and select <strong>1 to 3 chapters</strong> via dropdowns to feature on the homepage with a live <strong>NEW</strong> badge.</p>
     </div>
     <div class="sp"></div>
-    <a class="btn sec" href="{{ nroute('home') }}#new-story-chapters" target="_blank" rel="noopener">{!! Icons::svg('eye', 'sm') !!}Preview on Homepage</a>
+    @if($hasLiveSpotlight)
+        <form method="post" action="{{ route('sectioneditor.newchapters.clear') }}" style="display:inline" onsubmit="return confirm('Remove the current New Story Chapters spotlight from the homepage?')">
+            @csrf @method('DELETE')
+            <button type="submit" class="btn sec" style="color:var(--red);border-color:rgba(220,38,38,.3)">
+                {!! Icons::svg('trash', 'sm') !!}Remove from Homepage
+            </button>
+        </form>
+        <a class="btn sec" href="{{ nroute('home') }}#new-story-chapters" target="_blank" rel="noopener">{!! Icons::svg('eye', 'sm') !!}Preview on Homepage</a>
+    @endif
 </div>
 
 @if(session('success'))
     <div class="alert-soft rise" style="border-color:var(--grn);background:var(--grn-bg);color:var(--grn);font-weight:700">{{ session('success') }}</div>
 @endif
 
+@if(!empty($fromNotification))
+    <div class="alert-soft rise" style="border-color:#2563EB;background:rgba(37,99,235,.08);color:#1D4ED8;font-weight:600">
+        Loaded from Chapter Notifications — review the description and click <strong>Publish New Story Chapters</strong> to make it live on the homepage (you can also add up to 2 more chapters below).
+    </div>
+@endif
+
 @if(empty($catalog))
     <div class="card rise">
         <div class="empty">
             <b>No published &amp; visible stories found yet.</b><br>
-            Once the Editor-in-Chief approves and publishes a story, it will appear here for you to feature its new chapters.
+            Once the Editor-in-Chief approves and publishes a story, it will appear here for you to choose and feature its chapters.
         </div>
     </div>
 @else
 <div class="nsc-grid rise">
-    {{-- Left: Editor Form --}}
+    {{-- Left: Manual Dropdown Editor Form --}}
     <div class="card">
         <form method="post" action="{{ route('sectioneditor.newchapters.update') }}" class="f" id="nscForm">
             @csrf @method('PUT')
@@ -40,17 +56,18 @@
             <div class="fg">
                 <label for="nscStorySelect">1. Choose Published Story *</label>
                 <select id="nscStorySelect" name="story_key" required>
+                    <option value="">-- Choose a published story --</option>
                     @foreach($catalog as $key => $st)
                         <option value="{{ $key }}" @selected($initKey === $key)>
                             {{ $st['title'] }} ({{ $st['section'] }} · {{ count($st['chapters']) }} {{ count($st['chapters']) === 1 ? 'chapter' : 'chapters' }})
                         </option>
                     @endforeach
                 </select>
-                <small>Only stories approved by Editor-in-Chief and visible on the site are listed here.</small>
+                <small>Only live stories approved by the Editor-in-Chief appear here. Chapters are never added automatically.</small>
                 @error('story_key')<div class="err">{{ $message }}</div>@enderror
             </div>
 
-            <div class="fg" style="margin-top:12px">
+            <div class="fg" style="margin-top:14px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                     <label for="nscDesc">2. Attractive Book Description *</label>
                     <button type="button" class="btn sm sec" id="nscUseDefaultDesc">Use story summary</button>
@@ -60,20 +77,24 @@
                 @error('description')<div class="err">{{ $message }}</div>@enderror
             </div>
 
-            <div class="fg" style="margin-top:14px">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-                    <label style="margin:0">3. Choose Chapters to Feature (Add up to 3 at once) *</label>
-                    <div style="display:flex;align-items:center;gap:8px">
-                        <span class="bdg pr" id="nscCountBadge">0 / 3 selected</span>
-                        <button type="button" class="btn sm soft" id="nscPickLatest3">Select 3 Latest</button>
-                    </div>
+            <div class="fg" style="margin-top:16px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                    <label style="margin:0">3. Choose Chapters (Up to 3 at once) *</label>
+                    <span class="bdg pr" id="nscCountBadge">0 / 3 chosen</span>
                 </div>
-                <div id="nscChapterList" class="nsc-chap-picker"></div>
-                <small id="nscLimitHint" style="color:var(--mut)">Pick 1, 2, or 3 chapters from the selected story. They appear on the right side with a premium <strong>NEW</strong> badge.</small>
-                @error('chapter_ids')<div class="err">{{ $message }}</div>@enderror
+
+                <div id="nscChapterSlots" class="nsc-slots"></div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px">
+                    <button type="button" class="btn sm soft" id="nscAddSlotBtn">+ Add Another Chapter (up to 3)</button>
+                    <small id="nscLimitHint" style="color:var(--mut);margin:0">Select 1, 2, or 3 chapters from the dropdown input(s) above.</small>
+                </div>
+
+                @error('chapter_ids')<div class="err" style="margin-top:6px">{{ $message }}</div>@enderror
+                @error('chapter_ids.*')<div class="err" style="margin-top:6px">{{ $message }}</div>@enderror
             </div>
 
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)">
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--bd)">
                 <button type="submit" class="btn" id="nscSaveBtn" data-busy>{!! Icons::svg('check') !!}Publish New Story Chapters</button>
             </div>
         </form>
@@ -81,15 +102,19 @@
 
     {{-- Right: Live Homepage Preview --}}
     <div class="card nsc-preview-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap">
             <h4 style="margin:0">Live Homepage Preview</h4>
-            <span class="bdg ok">Matches Homepage UI</span>
+            @if($hasLiveSpotlight)
+                <span class="bdg ok">Live on Homepage</span>
+            @else
+                <span class="bdg wr">Not Published Yet</span>
+            @endif
         </div>
         <div class="nsc-live-box">
             <div class="nsc-live-left">
                 <div class="nsc-live-eyebrow">NEW STORY CHAPTERS</div>
-                <h3 class="nsc-live-title" id="nscPrevTitle">—</h3>
-                <p class="nsc-live-desc" id="nscPrevDesc">—</p>
+                <h3 class="nsc-live-title" id="nscPrevTitle">Choose a story</h3>
+                <p class="nsc-live-desc" id="nscPrevDesc">Pick a published story and select 1 to 3 chapters to preview how this spotlight will appear on the homepage.</p>
             </div>
             <div class="nsc-live-right" id="nscPrevChapters"></div>
         </div>
@@ -103,73 +128,69 @@
     gap: 20px;
     align-items: start;
 }
-.nsc-chap-picker {
+.nsc-slots {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    max-height: 300px;
-    overflow-y: auto;
-    padding: 4px 2px;
+    gap: 10px;
 }
-.nsc-ch-opt {
+.nsc-slot-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 11px 14px;
+    gap: 10px;
+    padding: 10px 12px;
     border: 1.5px solid var(--bd);
     border-radius: 10px;
     background: var(--card);
-    cursor: pointer;
-    transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+    transition: border-color .16s ease, box-shadow .16s ease;
 }
-.nsc-ch-opt:hover {
-    border-color: var(--pri);
-    background: var(--hov);
-}
-.nsc-ch-opt.is-checked {
+.nsc-slot-row:focus-within {
     border-color: #E60000;
-    background: rgba(230, 0, 0, .04);
-    box-shadow: 0 2px 8px rgba(230, 0, 0, .08);
+    box-shadow: 0 0 0 3px rgba(230, 0, 0, .08);
 }
-.nsc-ch-opt.is-disabled {
-    opacity: .5;
-    cursor: not-allowed;
-}
-.nsc-ch-opt input[type="checkbox"] {
-    width: 17px;
-    height: 17px;
-    accent-color: #E60000;
-    flex-shrink: 0;
-}
-.nsc-ch-num {
+.nsc-slot-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 999px;
-    background: var(--hov);
-    color: var(--tx);
+    min-width: 78px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(230, 0, 0, .08);
+    color: #DC2626;
     font-size: 11.5px;
     font-weight: 800;
     flex-shrink: 0;
 }
-.nsc-ch-meta {
-    min-width: 0;
+.nsc-slot-select {
     flex: 1;
-}
-.nsc-ch-meta b {
-    display: block;
-    font-size: 13.5px;
+    min-width: 0;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--bd);
+    background: var(--bg);
     color: var(--tx);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font: inherit;
+    font-size: 13.5px;
 }
-.nsc-ch-meta small {
-    color: var(--mut);
-    font-size: 11.5px;
+.nsc-slot-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    background: rgba(220, 38, 38, .06);
+    color: #DC2626;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .15s ease, color .15s ease;
+}
+.nsc-slot-remove:hover {
+    background: #DC2626;
+    color: #ffffff;
 }
 .nsc-live-box {
     background: #F4F5F7;
@@ -218,8 +239,8 @@
     box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
 }
 .nsc-prev-num {
-    width: 30px;
-    height: 30px;
+    width: 44px;
+    height: 32px;
     border-radius: 9px;
     background: #FEF2F2;
     color: #E60000;
@@ -255,6 +276,14 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+@media (max-width: 540px) {
+    .nsc-slot-row {
+        flex-wrap: wrap;
+    }
+    .nsc-slot-badge {
+        min-width: auto;
+    }
+}
 </style>
 
 @push('scripts')
@@ -263,48 +292,57 @@
     var CATALOG = @json($catalog);
     var savedKey = @json($saved['story_key']);
     var savedDesc = @json($saved['description']);
-    var selectedIds = @json($initChapterIds).map(Number);
+    var initialSlots = @json($initChapterIds).map(Number);
 
     var sel = document.getElementById('nscStorySelect');
     var descEl = document.getElementById('nscDesc');
-    var listEl = document.getElementById('nscChapterList');
+    var slotsEl = document.getElementById('nscChapterSlots');
+    var addBtn = document.getElementById('nscAddSlotBtn');
     var countEl = document.getElementById('nscCountBadge');
-    var pick3Btn = document.getElementById('nscPickLatest3');
     var defBtn = document.getElementById('nscUseDefaultDesc');
     var prevTitle = document.getElementById('nscPrevTitle');
     var prevDesc = document.getElementById('nscPrevDesc');
     var prevChaps = document.getElementById('nscPrevChapters');
 
+    // Always maintain 1 to 3 dropdown slots (empty string = unselected, NEVER auto-filled)
+    var slotValues = initialSlots.length ? initialSlots.slice(0, 3).map(String) : [''];
+
     function currentStory() {
         return CATALOG[sel.value] || null;
     }
 
-    function updatePreview() {
+    function maxAllowedSlots(st) {
+        if (!st || !st.chapters.length) return 1;
+        return Math.min(3, st.chapters.length);
+    }
+
+    function syncPreview() {
         var st = currentStory();
-        if (!st) return;
+        if (!st) {
+            prevTitle.textContent = 'Choose a story';
+            prevDesc.textContent = 'Pick a published story and choose 1 to 3 chapters via the dropdown inputs to preview them here.';
+            countEl.textContent = '0 / 3 chosen';
+            countEl.className = 'bdg wr';
+            prevChaps.innerHTML = '<div style="font-size:13px;color:#6B7280;padding:12px;border:1px dashed #D1D5DB;border-radius:10px;text-align:center">Choose a story and chapter(s) on the left to preview them here.</div>';
+            return;
+        }
+
         prevTitle.textContent = st.title;
         prevDesc.textContent = (descEl.value || '').trim() || st.default_description || 'Write an attractive description to invite readers in.';
 
-        var checked = Array.prototype.slice.call(listEl.querySelectorAll('input[name="chapter_ids[]"]:checked')).map(function (c) { return Number(c.value); });
-        countEl.textContent = checked.length + ' / 3 selected';
-        countEl.className = checked.length > 0 ? 'bdg ok' : 'bdg wr';
-
-        listEl.querySelectorAll('.nsc-ch-opt').forEach(function (lbl) {
-            var cb = lbl.querySelector('input[type="checkbox"]');
-            var isOn = cb.checked;
-            lbl.classList.toggle('is-checked', isOn);
-            var lock = !isOn && checked.length >= 3;
-            cb.disabled = lock;
-            lbl.classList.toggle('is-disabled', lock);
-        });
+        var chosenIds = slotValues.map(Number).filter(function (n) { return n > 0; });
+        countEl.textContent = chosenIds.length + ' / 3 chosen';
+        countEl.className = chosenIds.length > 0 ? 'bdg ok' : 'bdg wr';
 
         prevChaps.innerHTML = '';
-        if (!checked.length) {
-            prevChaps.innerHTML = '<div style="font-size:13px;color:#6B7280;padding:12px;border:1px dashed #D1D5DB;border-radius:10px;text-align:center">Select 1 to 3 chapters on the left to preview them here.</div>';
+        if (!chosenIds.length) {
+            prevChaps.innerHTML = '<div style="font-size:13px;color:#6B7280;padding:12px;border:1px dashed #D1D5DB;border-radius:10px;text-align:center">Select 1 to 3 chapters from the dropdown(s) on the left to preview them here.</div>';
             return;
         }
-        st.chapters.forEach(function (ch) {
-            if (checked.indexOf(Number(ch.id)) === -1) return;
+
+        chosenIds.forEach(function (cid) {
+            var ch = st.chapters.find(function (c) { return Number(c.id) === cid; });
+            if (!ch) return;
             var row = document.createElement('div');
             row.className = 'nsc-prev-item';
             row.innerHTML =
@@ -316,75 +354,132 @@
         });
     }
 
-    function renderChapters(autoPickDefaults) {
+    function renderSlots() {
         var st = currentStory();
-        listEl.innerHTML = '';
-        if (!st || !st.chapters.length) {
-            listEl.innerHTML = '<div class="empty">This story has no published chapters yet.</div>';
-            updatePreview();
+        slotsEl.innerHTML = '';
+
+        if (!st) {
+            var emptyRow = document.createElement('div');
+            emptyRow.className = 'nsc-slot-row';
+            emptyRow.innerHTML =
+                '<span class="nsc-slot-badge">Chapter 1</span>' +
+                '<select class="nsc-slot-select" disabled><option value="">-- First choose a published story above --</option></select>';
+            slotsEl.appendChild(emptyRow);
+            if (addBtn) addBtn.style.display = 'none';
+            syncPreview();
             return;
         }
 
-        var activeIds = autoPickDefaults
-            ? st.chapters.slice(-3).map(function (c) { return Number(c.id); })
-            : selectedIds.filter(function (id) {
-                return st.chapters.some(function (c) { return Number(c.id) === id; });
-            });
-
-        if (!activeIds.length && st.chapters.length) {
-            activeIds = st.chapters.slice(-3).map(function (c) { return Number(c.id); });
+        var maxSlots = maxAllowedSlots(st);
+        if (slotValues.length > maxSlots) {
+            slotValues = slotValues.slice(0, maxSlots);
+        }
+        if (!slotValues.length) {
+            slotValues = [''];
         }
 
-        st.chapters.forEach(function (ch) {
-            var lbl = document.createElement('label');
-            lbl.className = 'nsc-ch-opt';
-            var isChecked = activeIds.indexOf(Number(ch.id)) !== -1;
-            lbl.innerHTML =
-                '<input type="checkbox" name="chapter_ids[]" value="' + ch.id + '"' + (isChecked ? ' checked' : '') + '>' +
-                '<span class="nsc-ch-num">Ch ' + ch.chapter_no + '</span>' +
-                '<span class="nsc-ch-meta"><b></b><small></small></span>';
-            lbl.querySelector('b').textContent = ch.title;
-            lbl.querySelector('small').textContent = ch.date ? ('Published ' + ch.date) : 'Published chapter';
-            lbl.querySelector('input').addEventListener('change', updatePreview);
-            listEl.appendChild(lbl);
+        slotValues.forEach(function (val, idx) {
+            var row = document.createElement('div');
+            row.className = 'nsc-slot-row';
+
+            var badge = document.createElement('span');
+            badge.className = 'nsc-slot-badge';
+            badge.textContent = 'Chapter ' + (idx + 1);
+            row.appendChild(badge);
+
+            var select = document.createElement('select');
+            select.className = 'nsc-slot-select';
+            select.name = 'chapter_ids[]';
+            select.setAttribute('aria-label', 'Choose chapter ' + (idx + 1));
+            if (idx === 0) select.required = true;
+
+            var ph = document.createElement('option');
+            ph.value = '';
+            ph.textContent = '-- Choose a chapter --';
+            select.appendChild(ph);
+
+            // Prevent selecting the same chapter in two slots
+            var takenByOthers = slotValues.filter(function (v, i) { return i !== idx && v !== ''; });
+
+            st.chapters.forEach(function (ch) {
+                var opt = document.createElement('option');
+                opt.value = String(ch.id);
+                opt.textContent = 'Ch ' + ch.chapter_no + ' — ' + ch.title + (ch.date ? (' (' + ch.date + ')') : '');
+                if (String(ch.id) === String(val)) {
+                    opt.selected = true;
+                } else if (takenByOthers.indexOf(String(ch.id)) !== -1) {
+                    opt.disabled = true;
+                }
+                select.appendChild(opt);
+            });
+
+            select.addEventListener('change', function () {
+                slotValues[idx] = select.value;
+                renderSlots();
+            });
+            row.appendChild(select);
+
+            if (idx > 0) {
+                var rm = document.createElement('button');
+                rm.type = 'button';
+                rm.className = 'nsc-slot-remove';
+                rm.title = 'Remove chapter slot';
+                rm.setAttribute('aria-label', 'Remove chapter ' + (idx + 1));
+                rm.textContent = '×';
+                rm.addEventListener('click', function () {
+                    slotValues.splice(idx, 1);
+                    renderSlots();
+                });
+                row.appendChild(rm);
+            }
+
+            slotsEl.appendChild(row);
         });
-        updatePreview();
+
+        if (addBtn) {
+            var canAdd = slotValues.length < maxSlots;
+            addBtn.style.display = canAdd ? '' : 'none';
+        }
+        syncPreview();
     }
 
     sel.addEventListener('change', function () {
         var st = currentStory();
         if (st) {
             descEl.value = (st.key === savedKey && savedDesc) ? savedDesc : (st.default_description || '');
+            // Reset chapter dropdowns cleanly — NEVER auto-add chapters on story switch
+            slotValues = [''];
+        } else {
+            descEl.value = '';
+            slotValues = [''];
         }
-        renderChapters(true);
+        renderSlots();
     });
 
-    descEl.addEventListener('input', updatePreview);
+    if (addBtn) {
+        addBtn.addEventListener('click', function () {
+            var st = currentStory();
+            if (!st) return;
+            if (slotValues.length < maxAllowedSlots(st)) {
+                slotValues.push('');
+                renderSlots();
+            }
+        });
+    }
+
+    descEl.addEventListener('input', syncPreview);
 
     if (defBtn) {
         defBtn.addEventListener('click', function () {
             var st = currentStory();
             if (st) {
                 descEl.value = st.default_description || '';
-                updatePreview();
+                syncPreview();
             }
         });
     }
 
-    if (pick3Btn) {
-        pick3Btn.addEventListener('click', function () {
-            var st = currentStory();
-            if (!st) return;
-            var latest3 = st.chapters.slice(-3).map(function (c) { return Number(c.id); });
-            listEl.querySelectorAll('input[name="chapter_ids[]"]').forEach(function (cb) {
-                cb.disabled = false;
-                cb.checked = latest3.indexOf(Number(cb.value)) !== -1;
-            });
-            updatePreview();
-        });
-    }
-
-    renderChapters(false);
+    renderSlots();
 })();
 </script>
 @endpush

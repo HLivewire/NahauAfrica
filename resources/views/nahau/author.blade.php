@@ -72,10 +72,9 @@
 
             @if($isAuthorOwner)
                 <div class="nx-author-actions">
-                    <a href="{{ auth('web')->check() ? route('admin.panel.profile') : route('account.profile') }}" class="nx-btn-edit-profile" id="nxEditProfileBtn" data-no-spin title="{{ __('Edit your profile') }}" onclick="this.classList.add('is-loading')">
+                    <a href="{{ auth('web')->check() ? route('admin.panel.profile') : route('account.profile') }}" class="nx-btn-edit-profile nx-light" id="nxEditProfileBtn" data-nx-spin title="{{ __('Edit your profile') }}">
                         <i class="fas fa-edit" aria-hidden="true"></i>
                         <span>{{ __('Edit Profile') }}</span>
-                        <span class="nx-edit-prof-spin" aria-hidden="true"></span>
                     </a>
                 </div>
             @endif

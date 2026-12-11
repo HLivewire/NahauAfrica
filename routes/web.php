@@ -125,9 +125,15 @@ Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-e
     Route::get('/', 'dashboard')->name('dashboard');
     Route::get('/dashboard', 'dashboard');
 
-    // Homepage "New Story Chapters" spotlight (choose published story, persuasive copy & up to 3 chapters)
+    // Homepage "New Story Chapters" spotlight (choose published story, persuasive copy & 1–3 chapters via dropdowns)
     Route::get('new-chapters', 'newChaptersEdit')->name('newchapters.edit');
     Route::put('new-chapters', 'newChaptersUpdate')->name('newchapters.update');
+    Route::delete('new-chapters', 'newChaptersClear')->name('newchapters.clear');
+
+    // Notifications of all newly published chapters grouped by story (collapsible + Publish -> Edit)
+    Route::get('notifications', 'notificationsIndex')->name('notifications.index');
+    Route::post('notifications/{news}/review', 'notificationMarkReviewed')->whereNumber('news')->name('notifications.review');
+    Route::post('notifications/clear-all', 'notificationsClearAll')->name('notifications.clearAll');
 
     // Policy pages (Privacy notice, Terms of use, Copyright, etc.)
     Route::get('pages', 'pagesIndex')->name('pages.index');

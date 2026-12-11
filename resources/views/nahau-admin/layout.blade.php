@@ -41,6 +41,16 @@
                 route('translator.stories.show', ['news' => $tn['book_id'], 'from_notif' => 1]),
             ];
         }
+    } elseif (Panel::isSectionEditor($u)) {
+        foreach (array_slice(\App\Http\Controllers\SectionEditor\SectionEditorController::unreadChapterGroupsForUser((int) $u->id), 0, 5) as $sg) {
+            $cnt = count($sg['chapters']);
+            $notes[] = [
+                $sg['section'] . ' · New Chapters',
+                $sg['title'] . ' — ' . $cnt . ' new ' . ($cnt === 1 ? 'chapter' : 'chapters'),
+                $sg['latest_human'] ?? 'Published',
+                route('sectioneditor.notifications.index'),
+            ];
+        }
     } else {
         foreach ($new as [$res, $rows, $fmt]) { if (!Panel::canRes($res)) continue; foreach ($rows as $r) { [$a, $b] = $fmt($r); $notes[] = [$a, $b, $r->created_at?->diffForHumans(), route('admin.nahau.index', $res)]; } }
     }
@@ -93,6 +103,8 @@
         <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av">{{ strtoupper(mb_substr($n[0], 0, 1)) }}</span><div><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
         @if(Panel::isTranslator($u))
           <div class="dd-f"><a href="{{ route('translator.notifications.index') }}">View all notifications</a></div>
+        @elseif(Panel::isSectionEditor($u))
+          <div class="dd-f"><a href="{{ route('sectioneditor.notifications.index') }}">View all chapter notifications</a></div>
         @elseif(Panel::canRes('submissions'))
           <div class="dd-f"><a href="{{ route('admin.nahau.index', 'submissions') }}">Fungua Inbox</a></div>
         @endif

@@ -269,7 +269,7 @@
                     $chSlug = $c->slug ?: (\Illuminate\Support\Str::slug($c->title) . '-' . $c->id);
                     $chNo = (int) ($c->chapter_no ?: ($chIdx + 1));
                 @endphp
-                <a href="{{ nroute('read', ['slug' => $chSlug]) }}" class="nx-nsc-card" role="listitem">
+                <a href="{{ nroute('read', ['slug' => $chSlug]) }}" class="nx-nsc-card" data-no-spin data-nsc-card role="listitem">
                     <span class="nx-nsc-num">{{ __('Ch') }} {{ $chNo }}</span>
                     <span class="nx-nsc-ch-info">
                         <span class="nx-nsc-ch-title">{{ $c->title }}</span>
@@ -280,6 +280,7 @@
                         <span>{{ __('NEW') }}</span>
                     </span>
                     <span class="nx-nsc-arrow" aria-hidden="true">→</span>
+                    <span class="nx-nsc-spin-overlay" aria-hidden="true"><span class="nx-nsc-spin"></span></span>
                 </a>
             @endforeach
         </div>
@@ -337,6 +338,8 @@
     gap: 14px;
 }
 .nx-nsc-card {
+    position: relative !important;
+    overflow: hidden;
     display: flex !important;
     align-items: center;
     gap: 14px;
@@ -348,6 +351,34 @@
     text-decoration: none !important;
     color: #111827 !important;
     transition: transform .22s cubic-bezier(.16, 1, .3, 1), box-shadow .22s ease, border-color .22s ease;
+}
+.nx-nsc-spin-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, .62);
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+    pointer-events: none;
+}
+.nx-nsc-spin {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 3px solid rgba(0, 0, 0, .18);
+    border-top-color: #111827;
+    animation: nxNscSpin .7s linear infinite;
+}
+@keyframes nxNscSpin { to { transform: rotate(360deg); } }
+.nx-nsc-card.is-nsc-loading {
+    pointer-events: none;
+}
+.nx-nsc-card.is-nsc-loading > *:not(.nx-nsc-spin-overlay) {
+    opacity: .38 !important;
+}
+.nx-nsc-card.is-nsc-loading .nx-nsc-spin-overlay {
+    display: flex !important;
 }
 .nx-nsc-card:hover {
     transform: translateY(-2px);
@@ -443,6 +474,25 @@
     }
 }
 </style>
+<script>
+(function () {
+    document.querySelectorAll('[data-nsc-card]').forEach(function (card) {
+        card.addEventListener('click', function (e) {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+            card.classList.add('is-nsc-loading');
+        });
+    });
+    function clearNscLoading() {
+        document.querySelectorAll('[data-nsc-card].is-nsc-loading').forEach(function (c) {
+            c.classList.remove('is-nsc-loading');
+        });
+    }
+    window.addEventListener('pageshow', clearNscLoading);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') clearNscLoading();
+    });
+})();
+</script>
 @endif
 
 @if($voices->isNotEmpty())

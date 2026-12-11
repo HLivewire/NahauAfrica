@@ -2294,9 +2294,12 @@ button.is-loading {
     border-top-color: #ffffff !important;
 }
 
-/* Dark spinners for light/ghost buttons */
+/* Dark spinners for light/ghost buttons (Write for Us, Continue with Google, Edit Profile) */
 .nx-btn--ghost .nx-spin,
 .nahau-btn--ghost .nx-spin,
+.nahau-google .nx-spin,
+.nh-auth-google-btn .nx-spin,
+.nx-btn-edit-profile .nx-spin,
 .nx-spin.dk,
 .is-loading.nx-light .nx-spin {
     border-color: rgba(0, 0, 0, 0.2) !important;

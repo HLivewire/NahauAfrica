@@ -106,14 +106,19 @@ class Panel
 
         // Dedicated Section Editor workspace under /sectioneditor/* (NO story creation)
         if ($l === 'S') {
+            $uid = (int) auth()->id();
+            $seUnread = $uid ? \App\Http\Controllers\SectionEditor\SectionEditorController::unreadNotificationsCount($uid) : 0;
+
             return [
                 ['section' => 'Home'],
                 ['icon' => 'home', 'label' => 'Dashboard', 'url' => route('sectioneditor.dashboard'), 'key' => 'se-dashboard'],
+                ['section' => 'Stories'],
+                ['icon' => 'book', 'label' => 'New Story Chapters', 'url' => route('sectioneditor.newchapters.edit'), 'key' => 'se-newchapters'],
+                ['icon' => 'bell', 'label' => 'Notifications', 'url' => route('sectioneditor.notifications.index'), 'key' => 'se-notifications', 'badge' => $seUnread],
                 ['section' => 'Jobs'],
                 ['icon' => 'briefcase', 'label' => 'Opportunities', 'url' => route('sectioneditor.opportunities.index'), 'key' => 'se-opportunities'],
                 ['section' => 'Site'],
                 ['icon' => 'globe', 'label' => 'Site', 'kids' => [
-                    ['New Story Chapters', route('sectioneditor.newchapters.edit'), 'S', 'se-newchapters'],
                     ['Policy pages', route('sectioneditor.pages.index'), 'S', 'se-pages'],
                     ['Our Team', route('sectioneditor.team.index'), 'S', 'se-team'],
                     ['Contact Us', route('sectioneditor.contact.edit'), 'S', 'se-contact'],

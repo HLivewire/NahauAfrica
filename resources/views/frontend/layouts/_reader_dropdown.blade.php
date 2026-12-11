@@ -56,14 +56,8 @@
 
         <div class="nh-rd-divider"></div>
 
-        <!-- Links: Profile, Dashboard, Log Out with premium FontAwesome icons -->
+        <!-- Links: Dashboard & Log Out (Profile lives inside Dashboard) -->
         <div class="nh-rd-links">
-            <a href="{{ $profileUrl }}" class="nh-rd-link" role="menuitem">
-                <span class="nh-rd-link-icon nh-rd-icon--profile">
-                    <i class="fas fa-user-circle" aria-hidden="true"></i>
-                </span>
-                <span class="nh-rd-link-text">{{ __('Profile') }}</span>
-            </a>
             <a href="{{ $dashboardUrl }}" class="nh-rd-link" role="menuitem">
                 <span class="nh-rd-link-icon nh-rd-icon--dashboard">
                     <i class="fas fa-chart-line" aria-hidden="true"></i>
@@ -301,10 +295,6 @@
     font-size: 14px;
     transition: all 0.2s ease;
 }
-.nh-rd-icon--profile {
-    background: #EEF2FF;
-    color: #4F46E5;
-}
 .nh-rd-icon--dashboard {
     background: #ECFDF5;
     color: #059669;
@@ -314,10 +304,6 @@
     color: #DC2626;
 }
 
-.nh-rd-link:hover .nh-rd-icon--profile {
-    background: #4F46E5;
-    color: #ffffff;
-}
 .nh-rd-link:hover .nh-rd-icon--dashboard {
     background: #059669;
     color: #ffffff;
