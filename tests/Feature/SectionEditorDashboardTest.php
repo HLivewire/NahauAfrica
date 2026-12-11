@@ -223,4 +223,114 @@ class SectionEditorDashboardTest extends TestCase
             $se->delete();
         }
     }
+
+    public function test_section_editor_can_curate_up_to_3_new_story_chapters_on_homepage(): void
+    {
+        $se = $this->makeSectionEditor();
+        $origNsc = NahauSiteSection::where('key', 'home_new_story_chapters')->first();
+        $createdNewsIds = [];
+        $series = null;
+        $author = null;
+
+        try {
+            $cat = \App\Models\Newscategory::where('slug', 'fiction')->firstOrFail();
+            $sub = \App\Models\Newssubcategory::where('category_id', $cat->id)->orderBy('id')->firstOrFail();
+            $author = \App\Models\NahauAuthor::create([
+                'name' => 'Test Chapter Author',
+                'slug' => 'test-chap-auth-' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(5)),
+                'email' => 'chapauth.' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(5)) . '@nahau.test',
+            ]);
+            $series = \App\Models\NahauSeries::create([
+                'title' => 'River of Stars QA',
+                'slug' => 'river-of-stars-qa-' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(5)),
+                'author_id' => $author->id,
+                'language' => 'en',
+                'story_type' => 'fiction',
+                'description' => 'Default summary',
+                'published_at' => now(),
+            ]);
+
+            $chapterIds = [];
+            for ($i = 1; $i <= 4; $i++) {
+                $n = new \App\Models\News;
+                $n->forceFill([
+                    'subcategory_id' => $sub->id,
+                    'speciality_id' => 1,
+                    'reporter_id' => 1,
+                    'user_id' => 1,
+                    'title' => "River Star Chapter {$i}",
+                    'summary' => "Summary {$i}",
+                    'description' => "<p>Body of chapter {$i}</p>",
+                    'date' => now()->toDateString(),
+                    'status' => 1,
+                    'breaking_news' => 0,
+                    'viewers' => 0,
+                    'image' => json_encode(''),
+                ])->save();
+                $createdNewsIds[] = $n->id;
+                \App\Models\NahauStoryMeta::updateOrCreate(
+                    ['news_id' => $n->id],
+                    [
+                        'slug' => $series->slug . '-c' . $i,
+                        'language' => 'en',
+                        'label' => 'Fiction',
+                        'author_id' => $author->id,
+                        'series_id' => $series->id,
+                        'chapter_no' => $i,
+                        'visible' => 1,
+                        'published_at' => now(),
+                    ]
+                );
+                $chapterIds[] = $n->id;
+            }
+
+            // 1. Section Editor page opens & lists published visible story
+            $page = $this->actingAs($se, 'web')->get(route('sectioneditor.newchapters.edit'));
+            $page->assertOk()
+                ->assertSee('New Story Chapters')
+                ->assertSee('River of Stars QA');
+
+            // 2. Submitting >3 chapters is rejected
+            $this->actingAs($se, 'web')->put(route('sectioneditor.newchapters.update'), [
+                'story_key' => 'series:' . $series->id,
+                'description' => 'Too many chapters test',
+                'chapter_ids' => $chapterIds, // 4 chapters
+            ])->assertSessionHasErrors('chapter_ids');
+
+            // 3. Submitting 3 chapters at once with attractive persuasive copy succeeds
+            $hook = 'A gripping journey across East Africa — open these three fresh chapters and feel every twist.';
+            $this->actingAs($se, 'web')->put(route('sectioneditor.newchapters.update'), [
+                'story_key' => 'series:' . $series->id,
+                'description' => $hook,
+                'chapter_ids' => array_slice($chapterIds, 0, 3),
+            ])->assertRedirect(route('sectioneditor.newchapters.edit'));
+
+            // 4. Homepage displays red "New story Chapters", story title, attractive description, and all 3 chapters with NEW badges
+            $home = $this->get('/');
+            $home->assertOk()
+                ->assertSee('New story Chapters')
+                ->assertSee('River of Stars QA')
+                ->assertSee($hook)
+                ->assertSee('River Star Chapter 1')
+                ->assertSee('River Star Chapter 2')
+                ->assertSee('River Star Chapter 3')
+                ->assertSee('nx-nsc-badge-new', false)
+                ->assertDontSee('River Star Chapter 4');
+        } finally {
+            foreach ($createdNewsIds as $nid) {
+                \App\Models\NahauStoryMeta::where('news_id', $nid)->delete();
+                \App\Models\News::where('id', $nid)->delete();
+            }
+            if ($series) $series->delete();
+            if ($author) $author->delete();
+            if ($origNsc) {
+                NahauSiteSection::updateOrCreate(['key' => 'home_new_story_chapters'], ['data' => $origNsc->data, 'updated_by' => $origNsc->updated_by]);
+            } else {
+                NahauSiteSection::where('key', 'home_new_story_chapters')->delete();
+            }
+            SiteContent::clearCache();
+            $se->roles()->detach();
+            $se->delete();
+        }
+    }
 }

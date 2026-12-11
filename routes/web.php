@@ -125,6 +125,10 @@ Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-e
     Route::get('/', 'dashboard')->name('dashboard');
     Route::get('/dashboard', 'dashboard');
 
+    // Homepage "New Story Chapters" spotlight (choose published story, persuasive copy & up to 3 chapters)
+    Route::get('new-chapters', 'newChaptersEdit')->name('newchapters.edit');
+    Route::put('new-chapters', 'newChaptersUpdate')->name('newchapters.update');
+
     // Policy pages (Privacy notice, Terms of use, Copyright, etc.)
     Route::get('pages', 'pagesIndex')->name('pages.index');
     Route::get('pages/create', 'pagesCreate')->name('pages.create');

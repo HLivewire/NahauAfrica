@@ -100,7 +100,16 @@ class SectionEditorController extends Controller
         ];
 
         // Managed sections overview table
+        $nscSaved = SiteContent::newStoryChapters();
+        $nscCount = count($nscSaved['chapter_ids'] ?? []);
         $sectionsOverview = [
+            [
+                'name' => 'New Story Chapters (Homepage Spotlight)',
+                'count' => $nscCount > 0 ? ($nscCount . ' ' . ($nscCount === 1 ? 'chapter' : 'chapters') . ' live') : 'Not configured yet',
+                'updated' => SiteContent::record('home_new_story_chapters')?->updated_at,
+                'edit_url' => route('sectioneditor.newchapters.edit'),
+                'preview_url' => nroute('home') . '#new-story-chapters',
+            ],
             [
                 'name' => 'Policy Pages (Privacy, Terms, Copyright)',
                 'count' => $pagesTotal . ' ' . ($pagesTotal === 1 ? 'page' : 'pages'),
@@ -665,7 +674,127 @@ class SectionEditorController extends Controller
     }
 
     /* =====================================================================
-     * 9. Jobs & Opportunities (Ready for next Job Creation step)
+     * 9. Homepage "New Story Chapters" Spotlight (Pick Story + Copy + 1–3 Chapters)
+     * ===================================================================== */
+    protected function publishedStoriesCatalog(): array
+    {
+        $catalog = \App\Nahau\Stories::inCatalog()
+            ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
+            ->reorder()
+            ->orderByDesc('news.id')
+            ->get();
+
+        $out = [];
+        foreach ($catalog as $st) {
+            $key = $st->series_id ? ('series:' . $st->series_id) : ('news:' . $st->id);
+            if ($st->series_id) {
+                $chapterRows = \App\Nahau\Stories::query(true)
+                    ->where('m.series_id', $st->series_id)
+                    ->reorder('m.chapter_no')
+                    ->orderBy('news.id')
+                    ->get();
+            } else {
+                $chapterRows = collect([$st]);
+            }
+
+            if ($chapterRows->isEmpty()) {
+                continue;
+            }
+
+            $chapters = [];
+            foreach ($chapterRows as $idx => $ch) {
+                $chSlug = $ch->slug ?: Str::slug($ch->title) . '-' . $ch->id;
+                $chapters[] = [
+                    'id' => (int) $ch->id,
+                    'chapter_no' => (int) ($ch->chapter_no ?: ($idx + 1)),
+                    'title' => (string) $ch->title,
+                    'slug' => $chSlug,
+                    'read_url' => nroute('read', ['slug' => $chSlug]),
+                    'date' => $ch->date ? \Illuminate\Support\Carbon::parse($ch->date)->format('d M Y') : '',
+                ];
+            }
+
+            $out[$key] = [
+                'key' => $key,
+                'series_id' => $st->series_id ? (int) $st->series_id : null,
+                'news_id' => (int) $st->id,
+                'title' => \App\Nahau\Stories::title($st),
+                'section' => nsection($st->section, 'name', 'en'),
+                'section_slug' => (string) $st->section,
+                'author' => \App\Nahau\Stories::authorName($st),
+                'default_description' => trim(strip_tags((string) ($st->series_description ?: ($st->dek ?: ($st->summary ?: Str::limit(strip_tags((string) $st->description), 260)))))),
+                'story_url' => \App\Nahau\Stories::url($st),
+                'chapters' => $chapters,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function newChaptersEdit()
+    {
+        $catalog = $this->publishedStoriesCatalog();
+        $saved = SiteContent::newStoryChapters();
+
+        // Pick a valid initial selection if saved story still exists in live catalog
+        $selectedKey = ($saved['story_key'] !== '' && isset($catalog[$saved['story_key']]))
+            ? $saved['story_key']
+            : (array_key_first($catalog) ?: '');
+
+        return view('section-editor.new-chapters', [
+            'catalog' => $catalog,
+            'saved' => $saved,
+            'selectedKey' => $selectedKey,
+        ]);
+    }
+
+    public function newChaptersUpdate(Request $r)
+    {
+        $catalog = $this->publishedStoriesCatalog();
+
+        $d = $r->validate([
+            'story_key' => 'required|string|max:40',
+            'description' => 'required|string|max:1200',
+            'chapter_ids' => 'required|array|min:1|max:3',
+            'chapter_ids.*' => 'required|integer|distinct',
+        ], [
+            'story_key.required' => 'Please choose a published story.',
+            'description.required' => 'Please write an attractive description to draw readers in.',
+            'chapter_ids.required' => 'Please choose at least 1 chapter (up to 3 chapters at once).',
+            'chapter_ids.max' => 'You can feature up to 3 chapters at once.',
+        ]);
+
+        if (! isset($catalog[$d['story_key']])) {
+            return back()->withInput()->withErrors(['story_key' => 'Please choose a live story published and visible by the Editor-in-Chief.']);
+        }
+
+        $chosen = $catalog[$d['story_key']];
+        $validChapterIds = collect($chosen['chapters'])->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $pickedIds = array_values(array_slice(
+            array_filter(array_map('intval', $d['chapter_ids']), fn ($id) => in_array($id, $validChapterIds, true)),
+            0,
+            3
+        ));
+
+        if (empty($pickedIds)) {
+            return back()->withInput()->withErrors(['chapter_ids' => 'Selected chapters must belong to the chosen published story.']);
+        }
+
+        SiteContent::put('home_new_story_chapters', [
+            'story_key' => $chosen['key'],
+            'series_id' => $chosen['series_id'],
+            'news_id' => $chosen['news_id'],
+            'description' => trim($d['description']),
+            'chapter_ids' => $pickedIds,
+        ]);
+
+        Audit::log('updated', null, 'Section editor updated New Story Chapters spotlight: ' . $chosen['title'] . ' (' . count($pickedIds) . ' chapters)');
+
+        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'New Story Chapters updated and live on the homepage!');
+    }
+
+    /* =====================================================================
+     * 10. Jobs & Opportunities (Ready for next Job Creation step)
      * ===================================================================== */
     public function opportunitiesIndex()
     {

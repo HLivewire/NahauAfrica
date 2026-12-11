@@ -228,6 +228,30 @@ class SiteContent
         return self::defaultHowItWorksCards();
     }
 
+    /* ------------------------------------------------------------------
+     * 8. Homepage — "New Story Chapters" Spotlight (Section Editor curated)
+     * ------------------------------------------------------------------ */
+    public static function newStoryChapters(): array
+    {
+        $saved = self::get('home_new_story_chapters', []);
+        $chapterIds = [];
+        if (! empty($saved['chapter_ids']) && is_array($saved['chapter_ids'])) {
+            $chapterIds = array_values(array_slice(
+                array_unique(array_filter(array_map('intval', $saved['chapter_ids']), fn ($id) => $id > 0)),
+                0,
+                3
+            ));
+        }
+
+        return [
+            'story_key' => (string) ($saved['story_key'] ?? ''),
+            'series_id' => ! empty($saved['series_id']) ? (int) $saved['series_id'] : null,
+            'news_id' => ! empty($saved['news_id']) ? (int) $saved['news_id'] : null,
+            'description' => trim((string) ($saved['description'] ?? '')),
+            'chapter_ids' => $chapterIds,
+        ];
+    }
+
     public static function newCardId(string $title): string
     {
         return (Str::slug($title) ?: 'card') . '-' . Str::lower(Str::random(5));

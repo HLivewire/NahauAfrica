@@ -72,7 +72,7 @@
 
             @if($isAuthorOwner)
                 <div class="nx-author-actions">
-                    <a href="{{ auth('web')->check() ? route('admin.panel.profile') : route('account.profile') }}" class="nx-btn-edit-profile" id="nxEditProfileBtn" title="{{ __('Edit your profile') }}" onclick="this.classList.add('is-loading')">
+                    <a href="{{ auth('web')->check() ? route('admin.panel.profile') : route('account.profile') }}" class="nx-btn-edit-profile" id="nxEditProfileBtn" data-no-spin title="{{ __('Edit your profile') }}" onclick="this.classList.add('is-loading')">
                         <i class="fas fa-edit" aria-hidden="true"></i>
                         <span>{{ __('Edit Profile') }}</span>
                         <span class="nx-edit-prof-spin" aria-hidden="true"></span>
@@ -179,25 +179,26 @@
     gap: 20px;
 }
 .nx-btn-edit-profile {
-    position: relative;
+    position: relative !important;
 }
-.nx-edit-prof-spin {
+.nx-btn-edit-profile .nx-edit-prof-spin {
     display: none;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    border: 2.2px solid rgba(17, 24, 39, 0.22);
-    border-top-color: #111827;
-    animation: nxEpSpin .7s linear infinite;
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    margin: -8.5px 0 0 -8.5px;
+    width: 18px !important;
+    height: 18px !important;
+    border-radius: 50% !important;
+    border: 2.5px solid rgba(17, 24, 39, 0.20) !important;
+    border-top-color: #E60000 !important;
+    animation: nxEpSpin .7s linear infinite !important;
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    margin: -9px 0 0 -9px !important;
     pointer-events: none;
+    z-index: 3;
 }
 .nx-btn-edit-profile.is-loading {
-    pointer-events: none;
-    opacity: .9;
+    pointer-events: none !important;
+    opacity: .92 !important;
 }
 .nx-btn-edit-profile.is-loading > *:not(.nx-edit-prof-spin) {
     visibility: hidden !important;
@@ -205,6 +206,8 @@
 }
 .nx-btn-edit-profile.is-loading .nx-edit-prof-spin {
     display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
 }
 @keyframes nxEpSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {

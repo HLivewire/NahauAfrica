@@ -113,6 +113,7 @@ class Panel
                 ['icon' => 'briefcase', 'label' => 'Opportunities', 'url' => route('sectioneditor.opportunities.index'), 'key' => 'se-opportunities'],
                 ['section' => 'Site'],
                 ['icon' => 'globe', 'label' => 'Site', 'kids' => [
+                    ['New Story Chapters', route('sectioneditor.newchapters.edit'), 'S', 'se-newchapters'],
                     ['Policy pages', route('sectioneditor.pages.index'), 'S', 'se-pages'],
                     ['Our Team', route('sectioneditor.team.index'), 'S', 'se-team'],
                     ['Contact Us', route('sectioneditor.contact.edit'), 'S', 'se-contact'],

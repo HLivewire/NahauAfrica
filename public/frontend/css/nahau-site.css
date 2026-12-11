@@ -2232,7 +2232,7 @@ button.is-loading {
     text-shadow: none !important;
     transition: none !important;
 }
-.is-loading:not(.nh-rd-link--logout) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner) {
+.is-loading:not(.nh-rd-link--logout) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner):not(.nahau-g-spin):not(.nx-edit-prof-spin):not(.rd-nav-spin) {
     opacity: 0 !important;
     visibility: hidden !important;
 }

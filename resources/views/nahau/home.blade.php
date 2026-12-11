@@ -245,36 +245,204 @@
     </div>
 </div>
 
-@if($series)
-@php
-    $pub = $chapters->count();
-    $last = $chapters->last();
-    $first = $chapters->first();
-    $recent = fn($c) => \Illuminate\Support\Carbon::parse($c->date)->gt(now()->subDays(14));
-@endphp
-<div class="nx-sec nx-grey">
-    <div class="nx-wrap nx-split">
-        <div>
-            <p class="nx-eyebrow">{{ __('Follow a series') }}</p>
-            <h2 class="nx-h2" style="margin:10px 0 14px">{{ $series->titleFor() }}@if($series->title_sw && $series->title) <span class="nx-meta" style="display:block;font-family:Jost,sans-serif;font-weight:400;font-size:16px;margin-top:6px" lang="{{ nlocale()==='en'?'sw':'en' }}">{{ nlocale()==='en' ? $series->title_sw : $series->title }}</span>@endif</h2>
-            <p class="nx-lead" style="margin-bottom:14px">{{ $series->description }}</p>
-            @if($series->rhythm)<p class="nx-meta" style="margin-bottom:22px">{{ $series->rhythm }}</p>@endif
-            <div style="display:flex;gap:12px;flex-wrap:wrap">
-                @if($first)<a class="nx-btn" href="{{ nroute('chapter',['slug'=>$series->slug,'n'=>$first->chapter_no]) }}">{{ __('Start at Chapter 1') }}</a>@endif
-                @if($last && $pub>1)<a class="nx-btn nx-btn--ghost" href="{{ nroute('chapter',['slug'=>$series->slug,'n'=>$last->chapter_no]) }}">{{ __('Latest') }}: {{ __('Chapter') }} {{ $last->chapter_no }}</a>@endif
+@if(!empty($newChaptersSpotlight) && $newChaptersSpotlight['chapters']->isNotEmpty())
+<div class="nx-sec nx-grey" id="new-story-chapters">
+    <div class="nx-wrap nx-nsc-wrap">
+        <div class="nx-nsc-left">
+            <p class="nx-nsc-eyebrow">{{ __('New story Chapters') }}</p>
+            <h2 class="nx-nsc-title">
+                <a href="{{ $newChaptersSpotlight['story_url'] }}">{{ $newChaptersSpotlight['title'] }}</a>
+            </h2>
+            @if(!empty($newChaptersSpotlight['description']))
+                <p class="nx-nsc-desc">{{ $newChaptersSpotlight['description'] }}</p>
+            @endif
+            <div class="nx-nsc-meta">
+                <span>{{ $newChaptersSpotlight['author'] }}</span>
+                <span>·</span>
+                <span>{{ $newChaptersSpotlight['section'] }}</span>
             </div>
         </div>
-        <ul class="nx-chapters">
-            @foreach($chapters as $c)
-            <li><a href="{{ nroute('chapter',['slug'=>$series->slug,'n'=>$c->chapter_no]) }}"><strong>{{ __('Chapter') }} {{ $c->chapter_no }}</strong> · {{ $c->title }}</a>
-                @if($recent($c))<span class="nx-status nx-status--new">{{ __('New') }}</span>@else<span class="nx-status">{{ __('Published') }}</span>@endif</li>
+
+        <div class="nx-nsc-right" role="list" aria-label="{{ __('New story Chapters') }}">
+            @foreach($newChaptersSpotlight['chapters'] as $chIdx => $c)
+                @php
+                    $chSlug = $c->slug ?: (\Illuminate\Support\Str::slug($c->title) . '-' . $c->id);
+                    $chNo = (int) ($c->chapter_no ?: ($chIdx + 1));
+                @endphp
+                <a href="{{ nroute('read', ['slug' => $chSlug]) }}" class="nx-nsc-card" role="listitem">
+                    <span class="nx-nsc-num">{{ __('Ch') }} {{ $chNo }}</span>
+                    <span class="nx-nsc-ch-info">
+                        <span class="nx-nsc-ch-title">{{ $c->title }}</span>
+                        <span class="nx-nsc-ch-sub">{{ __('Read Chapter') }} {{ $chNo }}</span>
+                    </span>
+                    <span class="nx-nsc-badge-new">
+                        <span class="nx-nsc-dot" aria-hidden="true"></span>
+                        <span>{{ __('NEW') }}</span>
+                    </span>
+                    <span class="nx-nsc-arrow" aria-hidden="true">→</span>
+                </a>
             @endforeach
-            @if($series->next_chapter_date && $series->next_chapter_date->isFuture())
-            <li><span><strong>{{ __('Chapter') }} {{ ($last->chapter_no ?? 0) + 1 }}</strong></span><span class="nx-status nx-status--soon">{{ __('Coming soon') }} · {{ ndate($series->next_chapter_date) }}</span></li>
-            @endif
-        </ul>
+        </div>
     </div>
 </div>
+<style>
+.nx-nsc-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 44px;
+    align-items: center;
+}
+.nx-nsc-eyebrow {
+    margin: 0 0 10px !important;
+    color: #E60000 !important;
+    font-family: 'DM Sans', 'Jost', sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    letter-spacing: .12em !important;
+    text-transform: uppercase !important;
+}
+.nx-nsc-title {
+    margin: 0 0 16px !important;
+    font-family: 'Playfair Display', 'Source Serif 4', Georgia, serif !important;
+    font-size: clamp(30px, 3.6vw, 42px) !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    color: #0F172A !important;
+}
+.nx-nsc-title a {
+    color: inherit !important;
+    text-decoration: none !important;
+    transition: color .2s ease;
+}
+.nx-nsc-title a:hover {
+    color: #E60000 !important;
+}
+.nx-nsc-desc {
+    margin: 0 0 18px !important;
+    font-family: 'Source Serif 4', 'Cormorant Garamond', Georgia, serif !important;
+    font-size: clamp(17.5px, 1.7vw, 19.5px) !important;
+    line-height: 1.72 !important;
+    color: #374151 !important;
+}
+.nx-nsc-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 600 13.5px/1.4 'DM Sans', 'Jost', sans-serif;
+    color: #6B7280;
+}
+.nx-nsc-right {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.nx-nsc-card {
+    display: flex !important;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, .08);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05);
+    text-decoration: none !important;
+    color: #111827 !important;
+    transition: transform .22s cubic-bezier(.16, 1, .3, 1), box-shadow .22s ease, border-color .22s ease;
+}
+.nx-nsc-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(230, 0, 0, .35);
+    box-shadow: 0 12px 28px rgba(230, 0, 0, .10), 0 4px 12px rgba(15, 23, 42, .06);
+}
+.nx-nsc-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 54px;
+    height: 42px;
+    padding: 0 10px;
+    border-radius: 12px;
+    background: #FEF2F2;
+    color: #E60000;
+    font: 800 13px/1 'DM Sans', 'Jost', sans-serif;
+    letter-spacing: .02em;
+    flex-shrink: 0;
+}
+.nx-nsc-ch-info {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.nx-nsc-ch-title {
+    font: 700 16px/1.3 'DM Sans', 'Jost', sans-serif;
+    color: #0F172A;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.nx-nsc-ch-sub {
+    font: 500 12.5px/1.3 'DM Sans', 'Jost', sans-serif;
+    color: #6B7280;
+}
+.nx-nsc-badge-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #FF1A1A 0%, #CC0000 100%);
+    color: #ffffff !important;
+    font: 800 10.5px/1 'DM Sans', 'Jost', sans-serif;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(230, 0, 0, .28);
+    flex-shrink: 0;
+}
+.nx-nsc-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .35);
+}
+.nx-nsc-arrow {
+    font-size: 16px;
+    font-weight: 700;
+    color: #9CA3AF;
+    transition: transform .2s ease, color .2s ease;
+    flex-shrink: 0;
+}
+.nx-nsc-card:hover .nx-nsc-arrow {
+    transform: translateX(4px);
+    color: #E60000;
+}
+@media (max-width: 860px) {
+    .nx-nsc-wrap {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 26px;
+    }
+}
+@media (max-width: 520px) {
+    .nx-nsc-card {
+        padding: 13px 14px;
+        gap: 10px;
+    }
+    .nx-nsc-num {
+        min-width: 46px;
+        height: 36px;
+        font-size: 12px;
+    }
+    .nx-nsc-ch-title {
+        font-size: 14.5px;
+    }
+    .nx-nsc-arrow {
+        display: none;
+    }
+}
+</style>
 @endif
 
 @if($voices->isNotEmpty())
