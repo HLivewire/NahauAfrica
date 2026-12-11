@@ -339,7 +339,8 @@ class SectionEditorDashboardTest extends TestCase
                 'chapter_ids' => array_slice($chapterIds, 0, 3),
             ])->assertRedirect(route('sectioneditor.newchapters.edit'));
 
-            // 4. Homepage displays red "New story Chapters", story title, attractive description, black card spinner overlay & NEW badges
+            // 4. Homepage for guest displays red "New story Chapters", black card spinner overlay, NEW badges & auth drawer gate (data-nsc-auth="0")
+            auth('web')->logout();
             $home = $this->get('/');
             $home->assertOk()
                 ->assertSee('New story Chapters')
@@ -350,7 +351,15 @@ class SectionEditorDashboardTest extends TestCase
                 ->assertSee('River Star Chapter 3')
                 ->assertSee('nx-nsc-badge-new', false)
                 ->assertSee('nx-nsc-spin-overlay', false)
+                ->assertSee('data-nsc-auth="0"', false)
                 ->assertDontSee('River Star Chapter 4');
+
+            // 4b. Homepage for Section Editor sets data-nsc-auth="1" and hides Profile link in header dropdown (only for Section Editor)
+            $seHome = $this->actingAs($se, 'web')->get('/');
+            $seHome->assertOk()
+                ->assertSee('data-nsc-auth="1"', false)
+                ->assertSee('nh-rd-icon--dashboard', false)
+                ->assertDontSee('fa-user-circle', false);
 
             // 5. Removing spotlight clears it from homepage cleanly (never auto-added back)
             $this->actingAs($se, 'web')->delete(route('sectioneditor.newchapters.clear'))

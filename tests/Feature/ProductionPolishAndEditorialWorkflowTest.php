@@ -360,7 +360,7 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $home->assertSee('#1EB53A', false);
         $home->assertSee('#00A3DD', false);
 
-        // 4. Homepage header user dropdown does NOT contain a Profile link (only Dashboard & Log Out)
+        // 4. Homepage header user dropdown keeps Profile for readers/other roles, and hides Profile ONLY for Section Editor
         $reader = \App\Models\Maanuser::create([
             'first_name' => 'Julius',
             'last_name' => 'John',
@@ -373,9 +373,9 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
             $authHome = $this->actingAs($reader, 'maanuser')->get('/');
             $authHome->assertOk();
             $authHome->assertSee('data-nh-reader-dropdown', false);
+            $authHome->assertSee('nh-rd-icon--profile', false);
             $authHome->assertSee('nh-rd-icon--dashboard', false);
             $authHome->assertSee('Log Out');
-            $authHome->assertDontSee('nh-rd-icon--profile', false);
         } finally {
             $reader->delete();
         }

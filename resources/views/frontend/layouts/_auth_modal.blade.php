@@ -219,34 +219,30 @@
     color: #111827;
 }
 .nh-auth-google-btn.is-loading {
-    position: relative;
+    position: relative !important;
     pointer-events: none;
-    opacity: .88;
+    opacity: .92;
+    color: transparent !important;
 }
-.nh-auth-google-btn.is-loading > *:not(.nahau-g-spin) {
+.nh-auth-google-btn.is-loading > *:not(.nx-spin) {
     visibility: hidden !important;
     opacity: 0 !important;
 }
-.nh-auth-google-btn .nahau-g-spin {
-    display: none;
+.nh-auth-google-btn.is-loading .nx-spin {
+    display: inline-block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
     position: absolute !important;
     left: 50% !important;
     top: 50% !important;
-    width: 21px !important;
-    height: 21px !important;
-    margin: -10.5px 0 0 -10.5px !important;
-    border: 2.6px solid rgba(17, 24, 39, .18) !important;
-    border-top-color: #E60000 !important;
+    width: 20px !important;
+    height: 20px !important;
+    margin: -10px 0 0 -10px !important;
+    border: 2.5px solid rgba(17, 24, 39, .22) !important;
+    border-top-color: #111827 !important;
     border-radius: 50% !important;
-    animation: nhGSpin .7s linear infinite !important;
-    z-index: 3;
+    z-index: 10 !important;
 }
-.nh-auth-google-btn.is-loading .nahau-g-spin {
-    display: block !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-}
-@keyframes nhGSpin { to { transform: rotate(360deg); } }
 
 .nh-auth-divider {
     display: flex;

@@ -264,12 +264,13 @@
         </div>
 
         <div class="nx-nsc-right" role="list" aria-label="{{ __('New story Chapters') }}">
+            @php $nscSignedIn = auth('maanuser')->check() || auth('web')->check(); @endphp
             @foreach($newChaptersSpotlight['chapters'] as $chIdx => $c)
                 @php
                     $chSlug = $c->slug ?: (\Illuminate\Support\Str::slug($c->title) . '-' . $c->id);
                     $chNo = (int) ($c->chapter_no ?: ($chIdx + 1));
                 @endphp
-                <a href="{{ nroute('read', ['slug' => $chSlug]) }}" class="nx-nsc-card" data-no-spin data-nsc-card role="listitem">
+                <a href="{{ nroute('read', ['slug' => $chSlug]) }}" class="nx-nsc-card" data-no-spin data-nsc-card data-nsc-auth="{{ $nscSignedIn ? '1' : '0' }}" role="listitem">
                     <span class="nx-nsc-num">{{ __('Ch') }} {{ $chNo }}</span>
                     <span class="nx-nsc-ch-info">
                         <span class="nx-nsc-ch-title">{{ $c->title }}</span>
@@ -479,6 +480,18 @@
     document.querySelectorAll('[data-nsc-card]').forEach(function (card) {
         card.addEventListener('click', function (e) {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+            if (card.getAttribute('data-nsc-auth') === '0') {
+                e.preventDefault();
+                var dest = card.getAttribute('href') || window.location.href;
+                if (typeof window.openNahauAuthModal === 'function') {
+                    // Open the right-side "Get Started" drawer (Login, Create Account, Continue with Google, Forgot Password)
+                    window.openNahauAuthModal('login', dest, false);
+                } else {
+                    var gs = document.querySelector('[data-nahau-open="drawer"]');
+                    if (gs) gs.click();
+                }
+                return;
+            }
             card.classList.add('is-nsc-loading');
         });
     });

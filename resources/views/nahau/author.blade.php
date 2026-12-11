@@ -180,35 +180,30 @@
 .nx-btn-edit-profile {
     position: relative !important;
 }
-.nx-btn-edit-profile .nx-edit-prof-spin {
-    display: none;
-    width: 18px !important;
-    height: 18px !important;
-    border-radius: 50% !important;
-    border: 2.5px solid rgba(17, 24, 39, 0.20) !important;
-    border-top-color: #E60000 !important;
-    animation: nxEpSpin .7s linear infinite !important;
-    position: absolute !important;
-    left: 50% !important;
-    top: 50% !important;
-    margin: -9px 0 0 -9px !important;
-    pointer-events: none;
-    z-index: 3;
-}
 .nx-btn-edit-profile.is-loading {
     pointer-events: none !important;
     opacity: .92 !important;
+    color: transparent !important;
 }
-.nx-btn-edit-profile.is-loading > *:not(.nx-edit-prof-spin) {
+.nx-btn-edit-profile.is-loading > *:not(.nx-spin) {
     visibility: hidden !important;
     opacity: 0 !important;
 }
-.nx-btn-edit-profile.is-loading .nx-edit-prof-spin {
-    display: block !important;
+.nx-btn-edit-profile.is-loading .nx-spin {
+    display: inline-block !important;
     opacity: 1 !important;
     visibility: visible !important;
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: 18px !important;
+    height: 18px !important;
+    margin: -9px 0 0 -9px !important;
+    border: 2.5px solid rgba(17, 24, 39, 0.22) !important;
+    border-top-color: #111827 !important;
+    border-radius: 50% !important;
+    z-index: 10 !important;
 }
-@keyframes nxEpSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {
     .nx-author-cards-grid {
         grid-template-columns: minmax(0, 1fr);
