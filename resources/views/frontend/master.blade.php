@@ -12,7 +12,7 @@
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="nahau-auth" content="{{ auth('maanuser')->check() ? 1 : 0 }}">
-    <meta name="viewport" content="{{ __('width=device-width, initial-scale=1') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="copyright" content="{{ __('Maan News') }}">
     <meta name="robots" content="{{ __('Maan News') }}">
     <meta http-equiv="X-UA-Compatible" content="{{ __('IE=edge') }}">
@@ -26,7 +26,7 @@
     <title>@yield('title', $settings->title)</title>
 
     <!-- PWA Manifest & App Icon -->
-    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}?v=7" crossorigin="use-credentials">
     <style>
         html.pwa-installed [data-nx-pwa],
         html.pwa-installed .nx-pwa,
@@ -153,23 +153,32 @@
                 } catch(e){}
                 return;
             }
+            var isIosDevice = /iPhone|iPad|iPod/i.test(window.navigator.userAgent || '') ||
+                              (window.navigator.platform === 'MacIntel' && (window.navigator.maxTouchPoints || 0) > 1);
+            // On iOS, only hide Install App when genuinely launched in standalone Home Screen mode;
+            // in normal Safari/Chrome tabs, keep Install App available so users can install or re-install anytime.
             var installed = isPwa ||
-                            localStorage.getItem('pwa_installed') === 'true' ||
-                            document.cookie.indexOf('pwa_installed=1') !== -1;
+                            (!isIosDevice && (localStorage.getItem('pwa_installed') === 'true' ||
+                            document.cookie.indexOf('pwa_installed=1') !== -1));
             if (installed) {
                 document.documentElement.classList.add('pwa-installed');
-                try {
-                    localStorage.setItem('pwa_installed', 'true');
-                    document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
-                } catch(e){}
+                if (!isIosDevice) {
+                    try {
+                        localStorage.setItem('pwa_installed', 'true');
+                        document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
+                    } catch(e){}
+                }
             }
         })();
     </script>
     <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Nahau Africa">
-    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/icon-maskable-192.png') }}?v=6">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('frontend/img/pwa/apple-touch-icon-180.png') }}?v=7">
+    <link rel="apple-touch-icon" sizes="192x192" href="{{ asset('frontend/img/pwa/icon-maskable-192.png') }}?v=7">
+    <link rel="apple-touch-icon" href="{{ asset('frontend/img/pwa/apple-touch-icon-180.png') }}?v=7">
     <!-- All Device Favicon -->
     <link rel="icon" type="image/png" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6">
     <link rel="shortcut icon" type="image/png" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6">
@@ -361,9 +370,9 @@
 </script>
 {{-- images use native loading="lazy"; the old $('img').lazyLoad() plugin is not installed --}}
 
+    @include('frontend.layouts._auth_drawer')
     <script src="{{ asset('frontend/js/nahau-drawer.js') . '?v=' . @filemtime(public_path('frontend/js/nahau-drawer.js')) }}"></script>
     <script src="{{ asset('frontend/js/nahau-site.js') . '?v=' . @filemtime(public_path('frontend/js/nahau-site.js')) }}" defer></script>
-    @include('frontend.layouts._auth_drawer')
     @include('frontend.layouts._auth_modal')
     @include('nahau.partials.assistant')
 

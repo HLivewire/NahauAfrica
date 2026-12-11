@@ -2232,9 +2232,16 @@ button.is-loading {
     text-shadow: none !important;
     transition: none !important;
 }
-.is-loading:not(.nh-rd-link--logout) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner):not(.nahau-g-spin):not(.nx-edit-prof-spin):not(.rd-nav-spin) {
+.is-loading:not(.nh-rd-link--logout) > *:not(.nx-spin):not(.nx-wt-spinner):not(.nahau-spin):not(.nh-rd-spinner):not(.nahau-g-spin):not(.nahau-g-black-spin):not(.nx-edit-prof-spin):not(.rd-nav-spin) {
     opacity: 0 !important;
     visibility: hidden !important;
+}
+.nahau-google.is-loading > .nahau-g-black-spin {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    border-color: rgba(17, 24, 39, 0.22) !important;
+    border-top-color: #111827 !important;
 }
 /* Full-screen dimmed opacity busy overlay (logout / saving, matching dashboard) */
 .nx-busy {

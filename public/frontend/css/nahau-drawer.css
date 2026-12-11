@@ -161,9 +161,11 @@ body.nahau-lock{overflow:hidden}
 /* Continue with Google */
 .nahau-google{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;height:54px;border:1px solid #D4D4D4 !important;border-radius:8px;background:#fff;color:#0F0F0F !important;font-weight:500;font-size:16px;text-decoration:none;transition:border-color .25s,box-shadow .25s;margin-top:6px}
 .nahau-google:hover{border-color:#0F0F0F !important;box-shadow:0 0 0 4px rgba(0,0,0,.06);color:#0F0F0F !important}
+.nahau-google .nahau-g-black-spin{display:none;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2.8px solid rgba(17,24,39,.22);border-top-color:#111827;border-radius:50%;animation:nahauspin .65s linear infinite;pointer-events:none;z-index:20}
 .nahau-google.is-loading{position:relative !important;pointer-events:none;opacity:.92 !important;color:transparent !important}
-.nahau-google.is-loading>*:not(.nx-spin){visibility:hidden !important;opacity:0 !important}
-.nahau-google.is-loading .nx-spin{display:inline-block !important;visibility:visible !important;opacity:1 !important;position:absolute !important;left:50% !important;top:50% !important;width:20px !important;height:20px !important;margin:-10px 0 0 -10px !important;border:2.5px solid rgba(17,24,39,.22) !important;border-top-color:#111827 !important;border-radius:50% !important;z-index:10 !important}
+.nahau-google.is-loading>*:not(.nahau-g-black-spin):not(.nx-spin){visibility:hidden !important;opacity:0 !important}
+.nahau-google.is-loading>.nahau-g-black-spin{display:block !important;visibility:visible !important;opacity:1 !important}
+.nahau-google.is-loading .nx-spin{display:inline-block !important;visibility:visible !important;opacity:1 !important;position:absolute !important;left:50% !important;top:50% !important;width:22px !important;height:22px !important;margin:-11px 0 0 -11px !important;border:2.8px solid rgba(17,24,39,.22) !important;border-top-color:#111827 !important;border-radius:50% !important;z-index:20 !important}
 .nahau-or{display:flex;align-items:center;gap:14px;margin:20px 0 14px;color:#6B6B6B;font-size:14px}
 .nahau-or::before,.nahau-or::after{content:'';flex:1;height:1px;background:#E6E6E6}
 

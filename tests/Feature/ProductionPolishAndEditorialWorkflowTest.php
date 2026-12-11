@@ -350,13 +350,15 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $this->get('/profile/' . $author->slug)->assertOk()->assertSee('Bakili Mtili');
         $this->get('/authors/' . $author->slug)->assertStatus(301)->assertRedirect($expectedProfileUrl);
 
-        // 3. Homepage renders NEW corner ribbon, premium featured description, exact flags, and black Write-for-Us spinner on Google button
+        // 3. Homepage renders NEW corner ribbon, premium featured description, exact flags, iOS apple-touch-icon, and black spinner on Google button
         $home = $this->get('/');
         $home->assertOk();
         $home->assertSee('frontend/img/nahau/new-ribbon.png', false);
         $home->assertSee('nx-featured-desc', false);
         $home->assertSee('nahau-google nahau-d-item nx-light', false);
-        $home->assertSee('data-nx-spin', false);
+        $home->assertSee('nahau-g-black-spin', false);
+        $home->assertSee('apple-touch-icon-180.png', false);
+        $home->assertSee('viewport-fit=cover', false);
         $home->assertSee('#1EB53A', false);
         $home->assertSee('#00A3DD', false);
 

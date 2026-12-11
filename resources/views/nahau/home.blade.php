@@ -483,9 +483,9 @@
             if (card.getAttribute('data-nsc-auth') === '0') {
                 e.preventDefault();
                 var dest = card.getAttribute('href') || window.location.href;
-                if (typeof window.openNahauAuthModal === 'function') {
-                    // Open the right-side "Get Started" drawer (Login, Create Account, Continue with Google, Forgot Password)
-                    window.openNahauAuthModal('login', dest, false);
+                if (typeof window.openNahauDrawer === 'function') {
+                    // Always open the right-side "Get Started" drawer (Login, Create Account, Continue with Google, Forgot Password)
+                    window.openNahauDrawer('login', dest);
                 } else {
                     var gs = document.querySelector('[data-nahau-open="drawer"]');
                     if (gs) gs.click();

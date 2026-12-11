@@ -41,10 +41,7 @@
                         </ul>
                     </li>
                     {{-- PWA Install Button (Curved Red Border with Download Icon & "Install app") --}}
-                    @php
-                        $isPwaHidden = (isset($_COOKIE['pwa_installed']) && $_COOKIE['pwa_installed'] === '1');
-                    @endphp
-                    <li class="nx-pwa {{ $isPwaHidden ? 'is-hidden pwa-installed' : '' }}" data-nx-pwa @if($isPwaHidden) style="display:none !important;" hidden @endif>
+                    <li class="nx-pwa" data-nx-pwa>
                         <button type="button" class="nx-pwa-btn" id="nxPwaBtn" aria-label="{{ __('Install app') }}" title="{{ __('Install Nahau Africa App') }}" data-nx-pwa-trigger>
                             <svg class="nx-pwa-tray-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                                 <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>

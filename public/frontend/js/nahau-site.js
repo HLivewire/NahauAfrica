@@ -196,15 +196,24 @@
         } catch(e){}
         document.documentElement.classList.remove('pwa-installed');
         if (document.body) document.body.classList.remove('pwa-installed');
+        pwaBoxes.forEach(function (box) {
+            box.classList.remove('is-hidden', 'pwa-installed');
+            box.style.removeProperty('display');
+            box.removeAttribute('hidden');
+        });
     }
 
     // Check if the user already installed the app or is running standalone
     function isInstalled() {
-        return window.matchMedia('(display-mode: standalone)').matches ||
-               window.navigator.standalone === true ||
-               (window.location.search && window.location.search.indexOf('source=pwa') !== -1) ||
-               (document.referrer && document.referrer.includes('android-app://')) ||
-               document.cookie.indexOf('pwa_installed=1') !== -1 ||
+        var ua = window.navigator.userAgent || '';
+        var isIosDevice = /iPhone|iPad|iPod/i.test(ua) || (window.navigator.platform === 'MacIntel' && (window.navigator.maxTouchPoints || 0) > 1);
+        var isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+                           window.navigator.standalone === true ||
+                           (window.location.search && window.location.search.indexOf('source=pwa') !== -1) ||
+                           (document.referrer && document.referrer.includes('android-app://'));
+        if (isStandalone) return true;
+        if (isIosDevice) return false;
+        return document.cookie.indexOf('pwa_installed=1') !== -1 ||
                localStorage.getItem('pwa_installed') === 'true';
     }
 
@@ -283,8 +292,113 @@
             setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 320); }, 3600);
         }
 
+        function detectIosEnv() {
+            var ua = window.navigator.userAgent || '';
+            var platform = window.navigator.platform || '';
+            var isIos = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && (window.navigator.maxTouchPoints || 0) > 1);
+            var isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line|Twitter|Snapchat|LinkedInApp/i.test(ua);
+            var isIosChrome = isIos && /CriOS/i.test(ua);
+            var isIosFirefox = isIos && /FxiOS/i.test(ua);
+            var isIosEdge = isIos && /EdgiOS/i.test(ua);
+            var isIosSafari = isIos && !isInApp && !isIosChrome && !isIosFirefox && !isIosEdge;
+            return {
+                isIos: isIos,
+                isInApp: isInApp,
+                isIosChrome: isIosChrome,
+                isIosFirefox: isIosFirefox,
+                isIosEdge: isIosEdge,
+                isIosSafari: isIosSafari
+            };
+        }
+
+        function openIosInstallSheet(env) {
+            var existing = document.getElementById('nxIosPwaSheet');
+            if (existing) existing.remove();
+
+            var shareSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin:0 3px"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/></svg>';
+            var addSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin:0 3px"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+
+            var step1Html = '';
+            var extraBtnHtml = '';
+            if (env.isInApp) {
+                step1Html = 'Tap <strong>•••</strong> or the <strong>Safari icon</strong> at the bottom/top of this screen and choose <strong>Open in Safari</strong> first.';
+                extraBtnHtml = '<button type="button" id="nxIosCopyLink" style="width:100%;margin-top:8px;padding:12px 16px;border-radius:12px;border:1.5px solid #E5E7EB;background:#F9FAFB;color:#111827;font:700 14px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer">Copy Link to Open in Safari</button>';
+            } else if (env.isIosChrome || env.isIosEdge || env.isIosFirefox) {
+                step1Html = 'Tap the <strong>Share</strong> icon ' + shareSvg + ' in the top-right address bar (or open this page in <strong>Safari</strong>).';
+            } else {
+                step1Html = 'Tap the <strong>Share</strong> button ' + shareSvg + ' at the bottom of Safari.';
+            }
+
+            var sheet = document.createElement('div');
+            sheet.id = 'nxIosPwaSheet';
+            sheet.setAttribute('role', 'dialog');
+            sheet.setAttribute('aria-modal', 'true');
+            sheet.setAttribute('aria-label', 'Install Nahau Africa on iPhone or iPad');
+            sheet.style.cssText = 'position:fixed;inset:0;z-index:100500;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;padding:16px 12px calc(16px + env(safe-area-inset-bottom, 0px));animation:nxIosFade .2s ease;';
+            sheet.innerHTML =
+                '<style>@keyframes nxIosFade{from{opacity:0}to{opacity:1}}@keyframes nxIosUp{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}</style>' +
+                '<div id="nxIosPwaCard" style="width:100%;max-width:440px;background:#ffffff;border-radius:20px;padding:20px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,.28);color:#111827;font-family:\'DM Sans\',system-ui,-apple-system,sans-serif;animation:nxIosUp .26s cubic-bezier(.16,1,.3,1);position:relative;">' +
+                    '<button type="button" id="nxIosSheetClose" aria-label="Close" style="position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:#F3F4F6;color:#374151;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center">&times;</button>' +
+                    '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-right:34px">' +
+                        '<img src="/frontend/img/pwa/apple-touch-icon-180.png?v=7" alt="Nahau Africa" width="52" height="52" style="border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.12);flex-shrink:0">' +
+                        '<div>' +
+                            '<div style="font-size:17px;font-weight:800;color:#111827;line-height:1.2">Install Nahau Africa</div>' +
+                            '<div style="font-size:12.5px;color:#6B7280;margin-top:2px">Add to your iPhone / iPad Home Screen</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<ol style="list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45;color:#1F2937">' +
+                        '<li style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#F9FAFB;border:1px solid #EEF2F7;border-radius:12px">' +
+                            '<span style="width:24px;height:24px;border-radius:50%;background:#E60000;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex-shrink:0">1</span>' +
+                            '<span>' + step1Html + '</span>' +
+                        '</li>' +
+                        '<li style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#F9FAFB;border:1px solid #EEF2F7;border-radius:12px">' +
+                            '<span style="width:24px;height:24px;border-radius:50%;background:#E60000;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex-shrink:0">2</span>' +
+                            '<span>Scroll down and tap <strong>Add to Home Screen</strong> ' + addSvg + '.</span>' +
+                        '</li>' +
+                        '<li style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#F9FAFB;border:1px solid #EEF2F7;border-radius:12px">' +
+                            '<span style="width:24px;height:24px;border-radius:50%;background:#E60000;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex-shrink:0">3</span>' +
+                            '<span>Tap <strong>Add</strong> in the top-right corner. Nahau Africa will open full-screen like a native app!</span>' +
+                        '</li>' +
+                    '</ol>' +
+                    '<button type="button" id="nxIosSheetDone" style="width:100%;padding:13px 16px;border-radius:12px;border:0;background:#E60000;color:#ffffff;font:700 15px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer">Got it</button>' +
+                    extraBtnHtml +
+                '</div>';
+
+            document.body.appendChild(sheet);
+
+            function closeSheet() {
+                if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet);
+            }
+            sheet.addEventListener('click', function (ev) {
+                if (ev.target === sheet) closeSheet();
+            });
+            var xBtn = sheet.querySelector('#nxIosSheetClose');
+            var okBtn = sheet.querySelector('#nxIosSheetDone');
+            var cpBtn = sheet.querySelector('#nxIosCopyLink');
+            if (xBtn) xBtn.addEventListener('click', closeSheet);
+            if (okBtn) okBtn.addEventListener('click', closeSheet);
+            if (cpBtn) {
+                cpBtn.addEventListener('click', function () {
+                    var url = window.location.origin + '/';
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(url).then(function () {
+                            cpBtn.textContent = 'Link Copied — Paste in Safari!';
+                        });
+                    } else {
+                        var tmp = document.createElement('input');
+                        tmp.value = url;
+                        document.body.appendChild(tmp);
+                        tmp.select();
+                        try { document.execCommand('copy'); cpBtn.textContent = 'Link Copied — Paste in Safari!'; } catch (e) {}
+                        document.body.removeChild(tmp);
+                    }
+                });
+            }
+        }
+
         btn.addEventListener('click', function (e) {
             e.stopPropagation();
+            var iosEnv = detectIosEnv();
             if (deferredPrompt) {
                 togglePop(false);
                 if (typeof window.nhCloseMobileMenu === 'function') window.nhCloseMobileMenu();
@@ -299,6 +413,10 @@
                     }
                     deferredPrompt = null;
                 });
+            } else if (iosEnv.isIos) {
+                togglePop(false);
+                if (typeof window.nhCloseMobileMenu === 'function') window.nhCloseMobileMenu();
+                openIosInstallSheet(iosEnv);
             } else {
                 if (pop) togglePop(pop.hasAttribute('hidden'));
             }
@@ -314,7 +432,6 @@
         if (actionBtn) {
             actionBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
-                // Always close the install card & mobile drawer immediately on click
                 togglePop(false);
                 if (typeof window.nhCloseMobileMenu === 'function') window.nhCloseMobileMenu();
 
@@ -331,16 +448,11 @@
                         deferredPrompt = null;
                     });
                 } else {
-                    var isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
-                    if (isIos) {
-                        showPwaToast('Tap Share and choose "Add to Home Screen" to install Nahau Africa.');
+                    var iosEnv = detectIosEnv();
+                    if (iosEnv.isIos) {
+                        openIosInstallSheet(iosEnv);
                     } else {
-                        localStorage.setItem('pwa_installed', 'true');
-                        try {
-                            document.cookie = "pwa_installed=1; path=/; max-age=31536000; SameSite=Lax";
-                        } catch(err){}
-                        hidePwaButton();
-                        showPwaToast('Nahau Africa app ready! You can also pin it from your browser menu.');
+                        showPwaToast('Open your browser menu (⋮) and choose "Install app" or "Add to Home screen".');
                     }
                 }
             });

@@ -128,10 +128,34 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
+  // Dedicated right-side "Get Started" drawer opener (never overwritten by _auth_modal)
+  window.openNahauDrawer = function (panel, returnUrl) {
+    open(panel || 'login', false, returnUrl || window.location.href);
+  };
+
   // Globally accessible auth modal opener
   window.openNahauAuthModal = function (panel, returnUrl, centered) {
     open(panel || 'login', centered !== false, returnUrl || window.location.href);
   };
+
+  // Immediate black loading spinner on "Continue with Google" links inside the Get Started drawer
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('a.nahau-google');
+    if (!g || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    g.classList.add('is-loading');
+    g.setAttribute('aria-busy', 'true');
+  }, true);
+
+  function clearGoogleSpin() {
+    document.querySelectorAll('a.nahau-google.is-loading').forEach(function (g) {
+      g.classList.remove('is-loading');
+      g.removeAttribute('aria-busy');
+    });
+  }
+  window.addEventListener('pageshow', clearGoogleSpin);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') clearGoogleSpin();
+  });
 
   document.addEventListener('click', function (e) {
     var sw = e.target.closest('[data-nahau-panel]');
