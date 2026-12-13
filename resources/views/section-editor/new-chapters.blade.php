@@ -19,9 +19,9 @@
     </div>
     <div class="sp"></div>
     @if($hasLiveSpotlight)
-        <form method="post" action="{{ route('sectioneditor.newchapters.clear') }}" style="display:inline" onsubmit="return confirm('Remove the current New Story Chapters spotlight from the homepage?')">
+        <form method="post" action="{{ route('sectioneditor.newchapters.clear') }}" id="nscClearForm" style="display:inline">
             @csrf @method('DELETE')
-            <button type="submit" class="btn sec" style="color:var(--red);border-color:rgba(220,38,38,.3)">
+            <button type="button" id="nscClearBtn" class="btn sec" style="color:var(--red);border-color:rgba(220,38,38,.3)">
                 {!! Icons::svg('trash', 'sm') !!}Remove from Homepage
             </button>
         </form>
@@ -475,6 +475,31 @@
             if (st) {
                 descEl.value = st.default_description || '';
                 syncPreview();
+            }
+        });
+    }
+
+    var clearBtn = document.getElementById('nscClearBtn');
+    var clearForm = document.getElementById('nscClearForm');
+    if (clearBtn && clearForm) {
+        clearBtn.addEventListener('click', function () {
+            if (typeof window.Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Remove from Homepage?',
+                    text: 'This will remove the current New Story Chapters spotlight from the homepage. You can publish another story anytime.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Delete',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#6B7280',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then(function (res) {
+                    if (res.isConfirmed) clearForm.submit();
+                });
+            } else {
+                clearForm.submit();
             }
         });
     }

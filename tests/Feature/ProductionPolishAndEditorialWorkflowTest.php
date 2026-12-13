@@ -139,7 +139,7 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $summaryResp->assertOk();
         $this->assertSame(0, (int) News::whereKey($ch1->id)->value('viewers'));
 
-        // Visiting Chapter 1 increments ONCE for reader1 even after multiple reloads
+        // Visiting Chapter 1 ("Start reading") counts reader1 ONCE for the entire story even after reloads
         $r1a = $this->actingAs($reader1, 'maanuser')->get('/read/' . $m1->slug);
         $r1a->assertOk();
         $r1a->assertDontSee('+ Follow');
@@ -151,23 +151,27 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $r1a->assertSee('rd-au-float', false);
 
         $this->actingAs($reader1, 'maanuser')->get('/read/' . $m1->slug)->assertOk();
-        $this->assertSame(1, (int) News::whereKey($ch1->id)->value('viewers'));
+        $this->assertSame(1, \App\Nahau\Reads::storyViewersCount($ch1->id, $series->id));
 
-        // Second unique reader viewing Chapter 1 increments to 2
+        // Second unique reader clicks "Start reading" (only opens Chapter 1, does not read Chapter 2) -> total becomes 2
         $this->actingAs($reader2, 'maanuser')->get('/read/' . $m1->slug)->assertOk();
-        $this->assertSame(2, (int) News::whereKey($ch1->id)->value('viewers'));
+        $this->assertSame(2, \App\Nahau\Reads::storyViewersCount($ch1->id, $series->id));
 
-        // Reader1 views Chapter 2 -> final chapter shows Previous chapter + Completed button
-        $r2 = $this->actingAs($reader1, 'maanuser')->get('/read/' . $m2->slug);
+        // Reader1 opens Chapter 2 (even from another environment/UA) -> NOT double-counted! Story total stays 2
+        // and Chapter 2 displays the exact same unified story total (2)
+        $r2 = $this->actingAs($reader1, 'maanuser')
+            ->withHeader('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)')
+            ->get('/read/' . $m2->slug);
         $r2->assertOk();
         $r2->assertSee('Previous chapter');
         $r2->assertSee('Completed this story');
-        $this->assertSame(1, (int) News::whereKey($ch2->id)->value('viewers'));
+        $this->assertSame(2, \App\Nahau\Reads::storyViewersCount($ch2->id, $series->id));
+        $r2->assertSee('<span>2</span>', false);
 
-        // Combined viewers on story summary page = 2 + 1 = 3 (no star stat)
+        // Unified story viewers on story summary page = 2 (no star stat)
         $summaryAfter = $this->get('/african-heroes/' . $m1->slug);
         $summaryAfter->assertOk();
-        $summaryAfter->assertSee('3');
+        $summaryAfter->assertSee('<span>2</span>', false);
         $summaryAfter->assertDontSee('nb-stat-star');
     }
 
@@ -350,11 +354,14 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
         $this->get('/profile/' . $author->slug)->assertOk()->assertSee('Bakili Mtili');
         $this->get('/authors/' . $author->slug)->assertStatus(301)->assertRedirect($expectedProfileUrl);
 
-        // 3. Homepage renders NEW corner ribbon, premium featured description, exact flags, iOS apple-touch-icon, and black spinner on Google button
+        // 3. Homepage renders NEW corner ribbon, top-aligned tall New Release, pure-white AI icon, exact flags, iOS apple-touch-icon, and black spinner on Google button
         $home = $this->get('/');
         $home->assertOk();
         $home->assertSee('frontend/img/nahau/new-ribbon.png', false);
         $home->assertSee('nx-featured-desc', false);
+        $home->assertSee('min-height: 410px !important', false);
+        $home->assertSee('align-items: start !important', false);
+        $home->assertSee('fill:none !important;stroke:#ffffff !important', false);
         $home->assertSee('nahau-google nahau-d-item nx-light', false);
         $home->assertSee('nahau-g-black-spin', false);
         $home->assertSee('apple-touch-icon-180.png', false);

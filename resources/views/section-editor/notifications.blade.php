@@ -12,9 +12,9 @@
     </div>
     <div class="sp"></div>
     @if($totalUnread > 0)
-        <form method="post" action="{{ route('sectioneditor.notifications.clearAll') }}" onsubmit="return confirm('Mark all chapter notifications as reviewed and clear them?')">
+        <form method="post" action="{{ route('sectioneditor.notifications.clearAll') }}" id="seClearAllForm">
             @csrf
-            <button type="submit" class="btn sec" data-busy>{!! Icons::svg('check', 'sm') !!}Clear All ({{ $totalUnread }})</button>
+            <button type="button" id="seClearAllBtn" class="btn sec">{!! Icons::svg('check', 'sm') !!}Clear All ({{ $totalUnread }})</button>
         </form>
     @endif
     <a class="btn" href="{{ route('sectioneditor.newchapters.edit') }}">{!! Icons::svg('book', 'sm') !!}New Story Chapters</a>
@@ -313,6 +313,30 @@
             btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
         });
     });
+    var clearAllBtn = document.getElementById('seClearAllBtn');
+    var clearAllForm = document.getElementById('seClearAllForm');
+    if (clearAllBtn && clearAllForm) {
+        clearAllBtn.addEventListener('click', function () {
+            if (typeof window.Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Clear all notifications?',
+                    text: 'All unread chapter notifications will be marked as reviewed and cleared.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Clear All',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#6B7280',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then(function (res) {
+                    if (res.isConfirmed) clearAllForm.submit();
+                });
+            } else {
+                clearAllForm.submit();
+            }
+        });
+    }
 })();
 </script>
 @endpush

@@ -2,11 +2,19 @@
 
 namespace App\Nahau;
 
+use App\Models\Maanuser;
+use App\Models\NahauStoryMeta;
 use App\Models\News;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** Anonymous per-day story reads and unique viewer tracking (no raw IP stored, bots skipped). */
+/**
+ * Story-level unique viewer tracking (cross-chapter & cross-environment deduplication).
+ * A reader is counted ONCE per story as soon as they start reading (even if they do not
+ * finish every chapter), and the unified story viewer total is displayed consistently
+ * across the story card, story summary page, and every chapter of the story.
+ */
 class Reads
 {
     public static function record(int $newsId, ?string $lang): void
@@ -14,6 +22,74 @@ class Reads
         static::recordUniqueView($newsId, $lang);
     }
 
+    /**
+     * Resolve all chapter news IDs belonging to the same story/series.
+     *
+     * @return array<int>
+     */
+    public static function storyChapterIds(int $newsId, ?int $seriesId = null): array
+    {
+        if ($seriesId === null && Schema::hasTable('nahau_story_meta')) {
+            $seriesId = NahauStoryMeta::where('news_id', $newsId)->value('series_id');
+            $seriesId = $seriesId ? (int) $seriesId : null;
+        }
+
+        if ($seriesId && Schema::hasTable('nahau_story_meta')) {
+            $ids = NahauStoryMeta::where('series_id', $seriesId)
+                ->pluck('news_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+            if (! in_array($newsId, $ids, true) && $newsId > 0) {
+                $ids[] = $newsId;
+            }
+
+            return $ids ?: [$newsId];
+        }
+
+        return [$newsId];
+    }
+
+    /**
+     * Unified unique viewer count for the entire story (deduplicated across chapters).
+     */
+    public static function storyViewersCount(int $newsId, ?int $seriesId = null): int
+    {
+        $storyIds = static::storyChapterIds($newsId, $seriesId);
+        $sumNewsViewers = (int) News::whereIn('id', $storyIds)->sum('viewers');
+
+        if (! Schema::hasTable('nahau_reads')) {
+            return $sumNewsViewers;
+        }
+
+        $rawReads = (int) DB::table('nahau_reads')->whereIn('news_id', $storyIds)->count();
+        if ($rawReads === 0) {
+            return $sumNewsViewers;
+        }
+
+        $hasViewerUserCol = Schema::hasColumn('nahau_reads', 'viewer_user_id');
+        $distinctExpr = $hasViewerUserCol
+            ? "COUNT(DISTINCT COALESCE(CONCAT('m:', maanuser_id), CONCAT('u:', viewer_user_id), CONCAT('v:', visitor)))"
+            : "COUNT(DISTINCT COALESCE(CONCAT('m:', maanuser_id), CONCAT('v:', visitor)))";
+
+        $distinctReads = (int) DB::table('nahau_reads')
+            ->whereIn('news_id', $storyIds)
+            ->selectRaw("{$distinctExpr} as cnt")
+            ->value('cnt');
+
+        // Subtract any historical per-chapter duplicates so the total reflects unique story viewers
+        $duplicates = max(0, $rawReads - $distinctReads);
+
+        return max($distinctReads, $sumNewsViewers - $duplicates);
+    }
+
+    /**
+     * Record a unique story visit when a reader clicks "Start reading" / enters any chapter.
+     * Deduplicated across ALL chapters of the story and across environments (web/mobile/PWA)
+     * by authenticated account (including matching email across reader/staff guards) or visitor hash.
+     */
     public static function recordUniqueView(int $newsId, ?string $lang = null): bool
     {
         try {
@@ -25,35 +101,63 @@ class Reads
                 return false;
             }
 
+            $seriesId = Schema::hasTable('nahau_story_meta')
+                ? NahauStoryMeta::where('news_id', $newsId)->value('series_id')
+                : null;
+            $seriesId = $seriesId ? (int) $seriesId : null;
+            $storyIds = static::storyChapterIds($newsId, $seriesId);
+            $storyScopeKey = $seriesId ? ('s_' . $seriesId) : ('n_' . $newsId);
+
             $visitor = substr(hash('sha256', config('app.key').'|'.$r->ip().'|'.$r->userAgent()), 0, 32);
-            $maanuserId = auth('maanuser')->id();
-            $staffUserId = (! $maanuserId && auth('web')->check()) ? auth('web')->id() : null;
+            $maanuser = auth('maanuser')->user();
+            $staffUser = (! $maanuser && auth('web')->check()) ? auth('web')->user() : null;
+            $maanuserId = $maanuser ? (int) $maanuser->id : null;
+            $staffUserId = $staffUser ? (int) $staffUser->id : null;
             $hasViewerUserCol = Schema::hasColumn('nahau_reads', 'viewer_user_id');
 
-            $sessionKey = $maanuserId
-                ? ('nh_viewed_' . $newsId . '_m_' . $maanuserId)
-                : ($staffUserId ? ('nh_viewed_' . $newsId . '_s_' . $staffUserId) : ('nh_viewed_' . $newsId . '_g'));
+            // Cross-guard email link so the same person is never counted twice if switching accounts/environments
+            $linkedStaffId = null;
+            $linkedReaderId = null;
+            if ($maanuser && ! empty($maanuser->email) && $hasViewerUserCol) {
+                $linkedStaffId = User::whereRaw('LOWER(email) = ?', [strtolower((string) $maanuser->email)])->value('id');
+                $linkedStaffId = $linkedStaffId ? (int) $linkedStaffId : null;
+            } elseif ($staffUser && ! empty($staffUser->email)) {
+                $linkedReaderId = Maanuser::whereRaw('LOWER(email) = ?', [strtolower((string) $staffUser->email)])->value('id');
+                $linkedReaderId = $linkedReaderId ? (int) $linkedReaderId : null;
+            }
 
-            // Check if already viewed in current session by this identity
+            $sessionKey = $maanuserId
+                ? ('nh_story_viewed_' . $storyScopeKey . '_m_' . $maanuserId)
+                : ($staffUserId ? ('nh_story_viewed_' . $storyScopeKey . '_s_' . $staffUserId) : ('nh_story_viewed_' . $storyScopeKey . '_g'));
+
             if (session()->has($sessionKey)) {
                 return false;
             }
 
-            // Check if this exact authenticated user (or anonymous visitor) has already viewed this chapter
-            $existsQuery = DB::table('nahau_reads')->where('news_id', $newsId);
+            // Check if this exact user (or anonymous visitor) has already visited ANY chapter of this story
+            $existsQuery = DB::table('nahau_reads')->whereIn('news_id', $storyIds);
             if ($maanuserId) {
-                $alreadyViewed = $existsQuery->where(function ($w) use ($maanuserId, $visitor) {
-                    $w->where('maanuser_id', $maanuserId)
-                        ->orWhere(function ($anon) use ($visitor) {
-                            $anon->where('visitor', $visitor)->whereNull('maanuser_id');
-                        });
+                $alreadyViewed = $existsQuery->where(function ($w) use ($maanuserId, $linkedStaffId, $hasViewerUserCol, $visitor) {
+                    $w->where('maanuser_id', $maanuserId);
+                    if ($hasViewerUserCol && $linkedStaffId) {
+                        $w->orWhere('viewer_user_id', $linkedStaffId);
+                    }
+                    $w->orWhere(function ($anon) use ($visitor, $hasViewerUserCol) {
+                        $anon->where('visitor', $visitor)->whereNull('maanuser_id');
+                        if ($hasViewerUserCol) {
+                            $anon->whereNull('viewer_user_id');
+                        }
+                    });
                 })->exists();
             } elseif ($staffUserId && $hasViewerUserCol) {
-                $alreadyViewed = $existsQuery->where(function ($w) use ($staffUserId, $visitor) {
-                    $w->where('viewer_user_id', $staffUserId)
-                        ->orWhere(function ($anon) use ($visitor) {
-                            $anon->where('visitor', $visitor)->whereNull('viewer_user_id')->whereNull('maanuser_id');
-                        });
+                $alreadyViewed = $existsQuery->where(function ($w) use ($staffUserId, $linkedReaderId, $visitor) {
+                    $w->where('viewer_user_id', $staffUserId);
+                    if ($linkedReaderId) {
+                        $w->orWhere('maanuser_id', $linkedReaderId);
+                    }
+                    $w->orWhere(function ($anon) use ($visitor) {
+                        $anon->where('visitor', $visitor)->whereNull('viewer_user_id')->whereNull('maanuser_id');
+                    });
                 })->exists();
             } else {
                 $alreadyViewed = $existsQuery->where('visitor', $visitor)->exists();
@@ -62,16 +166,16 @@ class Reads
             session()->put($sessionKey, true);
 
             if ($alreadyViewed) {
-                // Attach authenticated user ID onto an earlier anonymous view row if missing
+                // Attach authenticated user ID onto an earlier anonymous story view row if missing
                 if ($maanuserId) {
                     DB::table('nahau_reads')
-                        ->where('news_id', $newsId)
+                        ->whereIn('news_id', $storyIds)
                         ->where('visitor', $visitor)
                         ->whereNull('maanuser_id')
                         ->update(['maanuser_id' => $maanuserId]);
                 } elseif ($staffUserId && $hasViewerUserCol) {
                     DB::table('nahau_reads')
-                        ->where('news_id', $newsId)
+                        ->whereIn('news_id', $storyIds)
                         ->where('visitor', $visitor)
                         ->whereNull('viewer_user_id')
                         ->update(['viewer_user_id' => $staffUserId]);
@@ -80,7 +184,7 @@ class Reads
                 return false;
             }
 
-            // Genuinely unique new viewer: increment viewers count
+            // Genuinely unique new story viewer: increment viewers count ONCE for the story
             News::where('id', $newsId)->increment('viewers');
 
             $country = strtoupper((string) ($r->header('CF-IPCountry') ?: $r->header('CloudFront-Viewer-Country') ?: ''));
@@ -109,4 +213,3 @@ class Reads
         }
     }
 }
-

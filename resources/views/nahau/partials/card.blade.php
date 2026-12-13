@@ -22,7 +22,7 @@
         $stats = \App\Nahau\Engage::bookStats($chapterIds);
         $ratingCount = (int) ($stats['count'] ?? 0);
         $avgStars = $ratingCount > 0 ? (int) round($stats['avg'] ?? 0) : 0;
-        $viewersCount = $s->series_id ? (int) \App\Models\News::whereIn('id', $chapterIds)->sum('viewers') : (int) ($s->viewers ?? 0);
+        $viewersCount = \App\Nahau\Reads::storyViewersCount((int) $s->id, $s->series_id ? (int) $s->series_id : null);
 
         // Fetch up to 3 real authenticated users who actually VIEWED this story (from nahau_reads, no fake fallbacks)
         $hasViewerUserCol = \Illuminate\Support\Facades\Schema::hasColumn('nahau_reads', 'viewer_user_id');

@@ -99,8 +99,8 @@
     <a class="ib lang" href="{{ route('admin.lang', $lg === 'en' ? 'sw' : 'en') }}" aria-label="Badilisha lugha" title="{{ $lg === 'en' ? 'Kiswahili' : 'English' }}">{!! Icons::svg('globe') !!}<b>{{ strtoupper($lg) }}</b></a>
     <div class="dwrap"><button class="ib" data-dd="ddN" aria-label="Arifa" aria-haspopup="true">{!! Icons::svg('bell') !!}@if(count($notes))<span class="dot"></span>@endif</button>
       <div class="dd dd-n" id="ddN" role="menu">
-        <div class="dd-h"><b>Arifa</b></div>
-        <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av">{{ strtoupper(mb_substr($n[0], 0, 1)) }}</span><div><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
+        <div class="dd-h"><b>Arifa</b>@if(count($notes))<span class="dd-cnt">{{ count($notes) }}</span>@endif</div>
+        <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av" aria-hidden="true">{{ strtoupper(mb_substr($n[0], 0, 1)) }}</span><div class="nrow-body"><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
         @if(Panel::isTranslator($u))
           <div class="dd-f"><a href="{{ route('translator.notifications.index') }}">View all notifications</a></div>
         @elseif(Panel::isSectionEditor($u))

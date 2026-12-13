@@ -339,6 +339,15 @@ class SectionEditorDashboardTest extends TestCase
                 'chapter_ids' => array_slice($chapterIds, 0, 3),
             ])->assertRedirect(route('sectioneditor.newchapters.edit'));
 
+            // 3b. Live spotlight page uses SweetAlert2 confirm modal for "Remove from Homepage" (no native confirm())
+            //     and top-bar notification dropdown uses clean .nrow-body layout
+            $liveEditPage = $this->actingAs($se, 'web')->get(route('sectioneditor.newchapters.edit'));
+            $liveEditPage->assertOk()
+                ->assertSee('nscClearBtn', false)
+                ->assertSee('Swal.fire', false)
+                ->assertSee('nrow-body', false)
+                ->assertDontSee('return confirm(', false);
+
             // 4. Homepage for guest displays red "New story Chapters", black card spinner overlay, NEW badges & auth drawer gate (data-nsc-auth="0")
             auth('web')->logout();
             $home = $this->get('/');

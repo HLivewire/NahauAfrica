@@ -6,20 +6,20 @@
         <form class="nx-ai-form"><input type="text" maxlength="500" placeholder="{{ __('Type your question…') }}" aria-label="{{ __('Your question') }}" required><button type="submit" aria-label="{{ __('Send') }}">&#10148;</button></form>
     </div>
     <span class="nx-ai-tip" aria-hidden="true">{{ __('Ask about Nahau Africa') }}</span>
-    <button type="button" class="nx-ai-fab" aria-label="{{ __('Ask about Nahau Africa') }}" aria-expanded="false"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></button>
+    <button type="button" class="nx-ai-fab" aria-label="{{ __('Ask about Nahau Africa') }}" aria-expanded="false"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
 </div>
 <style>
-.nx-ai{position:fixed;right:22px;bottom:22px;z-index:1500;font-family:'Jost',sans-serif;display:flex;align-items:center;gap:14px}
-.nx-ai-tip{background:#fff;color:#1a1d29;font:700 16px 'Jost',sans-serif;padding:15px 24px;border-radius:999px;box-shadow:0 8px 26px rgba(0,0,0,.16);border:1px solid #e4e4e4;white-space:nowrap}
-.nx-ai-fab{position:relative;display:flex;align-items:center;justify-content:center;width:64px;height:64px;border:3px solid #fff;outline:0;border-radius:50%;background:#E0292B;color:#fff;cursor:pointer;box-shadow:0 8px 22px rgba(224,41,43,.4)}
-.nx-ai-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px rgba(224,41,43,.5)}
-.nx-ai-tip{cursor:pointer}
-.nx-ai-fab::before,.nx-ai-fab::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(224,41,43,.35);z-index:-1;animation:nxAiPulse 2.4s ease-out infinite}
-.nx-ai-fab::after{animation-delay:1.2s}
-@keyframes nxAiPulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.9);opacity:0}}
-@media (prefers-reduced-motion:reduce){.nx-ai-fab::before,.nx-ai-fab::after{animation:none;opacity:0}}
-.nx-ai-fab svg{width:30px !important;height:30px !important;display:block;flex:none}
-.nx-ai-fab:hover{background:#c71f21}
+.nx-ai{position:fixed;right:24px;bottom:24px;z-index:1500;font-family:'DM Sans','Jost',sans-serif;display:flex;align-items:center;gap:18px}
+.nx-ai-tip{background:#fff;color:#111827;font:700 15px/1 'DM Sans','Jost',sans-serif;padding:14px 22px;border-radius:999px;box-shadow:0 8px 26px rgba(15,23,42,.14);border:1px solid #E5E7EB;white-space:nowrap;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.nx-ai-tip:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(15,23,42,.18)}
+.nx-ai-fab{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:58px;padding:0;border:0 !important;outline:0;border-radius:50%;background:#DC2626 !important;color:#ffffff !important;cursor:pointer;box-shadow:0 0 0 7px rgba(220,38,38,.28),0 0 0 16px rgba(220,38,38,.11),0 8px 20px rgba(220,38,38,.32);transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
+.nx-ai-fab:hover{background:#C81E1E !important;transform:scale(1.04);box-shadow:0 0 0 8px rgba(220,38,38,.32),0 0 0 18px rgba(220,38,38,.13),0 10px 24px rgba(220,38,38,.38)}
+.nx-ai-fab:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 8px rgba(220,38,38,.45)}
+.nx-ai-fab::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:rgba(220,38,38,.26);z-index:-1;animation:nxAiPulse 2.6s ease-out infinite}
+@keyframes nxAiPulse{0%{transform:scale(1);opacity:.65}100%{transform:scale(1.55);opacity:0}}
+@media (prefers-reduced-motion:reduce){.nx-ai-fab::before{animation:none;opacity:0}}
+.nx-ai-fab svg{width:28px !important;height:28px !important;display:block !important;flex:none;fill:none !important;stroke:#ffffff !important;color:#ffffff !important}
+.nx-ai-fab svg path,.nx-ai-fab svg *{fill:none !important;stroke:#ffffff !important;stroke-width:2.2 !important}
 .nx-ai-panel{height:auto;position:absolute;right:0;bottom:82px;width:350px;max-width:calc(100vw - 32px);background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.25);overflow:hidden;display:flex;flex-direction:column}
 .nx-ai-panel[hidden]{display:none}
 .nx-ai-head{position:relative;background:#232427;color:#fff;padding:14px 44px 14px 16px}

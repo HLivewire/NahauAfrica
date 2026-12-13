@@ -137,10 +137,13 @@ class StoryController extends Controller
         abort_unless($story, 404);
 
         if (! $isAdminPreview) {
-            if (\App\Nahau\Reads::recordUniqueView($story->id, $story->language ?? null)) {
-                $story->viewers = (int) News::where('id', $story->id)->value('viewers');
-            }
+            \App\Nahau\Reads::recordUniqueView((int) $story->id, $story->language ?? null);
         }
+        $storyViewersCount = \App\Nahau\Reads::storyViewersCount(
+            (int) $story->id,
+            $story->series_id ? (int) $story->series_id : null
+        );
+        $story->viewers = $storyViewersCount;
 
         $author = $story->author_id ? NahauAuthor::find($story->author_id) : null;
         $series = $story->series_id ? NahauSeries::find($story->series_id) : null;

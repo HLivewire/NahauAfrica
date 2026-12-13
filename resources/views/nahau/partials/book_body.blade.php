@@ -23,8 +23,8 @@
     $authorSlug = $author?->slug ?? \Illuminate\Support\Str::slug($authorName);
     $authorAvatar = $author?->photo ? nimage($author->photo) : null;
 
-    // 2. Real Telemetry: Views & Stars
-    $viewersCount = $series && $chapters->isNotEmpty() ? (int) $chapters->sum('viewers') : (int) ($story->viewers ?? 0);
+    // 2. Real Telemetry: Unified Story-Level Unique Viewers & Stars
+    $viewersCount = \App\Nahau\Reads::storyViewersCount((int) $story->id, $series ? (int) $series->id : null);
     $displayViews = number_format($viewersCount);
 
     $favCount = $series && $chapters->isNotEmpty() 

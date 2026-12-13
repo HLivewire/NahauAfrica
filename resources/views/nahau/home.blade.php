@@ -87,7 +87,39 @@
     </div>
 </div>
 <style>
-.nx-featured-media-wrap { position: relative !important; display: block; overflow: visible !important; }
+.nx-featured--new {
+    align-items: start !important;
+    gap: 44px !important;
+}
+.nx-featured--new .nx-featured-media-wrap {
+    position: relative !important;
+    display: block;
+    overflow: visible !important;
+}
+.nx-featured--new .nx-media {
+    aspect-ratio: 6 / 5 !important;
+    min-height: 410px !important;
+    max-height: 540px !important;
+    border-radius: 14px !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    background: #F3F4F6 !important;
+}
+.nx-featured--new .nx-media img {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: center 18% !important;
+    display: block !important;
+}
+.nx-featured--new .nx-featured-copy {
+    align-self: start !important;
+    padding-top: 2px !important;
+}
+.nx-featured--new .nx-featured-eyebrow {
+    margin-top: 0 !important;
+}
 .nx-featured-media-wrap .nx-new-ribbon {
     position: absolute !important;
     top: -5px !important;
@@ -113,6 +145,18 @@
     color: #374151 !important;
     font-weight: 400 !important;
     margin: 0 0 18px !important;
+}
+@media (max-width: 860px) {
+    .nx-featured--new {
+        gap: 24px !important;
+    }
+    .nx-featured--new .nx-media {
+        min-height: 290px !important;
+        aspect-ratio: 4 / 3.3 !important;
+    }
+    .nx-featured--new .nx-featured-copy {
+        padding-top: 0 !important;
+    }
 }
 </style>
 @endif
@@ -292,7 +336,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
     gap: 44px;
-    align-items: center;
+    align-items: start;
 }
 .nx-nsc-eyebrow {
     margin: 0 0 10px !important;
@@ -337,6 +381,8 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    align-self: start;
+    padding-top: 26px;
 }
 .nx-nsc-card {
     position: relative !important;
@@ -455,6 +501,9 @@
     .nx-nsc-wrap {
         grid-template-columns: minmax(0, 1fr);
         gap: 26px;
+    }
+    .nx-nsc-right {
+        padding-top: 0;
     }
 }
 @media (max-width: 520px) {
