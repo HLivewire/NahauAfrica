@@ -60,10 +60,9 @@
 <div class="ph rise">
     <div>
         <h2>Hello, {{ $u->first_name ?: 'Translator' }}</h2>
-        <p>Overview of translated stories, untranslated stories, and active translation languages.</p>
+        <p>Live overview of translated stories, untranslated stories, and active translation languages.</p>
     </div>
     <div class="sp"></div>
-    <button type="button" class="btn sec" id="btnOpenAddLangTop">{!! Icons::svg('plus') !!}Add Language</button>
     <a class="btn" href="{{ route('translator.stories.index') }}">{!! Icons::svg('book') !!}All Stories</a>
 </div>
 
@@ -259,10 +258,8 @@
     function openModal() { if (modal) modal.classList.add('is-open'); if (nameIn) nameIn.focus(); }
     function closeModal() { if (modal) modal.classList.remove('is-open'); }
 
-    ['btnOpenAddLang', 'btnOpenAddLangTop'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('click', openModal);
-    });
+    const addLangBtn = document.getElementById('btnOpenAddLang');
+    if (addLangBtn) addLangBtn.addEventListener('click', openModal);
     ['trAddLangClose', 'trAddLangCancel'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('click', closeModal);

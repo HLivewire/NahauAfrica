@@ -208,16 +208,23 @@ class TranslatorAndContributorTest extends TestCase
             // Dashboard graph & table now track French (FR), 9-dot menu ddA removed, nav says Stories + Notifications!
             $dashHtml = $this->actingAs($translator)->get('/translator')->assertOk()->getContent();
             $this->assertStringContainsString('French (FR)', $dashHtml);
-            $this->assertStringContainsString('Add Language', $dashHtml);
+            $this->assertStringContainsString('id="btnOpenAddLang"', $dashHtml);
+            $this->assertStringNotContainsString('id="btnOpenAddLangTop"', $dashHtml);
             $this->assertStringNotContainsString('id="ddA"', $dashHtml);
             $this->assertStringNotContainsString('>My Stories<', $dashHtml);
             $this->assertStringContainsString('>Stories<', $dashHtml);
             $this->assertStringContainsString('>Notifications<', $dashHtml);
             $this->assertStringContainsString('min-width:0 !important', $dashHtml);
 
-            // Notifications lists newly published visible story, and clearing/viewing removes it!
+            // Notifications lists newly published visible story with exact release datetime & days elapsed, and clearing removes it!
+            $timing4 = \App\Http\Controllers\Translator\TranslatorController::formatReleaseTiming(now()->subDays(4));
+            $this->assertSame(4, $timing4['days_elapsed']);
+            $this->assertSame('4 days ago', $timing4['days_label']);
+
             $notifHtml = $this->actingAs($translator)->get('/translator/notifications')->assertOk()->getContent();
             $this->assertStringContainsString('River of Stars ' . $ts, $notifHtml);
+            $this->assertStringContainsString('Released ', $notifHtml);
+            $this->assertStringContainsString('Today', $notifHtml);
             $this->actingAs($translator)
                 ->postJson("/translator/notifications/{$chapter->id}/clear")
                 ->assertOk()

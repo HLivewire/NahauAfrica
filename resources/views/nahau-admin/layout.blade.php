@@ -29,7 +29,7 @@
             $notes[] = [
                 $kindLbl,
                 $al['title'] . ' (' . strtoupper($al['language']) . ')' . ($al['reason'] ? ' — ' . \Illuminate\Support\Str::limit($al['reason'], 55) : ''),
-                $al['date'] ? \Illuminate\Support\Carbon::parse($al['date'])->diffForHumans() : 'Just now',
+                trim(($al['days_label'] ?? '') . (!empty($al['exact_datetime']) ? ' · ' . $al['exact_datetime'] : '')) ?: 'Just now',
                 $al['studio_url'],
             ];
         }
@@ -37,7 +37,7 @@
             $notes[] = [
                 $tn['section_name'] . ' · New Story',
                 $tn['title'] . ' — ready for translation',
-                $tn['date'] ? \Illuminate\Support\Carbon::parse($tn['date'])->diffForHumans() : 'Published',
+                trim(($tn['days_label'] ?? '') . (!empty($tn['exact_datetime']) ? ' · ' . $tn['exact_datetime'] : '')) ?: 'Published',
                 route('translator.stories.show', ['news' => $tn['book_id'], 'from_notif' => 1]),
             ];
         }

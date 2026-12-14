@@ -77,8 +77,11 @@
                                 <span>Chapter {{ $it['chapter_no'] }}</span>
                                 <span>·</span>
                             @endif
-                            @if(!empty($it['date']))
-                                <span>{{ \Illuminate\Support\Carbon::parse($it['date'])->diffForHumans() }}</span>
+                            @if(!empty($it['exact_datetime']))
+                                <span><i class="far fa-clock" aria-hidden="true" style="margin-right:4px"></i>{{ $it['exact_datetime'] }}</span>
+                            @endif
+                            @if(!empty($it['days_label']))
+                                <span class="bdg wr" style="font-size:11px">{{ $it['days_label'] }}</span>
                             @endif
                         </div>
                     </div>
@@ -114,9 +117,12 @@
                             <span>by {{ $it['author_name'] }}</span>
                             <span>·</span>
                             <span>{{ $it['chapters_count'] }} {{ $it['chapters_count'] === 1 ? 'chapter' : 'chapters' }}</span>
-                            @if($it['date'])
+                            @if(!empty($it['exact_datetime']))
                                 <span>·</span>
-                                <span>{{ \Illuminate\Support\Carbon::parse($it['date'])->diffForHumans() }}</span>
+                                <span><i class="far fa-calendar-alt" aria-hidden="true" style="margin-right:4px"></i>Released {{ $it['exact_datetime'] }}</span>
+                            @endif
+                            @if(!empty($it['days_label']))
+                                <span class="bdg pr" style="font-size:11px">{{ $it['days_label'] }}</span>
                             @endif
                         </div>
                     </div>

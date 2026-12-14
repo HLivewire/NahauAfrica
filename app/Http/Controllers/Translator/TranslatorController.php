@@ -49,6 +49,9 @@ class TranslatorController extends Controller
             ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
             ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
             ->where('news.status', 1)
+            ->where(function ($w) {
+                $w->whereNull('m.visible')->orWhere('m.visible', 1);
+            })
             ->whereIn('c.slug', array_keys(self::SECTIONS))
             ->whereNull('m.translation_of')
             ->select(
@@ -57,14 +60,17 @@ class TranslatorController extends Controller
                 'news.summary',
                 'news.image',
                 'news.date',
+                'news.created_at',
                 'c.slug as section',
                 'm.slug as meta_slug',
                 'm.language as meta_language',
                 'm.series_id',
                 'm.chapter_no',
+                'm.published_at as meta_published_at',
                 'ser.title as series_title',
                 'ser.cover as series_cover',
                 'ser.language as series_language',
+                'ser.published_at as series_published_at',
                 'a.name as author_name'
             )
             ->orderByDesc('news.id')
@@ -77,11 +83,21 @@ class TranslatorController extends Controller
         $allChapterIds = $rows->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $translationsByChapter = Schema::hasTable('nahau_chapter_translations')
-            ? NahauChapterTranslation::whereIn('news_id', $allChapterIds)->get()->groupBy('news_id')
+            ? NahauChapterTranslation::whereIn('news_id', $allChapterIds)
+                ->where(function ($q) {
+                    $q->whereNull('admin_hidden')->orWhere('admin_hidden', false);
+                })
+                ->get()
+                ->groupBy('news_id')
             : collect();
 
         $audiosByChapter = Schema::hasTable('nahau_chapter_audios')
-            ? NahauChapterAudio::whereIn('news_id', $allChapterIds)->get()->groupBy('news_id')
+            ? NahauChapterAudio::whereIn('news_id', $allChapterIds)
+                ->where(function ($q) {
+                    $q->whereNull('admin_hidden')->orWhere('admin_hidden', false);
+                })
+                ->get()
+                ->groupBy('news_id')
             : collect();
 
         $legacyByOriginal = DB::table('nahau_story_meta as tm')
@@ -169,8 +185,11 @@ class TranslatorController extends Controller
                 $book['book_id'] = $book['chapters'][0]['id'];
             }
             $book['chapters_count'] = count($book['chapters']);
-            $book['published_langs'] = array_values(array_keys($book['published_langs']));
-            $book['draft_langs'] = array_values(array_diff(array_keys($book['draft_langs']), $book['published_langs']));
+            $book['published_langs'] = array_values(array_filter(
+                array_keys($book['published_langs']),
+                fn ($lc) => strtolower((string) $lc) !== $book['orig_lang']
+            ));
+            $book['draft_langs'] = array_values(array_diff(array_keys($book['draft_langs']), $book['published_langs'], [$book['orig_lang']]));
             $book['published_audio_langs'] = array_values(array_keys($book['published_audio_langs']));
             $book['draft_audio_langs'] = array_values(array_diff(array_keys($book['draft_audio_langs']), $book['published_audio_langs']));
             $book['has_translation'] = ! empty($book['published_langs']);
@@ -180,29 +199,41 @@ class TranslatorController extends Controller
         })->values();
     }
 
-    /** GET /translator — Translator Dashboard with live graphs & dynamic language management. */
+    /** GET /translator — Translator Dashboard with 100% live DB metrics, graphs & language management. */
     public function dashboard()
     {
         $u = auth()->user();
         $catalog = $this->storyCatalog();
         $langMap = NahauLanguage::allMap();
 
+        $liveChapterIds = $catalog->flatMap(fn ($b) => collect($b['chapters'])->pluck('id'))->map(fn ($id) => (int) $id)->unique()->values()->all();
+
         $totalStories = $catalog->count();
         $translatedStories = $catalog->where('has_translation', true)->count();
         $untranslatedStories = max(0, $totalStories - $translatedStories);
         $completionPct = $totalStories > 0 ? (int) round(($translatedStories / $totalStories) * 100) : 0;
 
-        $publishedTranslationsCount = Schema::hasTable('nahau_chapter_translations')
-            ? NahauChapterTranslation::where('status', 'published')->count()
+        $publishedTranslationsCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_translations'))
+            ? NahauChapterTranslation::whereIn('news_id', $liveChapterIds)
+                ->where('status', 'published')
+                ->where(fn ($q) => $q->whereNull('admin_hidden')->orWhere('admin_hidden', false))
+                ->count()
             : 0;
-        $draftTranslationsCount = Schema::hasTable('nahau_chapter_translations')
-            ? NahauChapterTranslation::where('status', 'draft')->count()
+        $draftTranslationsCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_translations'))
+            ? NahauChapterTranslation::whereIn('news_id', $liveChapterIds)
+                ->where('status', 'draft')
+                ->count()
             : 0;
-        $publishedAudiosCount = Schema::hasTable('nahau_chapter_audios')
-            ? NahauChapterAudio::where('status', 'published')->count()
+        $publishedAudiosCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_audios'))
+            ? NahauChapterAudio::whereIn('news_id', $liveChapterIds)
+                ->where('status', 'published')
+                ->where(fn ($q) => $q->whereNull('admin_hidden')->orWhere('admin_hidden', false))
+                ->count()
             : 0;
-        $draftAudiosCount = Schema::hasTable('nahau_chapter_audios')
-            ? NahauChapterAudio::where('status', 'draft')->count()
+        $draftAudiosCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_audios'))
+            ? NahauChapterAudio::whereIn('news_id', $liveChapterIds)
+                ->where('status', 'draft')
+                ->count()
             : 0;
 
         $sectionLabels = [];
@@ -217,22 +248,34 @@ class TranslatorController extends Controller
             $sectionUntranslated[] = $un;
         }
 
-        // Dynamic Language List & Graph Data (tracks Swahili, English, plus every translator-added language!)
+        // 100% Live Language List & Graph Data (Original + Translated + Awaiting == Total Live Stories)
         $languageRows = [];
         $langChartRows = [];
         foreach ($langMap as $code => $meta) {
             $origCount = $catalog->where('orig_lang', $code)->count();
-            $pubChapCount = Schema::hasTable('nahau_chapter_translations')
-                ? NahauChapterTranslation::where('language', $code)->where('status', 'published')->count()
+            $pubChapCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_translations'))
+                ? NahauChapterTranslation::whereIn('news_id', $liveChapterIds)
+                    ->where('language', $code)
+                    ->where('status', 'published')
+                    ->where(fn ($q) => $q->whereNull('admin_hidden')->orWhere('admin_hidden', false))
+                    ->count()
                 : 0;
-            $draftChapCount = Schema::hasTable('nahau_chapter_translations')
-                ? NahauChapterTranslation::where('language', $code)->where('status', 'draft')->count()
+            $draftChapCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_translations'))
+                ? NahauChapterTranslation::whereIn('news_id', $liveChapterIds)
+                    ->where('language', $code)
+                    ->where('status', 'draft')
+                    ->count()
                 : 0;
-            $audioCount = Schema::hasTable('nahau_chapter_audios')
-                ? NahauChapterAudio::where('language', $code)->where('status', 'published')->count()
+            $audioCount = (! empty($liveChapterIds) && Schema::hasTable('nahau_chapter_audios'))
+                ? NahauChapterAudio::whereIn('news_id', $liveChapterIds)
+                    ->where('language', $code)
+                    ->where('status', 'published')
+                    ->where(fn ($q) => $q->whereNull('admin_hidden')->orWhere('admin_hidden', false))
+                    ->count()
                 : 0;
-            $translatedBooksCount = $catalog->filter(fn ($b) => in_array($code, $b['published_langs'], true))->count();
+            $translatedBooksCount = $catalog->filter(fn ($b) => $b['orig_lang'] !== $code && in_array($code, $b['published_langs'], true))->count();
             $needsTranslationCount = $catalog->filter(fn ($b) => $b['orig_lang'] !== $code && ! in_array($code, $b['published_langs'], true))->count();
+            $availableInLang = $catalog->filter(fn ($b) => $b['orig_lang'] === $code || in_array($code, $b['published_langs'], true))->count();
 
             $languageRows[] = [
                 'code' => $code,
@@ -247,7 +290,7 @@ class TranslatorController extends Controller
                 'draft_chapters' => $draftChapCount,
                 'published_audios' => $audioCount,
             ];
-            $langChartRows[] = [$meta['name'] . ' (' . strtoupper($code) . ')', $origCount + $translatedBooksCount];
+            $langChartRows[] = [$meta['name'] . ' (' . strtoupper($code) . ')', $availableInLang];
         }
 
         $statusDonut = [
@@ -426,6 +469,53 @@ class TranslatorController extends Controller
     }
 
     /**
+     * Format exact release date/time + exact days elapsed label for translator notifications.
+     */
+    public static function formatReleaseTiming($timestamp): array
+    {
+        if (empty($timestamp)) {
+            return [
+                'exact_datetime' => 'Published',
+                'days_elapsed' => 0,
+                'days_label' => 'Today',
+                'relative' => 'Just now',
+            ];
+        }
+
+        try {
+            $dt = \Illuminate\Support\Carbon::parse($timestamp);
+        } catch (\Throwable $e) {
+            return [
+                'exact_datetime' => (string) $timestamp,
+                'days_elapsed' => 0,
+                'days_label' => 'Today',
+                'relative' => 'Recently',
+            ];
+        }
+
+        $now = now();
+        $days = (int) $dt->copy()->startOfDay()->diffInDays($now->copy()->startOfDay(), false);
+        if ($days <= 0) {
+            $hours = max(0, (int) $dt->diffInHours($now));
+            $mins = max(1, (int) $dt->diffInMinutes($now));
+            $daysLabel = $hours >= 1
+                ? ('Today · ' . $hours . ' ' . ($hours === 1 ? 'hr' : 'hrs') . ' ago')
+                : ('Today · ' . $mins . ' ' . ($mins === 1 ? 'min' : 'mins') . ' ago');
+        } elseif ($days === 1) {
+            $daysLabel = '1 day ago';
+        } else {
+            $daysLabel = $days . ' days ago';
+        }
+
+        return [
+            'exact_datetime' => $dt->format('M j, Y · H:i'),
+            'days_elapsed' => max(0, $days),
+            'days_label' => $daysLabel,
+            'relative' => $dt->diffForHumans(),
+        ];
+    }
+
+    /**
      * Newly published & visible stories (Fiction, Relationships, African Heroes)
      * that this translator has not yet viewed or cleared.
      */
@@ -458,13 +548,16 @@ class TranslatorController extends Controller
                 'news.image',
                 'news.date',
                 'news.created_at',
+                'news.updated_at',
                 'c.slug as section',
                 'm.language as meta_language',
                 'm.series_id',
                 'm.chapter_no',
+                'm.published_at as meta_published_at',
                 'ser.title as series_title',
                 'ser.cover as series_cover',
                 'ser.language as series_language',
+                'ser.published_at as series_published_at',
                 'a.name as author_name'
             )
             ->orderByDesc('news.id')
@@ -478,7 +571,10 @@ class TranslatorController extends Controller
         $books = [];
         foreach ($rows as $r) {
             $gKey = $r->series_id ? ('series:' . $r->series_id) : ('news:' . $r->id);
+            $releaseAt = $r->meta_published_at ?: ($r->series_published_at ?: ($r->created_at ?: ($r->updated_at ?: $r->date)));
+
             if (! isset($books[$gKey])) {
+                $timing = self::formatReleaseTiming($releaseAt);
                 $books[$gKey] = [
                     'book_id' => (int) $r->id,
                     'chapter_ids' => [],
@@ -488,9 +584,20 @@ class TranslatorController extends Controller
                     'author_name' => $r->author_name ?: 'Nahau Africa',
                     'cover' => $r->series_cover ? media_url($r->series_cover) : nimage($r),
                     'orig_lang' => strtolower((string) ($r->series_language ?: $r->meta_language ?: 'en')),
-                    'date' => $r->created_at ?: $r->date,
+                    'date' => $releaseAt,
+                    'exact_datetime' => $timing['exact_datetime'],
+                    'days_elapsed' => $timing['days_elapsed'],
+                    'days_label' => $timing['days_label'],
                     'chapters_count' => 0,
                 ];
+            } else {
+                if ($releaseAt && (! $books[$gKey]['date'] || strtotime((string) $releaseAt) > strtotime((string) $books[$gKey]['date']))) {
+                    $timing = self::formatReleaseTiming($releaseAt);
+                    $books[$gKey]['date'] = $releaseAt;
+                    $books[$gKey]['exact_datetime'] = $timing['exact_datetime'];
+                    $books[$gKey]['days_elapsed'] = $timing['days_elapsed'];
+                    $books[$gKey]['days_label'] = $timing['days_label'];
+                }
             }
             $books[$gKey]['chapter_ids'][] = (int) $r->id;
             $books[$gKey]['chapters_count']++;
@@ -571,6 +678,8 @@ class TranslatorController extends Controller
                 : null;
             $secKey = $row->section ?? 'fiction';
 
+            $timing = self::formatReleaseTiming($a->created_at);
+
             return [
                 'type' => 'admin_alert',
                 'alert_id' => (int) $a->id,
@@ -587,6 +696,9 @@ class TranslatorController extends Controller
                 'reason' => $a->reason,
                 'cover' => $cover,
                 'date' => $a->created_at,
+                'exact_datetime' => $timing['exact_datetime'],
+                'days_elapsed' => $timing['days_elapsed'],
+                'days_label' => $timing['days_label'],
                 'studio_url' => route('translator.stories.show', [
                     'news' => $bookId,
                     'chapter' => (int) $a->news_id,
