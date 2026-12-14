@@ -811,7 +811,7 @@ class SectionEditorController extends Controller
                 'section' => nsection($st->section, 'name', 'en'),
                 'section_slug' => (string) $st->section,
                 'author' => \App\Nahau\Stories::authorName($st),
-                'default_description' => trim(strip_tags((string) ($st->series_description ?: ($st->dek ?: ($st->summary ?: Str::limit(strip_tags((string) $st->description), 260)))))),
+                'default_description' => Str::words(trim(strip_tags((string) ($st->series_description ?: ($st->dek ?: ($st->summary ?: $st->description))))), 68, ''),
                 'story_url' => \App\Nahau\Stories::url($st),
                 'chapters' => $chapters,
             ];
@@ -910,7 +910,17 @@ class SectionEditorController extends Controller
         $d = $r->validate([
             'item_id' => 'nullable|string|max:64',
             'story_key' => 'required|string|max:40',
-            'description' => 'required|string|max:1200',
+            'description' => [
+                'required',
+                'string',
+                'max:1200',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $words = preg_split('/\s+/u', trim((string) $value), -1, PREG_SPLIT_NO_EMPTY);
+                    if (is_array($words) && count($words) > 68) {
+                        $fail('The Attractive Book Description must not exceed 68 words (currently ' . count($words) . ' words).');
+                    }
+                },
+            ],
             'chapter_ids' => 'required|array|min:1|max:3',
             'chapter_ids.*' => 'required|integer|distinct',
         ], [

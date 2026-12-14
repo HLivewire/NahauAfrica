@@ -324,12 +324,19 @@ class SectionEditorDashboardTest extends TestCase
                 ->assertDontSee('River Star Chapter 1')
                 ->assertSee('River Star Chapter 2');
 
-            // 2. Submitting >3 chapters is rejected
+            // 2. Submitting >3 chapters is rejected, and submitting >68 words in description is rejected
             $this->actingAs($se, 'web')->put(route('sectioneditor.newchapters.update'), [
                 'story_key' => 'series:' . $series->id,
                 'description' => 'Too many chapters test',
                 'chapter_ids' => $chapterIds, // 4 chapters
             ])->assertSessionHasErrors('chapter_ids');
+
+            $over68Words = implode(' ', array_fill(0, 69, 'story'));
+            $this->actingAs($se, 'web')->post(route('sectioneditor.newchapters.store'), [
+                'story_key' => 'series:' . $series->id,
+                'description' => $over68Words,
+                'chapter_ids' => [$chapterIds[0]],
+            ])->assertSessionHasErrors('description');
 
             // 3. Submitting 3 chapters at once with attractive persuasive copy succeeds
             $hook = 'A gripping journey across East Africa — open these three fresh chapters and feel every twist.';

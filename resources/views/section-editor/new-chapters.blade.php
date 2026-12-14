@@ -149,11 +149,15 @@
 
             <div class="fg" style="margin-top:14px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <label for="nscDesc">2. Attractive Book Description *</label>
-                    <button type="button" class="btn sm sec" id="nscUseDefaultDesc">Use story summary</button>
+                    <label for="nscDesc">2. Attractive Book Description * <span style="font-weight:600;color:var(--mut)">(Max 68 words)</span></label>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span class="bdg pr" id="nscWordBadge">0 / 68 words</span>
+                        <button type="button" class="btn sm sec" id="nscUseDefaultDesc">Use story summary</button>
+                    </div>
                 </div>
-                <textarea id="nscDesc" name="description" rows="4" maxlength="1200" required placeholder="Write an intriguing, persuasive hook about this story that convinces readers to click and read the new chapters...">{{ $initDesc }}</textarea>
-                <small>Appears right below the story title on the homepage to entice readers into opening a chapter.</small>
+                <textarea id="nscDesc" name="description" rows="4" maxlength="1200" required placeholder="Write an intriguing, persuasive hook (up to 68 words) that convinces readers to click and read the new chapters...">{{ $initDesc }}</textarea>
+                <small id="nscWordHint">Maximum <strong>68 words</strong>. Appears right below the story title on the homepage.</small>
+                <div class="err" id="nscWordErr" style="display:none"></div>
                 @error('description')<div class="err">{{ $message }}</div>@enderror
             </div>
 
@@ -507,6 +511,53 @@
     var initialSlots = @json($initChapterIds).map(Number);
 
     var descEl = document.getElementById('nscDesc');
+    var wordBadge = document.getElementById('nscWordBadge');
+    var wordErr = document.getElementById('nscWordErr');
+    var saveBtn = document.getElementById('nscSaveBtn');
+    var nscForm = document.getElementById('nscForm');
+    var MAX_WORDS = 68;
+
+    function countWords(txt) {
+        var cleaned = String(txt || '').trim();
+        return cleaned ? cleaned.split(/\s+/).length : 0;
+    }
+
+    function trimToMaxWords(txt, limit) {
+        var words = String(txt || '').trim().split(/\s+/).filter(Boolean);
+        if (words.length <= limit) return String(txt || '').trim();
+        return words.slice(0, limit).join(' ');
+    }
+
+    function updateWordCount() {
+        var wc = countWords(descEl ? descEl.value : '');
+        var over = wc > MAX_WORDS;
+        if (wordBadge) {
+            wordBadge.textContent = wc + ' / ' + MAX_WORDS + ' words';
+            wordBadge.className = over ? 'bdg er' : (wc > 0 ? 'bdg ok' : 'bdg pr');
+        }
+        if (wordErr) {
+            if (over) {
+                wordErr.textContent = 'Description is ' + wc + ' words — please shorten to ' + MAX_WORDS + ' words or fewer before submitting.';
+                wordErr.style.display = 'block';
+            } else {
+                wordErr.textContent = '';
+                wordErr.style.display = 'none';
+            }
+        }
+        if (descEl) descEl.classList.toggle('bad', over);
+        if (saveBtn) saveBtn.disabled = over;
+        return !over;
+    }
+
+    if (nscForm) {
+        nscForm.addEventListener('submit', function (e) {
+            if (!updateWordCount()) {
+                e.preventDefault();
+                if (descEl) descEl.focus();
+            }
+        });
+    }
+
     var slotsEl = document.getElementById('nscChapterSlots');
     var addBtn = document.getElementById('nscAddSlotBtn');
     var countEl = document.getElementById('nscCountBadge');
@@ -656,12 +707,14 @@
     sel.addEventListener('change', function () {
         var st = currentStory();
         if (st) {
-            descEl.value = (st.key === savedKey && savedDesc) ? savedDesc : (st.default_description || '');
+            var nextDesc = (st.key === savedKey && savedDesc) ? savedDesc : (st.default_description || '');
+            descEl.value = trimToMaxWords(nextDesc, MAX_WORDS);
             slotValues = [''];
         } else {
             descEl.value = '';
             slotValues = [''];
         }
+        updateWordCount();
         renderSlots();
     });
 
@@ -676,18 +729,23 @@
         });
     }
 
-    descEl.addEventListener('input', syncPreview);
+    descEl.addEventListener('input', function () {
+        updateWordCount();
+        syncPreview();
+    });
 
     if (defBtn) {
         defBtn.addEventListener('click', function () {
             var st = currentStory();
             if (st) {
-                descEl.value = st.default_description || '';
+                descEl.value = trimToMaxWords(st.default_description || '', MAX_WORDS);
+                updateWordCount();
                 syncPreview();
             }
         });
     }
 
+    updateWordCount();
     renderSlots();
 })();
 </script>

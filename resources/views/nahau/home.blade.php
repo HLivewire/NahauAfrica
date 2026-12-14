@@ -390,9 +390,11 @@
 .nx-nsc-viewport {
     overflow: hidden;
     width: 100%;
+    transition: height .35s ease;
 }
 .nx-nsc-track {
     display: flex;
+    align-items: flex-start;
     width: 100%;
     transition: transform .62s cubic-bezier(.22, .8, .24, 1);
     will-change: transform;
@@ -411,9 +413,15 @@
 .nx-nsc-dots {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 10px;
-    margin-top: 28px;
+    margin-top: 14px;
+}
+@media (max-width: 860px) {
+    .nx-nsc-dots {
+        justify-content: center;
+        margin-top: 16px;
+    }
 }
 .nx-nsc-dot-btn {
     width: 9px;
@@ -665,18 +673,27 @@
     window.addEventListener('pageshow', clearNscLoading);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
-    // 2. Autoplay Carousel with Pagination Dots (NO arrows, does NOT pause on hover, continuous loop)
+    // 2. Autoplay Carousel with Pagination Dots (NO arrows, pauses ONLY when hovering description, continuous loop)
     var root = document.querySelector('[data-nsc-carousel]');
     if (!root) return;
+    var viewport = root.querySelector('.nx-nsc-viewport');
     var track = root.querySelector('[data-nsc-track]');
     var slides = Array.prototype.slice.call(root.querySelectorAll('[data-nsc-slide]'));
     var dots = Array.prototype.slice.call(root.querySelectorAll('[data-nsc-dot]'));
+    var descEls = Array.prototype.slice.call(root.querySelectorAll('.nx-nsc-desc'));
     var total = slides.length;
     if (!track || total <= 1) return;
 
     var delayMs = Math.max(2000, parseInt(root.getAttribute('data-autoplay-ms') || '4500', 10) || 4500);
     var current = 0;
     var timerId = null;
+    var isDescHovered = false;
+
+    function syncHeight() {
+        if (!viewport || !slides[current]) return;
+        var h = slides[current].offsetHeight;
+        if (h > 0) viewport.style.height = h + 'px';
+    }
 
     function goTo(index) {
         current = ((index % total) + total) % total;
@@ -699,6 +716,7 @@
             dot.classList.toggle('is-active', active);
             dot.setAttribute('aria-selected', active ? 'true' : 'false');
         });
+        syncHeight();
     }
 
     function stopAutoplay() {
@@ -710,10 +728,24 @@
 
     function startAutoplay() {
         stopAutoplay();
+        if (isDescHovered) return;
         timerId = setInterval(function () {
-            goTo(current + 1);
+            if (!isDescHovered) goTo(current + 1);
         }, delayMs);
     }
+
+    var onDescEnter = function () {
+        isDescHovered = true;
+        stopAutoplay();
+    };
+    var onDescLeave = function () {
+        isDescHovered = false;
+        startAutoplay();
+    };
+    descEls.forEach(function (el) {
+        el.addEventListener('mouseenter', onDescEnter);
+        el.addEventListener('mouseleave', onDescLeave);
+    });
 
     var dotHandlers = [];
     dots.forEach(function (dot, idx) {
@@ -725,9 +757,16 @@
         dotHandlers.push({ el: dot, fn: fn });
     });
 
+    window.addEventListener('resize', syncHeight);
+
     function cleanup() {
         stopAutoplay();
+        descEls.forEach(function (el) {
+            el.removeEventListener('mouseenter', onDescEnter);
+            el.removeEventListener('mouseleave', onDescLeave);
+        });
         dotHandlers.forEach(function (h) { h.el.removeEventListener('click', h.fn); });
+        window.removeEventListener('resize', syncHeight);
         window.removeEventListener('pageshow', clearNscLoading);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('pagehide', cleanup);
