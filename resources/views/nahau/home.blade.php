@@ -413,15 +413,9 @@
 .nx-nsc-dots {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 10px;
     margin-top: 14px;
-}
-@media (max-width: 860px) {
-    .nx-nsc-dots {
-        justify-content: center;
-        margin-top: 16px;
-    }
 }
 .nx-nsc-dot-btn {
     width: 9px;
