@@ -1,17 +1,22 @@
+@php
+    $readerOg = \App\Nahau\Seo::forStory($story, $series ?? null, null, url()->current(), true);
+@endphp
 <!doctype html>
 <html lang="{{ $story->language === 'sw' ? 'sw' : 'en' }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $story->title }} — {{ __('Reading') }} — Nahau Africa</title>
-    <meta name="robots" content="noindex">
-    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ $readerOg['title'] }} — {{ __('Reading') }} — Nahau Africa</title>
+    <meta name="robots" content="noindex,follow">
+    @include('nahau.partials.og_meta', ['og' => $readerOg])
+    <link rel="manifest" href="{{ asset('manifest.json') }}?v=7" crossorigin="use-credentials">
     <meta name="theme-color" content="#ffffff">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Nahau Africa">
-    <link rel="apple-touch-icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}">
-    <link rel="icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('frontend/img/pwa/apple-touch-icon-180.png') }}?v=7">
+    <link rel="icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=7">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">

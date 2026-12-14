@@ -102,10 +102,13 @@ class PageController extends Controller
         $hasMoreLatest = $latestTotal > $latest->count();
         $latestPageSize = self::LATEST_PAGE_SIZE;
 
-        // "New Story Chapters" homepage spotlight curated manually by Section Editor (NEVER auto-added)
-        $newChaptersSpotlight = null;
-        $nscSaved = \App\Nahau\SiteContent::newStoryChapters();
-        if (! empty($nscSaved['chapter_ids'])) {
+        // "New Story Chapters" homepage spotlights (up to 3 slides, manually curated by Section Editor — NEVER auto-added)
+        $newChaptersSlides = [];
+        $nscSavedList = \App\Nahau\SiteContent::newStoryChaptersList();
+        foreach ($nscSavedList as $nscSaved) {
+            if (empty($nscSaved['chapter_ids'])) {
+                continue;
+            }
             $pickedRows = Stories::query(true)
                 ->whereIn('news.id', $nscSaved['chapter_ids'])
                 ->get()
@@ -118,7 +121,8 @@ class PageController extends Controller
 
             if ($orderedChapters->isNotEmpty()) {
                 $anchor = $orderedChapters->first();
-                $newChaptersSpotlight = [
+                $newChaptersSlides[] = [
+                    'id' => $nscSaved['id'],
                     'title' => Stories::title($anchor),
                     'story_url' => Stories::url($anchor),
                     'section' => nsection($anchor->section, 'name'),
@@ -129,7 +133,14 @@ class PageController extends Controller
                     'chapters' => $orderedChapters,
                 ];
             }
+            if (count($newChaptersSlides) >= 3) {
+                break;
+            }
         }
+        $newChaptersSpotlight = $newChaptersSlides[0] ?? null;
+
+        // "Explore our sections" cards (editable & show/hide controlled by Section Editor)
+        $exploreSections = \App\Nahau\SiteContent::exploreSections();
 
         $series = null;
         $chapters = collect();
@@ -160,7 +171,7 @@ class PageController extends Controller
             }
         }
 
-        return view('nahau.home', compact('featured', 'latest', 'latestTotal', 'hasMoreLatest', 'latestPageSize', 'series', 'chapters', 'newChaptersSpotlight', 'voices', 'slides'));
+        return view('nahau.home', compact('featured', 'latest', 'latestTotal', 'hasMoreLatest', 'latestPageSize', 'series', 'chapters', 'newChaptersSpotlight', 'newChaptersSlides', 'exploreSections', 'voices', 'slides'));
     }
 
     /**

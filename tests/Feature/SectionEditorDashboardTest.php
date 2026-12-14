@@ -348,7 +348,7 @@ class SectionEditorDashboardTest extends TestCase
                 ->assertSee('nrow-body', false)
                 ->assertDontSee('return confirm(', false);
 
-            // 4. Homepage for guest displays red "New story Chapters", black card spinner overlay, NEW badges & auth drawer gate (data-nsc-auth="0")
+            // 4. Homepage with 1 spotlight shows NO pagination dots (single-slide graceful mode), black card spinner overlay & auth drawer gate
             auth('web')->logout();
             $home = $this->get('/');
             $home->assertOk()
@@ -361,16 +361,66 @@ class SectionEditorDashboardTest extends TestCase
                 ->assertSee('nx-nsc-badge-new', false)
                 ->assertSee('nx-nsc-spin-overlay', false)
                 ->assertSee('data-nsc-auth="0"', false)
+                ->assertDontSee('data-nsc-dot=', false)
                 ->assertDontSee('River Star Chapter 4');
 
-            // 4b. Homepage for Section Editor sets data-nsc-auth="1" and hides Profile link in header dropdown (only for Section Editor)
+            // 4b. Add 2nd & 3rd spotlight slides -> carousel renders with 3 clickable pagination dots & 4th is rejected!
+            $this->actingAs($se, 'web')->post(route('sectioneditor.newchapters.store'), [
+                'story_key' => 'series:' . $series->id,
+                'description' => 'Slide 2 persuasive hook',
+                'chapter_ids' => [$chapterIds[1]],
+            ])->assertRedirect(route('sectioneditor.newchapters.edit'));
+
+            $this->actingAs($se, 'web')->post(route('sectioneditor.newchapters.store'), [
+                'story_key' => 'series:' . $series->id,
+                'description' => 'Slide 3 persuasive hook',
+                'chapter_ids' => [$chapterIds[2]],
+            ])->assertRedirect(route('sectioneditor.newchapters.edit'));
+
+            // 4th spotlight MUST be rejected (max 3!)
+            $this->actingAs($se, 'web')->post(route('sectioneditor.newchapters.store'), [
+                'story_key' => 'series:' . $series->id,
+                'description' => 'Slide 4 should fail',
+                'chapter_ids' => [$chapterIds[3]],
+            ])->assertSessionHasErrors('story_key');
+
+            // Homepage now renders autoplay carousel with 3 pagination dots (no arrows)
+            auth('web')->logout();
+            $home3 = $this->get('/');
+            $home3->assertOk()
+                ->assertSee('data-nsc-carousel', false)
+                ->assertSee('data-autoplay-ms="4500"', false)
+                ->assertSee('data-nsc-dot="0"', false)
+                ->assertSee('data-nsc-dot="1"', false)
+                ->assertSee('data-nsc-dot="2"', false)
+                ->assertDontSee('data-nsc-dot="3"', false)
+                ->assertSee('Slide 2 persuasive hook')
+                ->assertSee('Slide 3 persuasive hook');
+
+            // 4c. Edit 2nd spotlight in place and delete 3rd spotlight individually
+            $savedList = SiteContent::newStoryChaptersList();
+            $this->assertCount(3, $savedList);
+            $this->actingAs($se, 'web')->put(route('sectioneditor.newchapters.update'), [
+                'item_id' => $savedList[1]['id'],
+                'story_key' => 'series:' . $series->id,
+                'description' => 'Slide 2 EDITED hook',
+                'chapter_ids' => [$chapterIds[1]],
+            ])->assertRedirect(route('sectioneditor.newchapters.edit'));
+
+            $this->actingAs($se, 'web')->delete(route('sectioneditor.newchapters.destroy', $savedList[2]['id']))
+                ->assertRedirect(route('sectioneditor.newchapters.edit'));
+            $this->assertCount(2, SiteContent::newStoryChaptersList());
+
+            // 4d. Homepage for Section Editor sets data-nsc-auth="1" and hides Profile link in header dropdown (only for Section Editor)
             $seHome = $this->actingAs($se, 'web')->get('/');
             $seHome->assertOk()
+                ->assertSee('Slide 2 EDITED hook')
+                ->assertDontSee('Slide 3 persuasive hook')
                 ->assertSee('data-nsc-auth="1"', false)
                 ->assertSee('nh-rd-icon--dashboard', false)
                 ->assertDontSee('fa-user-circle', false);
 
-            // 5. Removing spotlight clears it from homepage cleanly (never auto-added back)
+            // 5. Removing all spotlights clears section from homepage cleanly (never auto-added back)
             $this->actingAs($se, 'web')->delete(route('sectioneditor.newchapters.clear'))
                 ->assertRedirect(route('sectioneditor.newchapters.edit'));
             $this->get('/')->assertOk()->assertDontSee('id="new-story-chapters"', false);
@@ -386,6 +436,84 @@ class SectionEditorDashboardTest extends TestCase
                 NahauSiteSection::updateOrCreate(['key' => 'home_new_story_chapters'], ['data' => $origNsc->data, 'updated_by' => $origNsc->updated_by]);
             } else {
                 NahauSiteSection::where('key', 'home_new_story_chapters')->delete();
+            }
+            SiteContent::clearCache();
+            $se->roles()->detach();
+            $se->delete();
+        }
+    }
+
+    public function test_section_editor_can_edit_and_toggle_visibility_of_explore_our_sections(): void
+    {
+        $se = $this->makeSectionEditor();
+        $origExplore = NahauSiteSection::where('key', 'explore_sections')->first();
+
+        try {
+            $this->actingAs($se, 'web')->get(route('sectioneditor.explore.edit'))
+                ->assertOk()
+                ->assertSee('Explore Our Sections')
+                ->assertSee('Fiction Card')
+                ->assertSee('Relationships Card')
+                ->assertSee('Jobs Card')
+                ->assertSee('African Heroes Card');
+
+            // Update Fiction copy and hide Jobs card while keeping section visible
+            $this->actingAs($se, 'web')->put(route('sectioneditor.explore.update'), [
+                'heading' => 'Discover Our Curated Sections',
+                'visible' => 1,
+                'cards' => [
+                    'fiction' => [
+                        'title' => 'African Fiction',
+                        'tagline' => 'Fresh Worlds & Bold Voices',
+                        'intro' => 'Curated short stories and serials from East Africa and beyond.',
+                        'visible' => 1,
+                    ],
+                    'relationships' => [
+                        'title' => 'Relationships',
+                        'tagline' => 'The People Who Shape Our Lives',
+                        'intro' => 'Personal essays and real stories.',
+                        'visible' => 1,
+                    ],
+                    'jobs-careers' => [
+                        'title' => 'Jobs',
+                        'tagline' => 'Work & Progress',
+                        'intro' => 'Career journeys.',
+                        'visible' => 0,
+                    ],
+                    'african-heroes' => [
+                        'title' => 'African Heroes',
+                        'tagline' => 'Lives Worth Remembering',
+                        'intro' => 'Researched biographies.',
+                        'visible' => 1,
+                    ],
+                ],
+            ])->assertRedirect(route('sectioneditor.explore.edit'));
+
+            $home = $this->get('/');
+            $home->assertOk()
+                ->assertSee('Discover Our Curated Sections')
+                ->assertSee('African Fiction')
+                ->assertSee('Fresh Worlds &amp; Bold Voices', false)
+                ->assertDontSee('nx-paper-card--jobs-careers', false);
+
+            // Hide the entire Explore our sections block
+            $this->actingAs($se, 'web')->put(route('sectioneditor.explore.update'), [
+                'heading' => 'Discover Our Curated Sections',
+                'visible' => 0,
+                'cards' => [
+                    'fiction' => ['title' => 'Fiction', 'tagline' => 'T', 'intro' => 'I', 'visible' => 1],
+                    'relationships' => ['title' => 'Relationships', 'tagline' => 'T', 'intro' => 'I', 'visible' => 1],
+                    'jobs-careers' => ['title' => 'Jobs', 'tagline' => 'T', 'intro' => 'I', 'visible' => 1],
+                    'african-heroes' => ['title' => 'African Heroes', 'tagline' => 'T', 'intro' => 'I', 'visible' => 1],
+                ],
+            ])->assertRedirect(route('sectioneditor.explore.edit'));
+
+            $this->get('/')->assertOk()->assertDontSee('id="explore-sections"', false);
+        } finally {
+            if ($origExplore) {
+                NahauSiteSection::updateOrCreate(['key' => 'explore_sections'], ['data' => $origExplore->data, 'updated_by' => $origExplore->updated_by]);
+            } else {
+                NahauSiteSection::where('key', 'explore_sections')->delete();
             }
             SiteContent::clearCache();
             $se->roles()->detach();

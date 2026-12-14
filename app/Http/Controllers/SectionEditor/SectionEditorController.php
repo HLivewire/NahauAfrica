@@ -823,46 +823,84 @@ class SectionEditorController extends Controller
     public function newChaptersEdit(Request $r)
     {
         $catalog = $this->publishedStoriesCatalog();
-        $saved = SiteContent::newStoryChapters();
+        $items = SiteContent::newStoryChaptersList();
 
+        $editId = trim((string) $r->query('edit', ''));
         $reqStory = trim((string) $r->query('story', ''));
         $reqChapter = (int) $r->query('chapter', 0);
         $fromNotification = false;
 
-        if ($reqStory !== '' && isset($catalog[$reqStory])) {
+        $editingItem = null;
+        if ($editId !== '') {
+            foreach ($items as $it) {
+                if (($it['id'] ?? '') === $editId) {
+                    $editingItem = $it;
+                    break;
+                }
+            }
+        }
+
+        if ($editingItem) {
+            $selectedKey = isset($catalog[$editingItem['story_key']]) ? $editingItem['story_key'] : '';
+            $prefillChapterIds = array_values(array_slice(array_map('intval', $editingItem['chapter_ids'] ?? []), 0, 3));
+            $prefillDescription = (string) ($editingItem['description'] ?? '');
+        } elseif ($reqStory !== '' && isset($catalog[$reqStory])) {
             $selectedKey = $reqStory;
             $validIds = collect($catalog[$reqStory]['chapters'])->pluck('id')->map(fn ($id) => (int) $id)->all();
             if ($reqChapter > 0 && in_array($reqChapter, $validIds, true)) {
                 $prefillChapterIds = [$reqChapter];
                 $fromNotification = true;
             } else {
-                $prefillChapterIds = ($saved['story_key'] === $reqStory)
-                    ? array_values(array_slice(array_map('intval', $saved['chapter_ids'] ?? []), 0, 3))
-                    : [];
+                $prefillChapterIds = [];
             }
-        } elseif ($saved['story_key'] !== '' && isset($catalog[$saved['story_key']])) {
-            $selectedKey = $saved['story_key'];
-            $prefillChapterIds = array_values(array_slice(array_map('intval', $saved['chapter_ids'] ?? []), 0, 3));
+            $prefillDescription = $catalog[$reqStory]['default_description'] ?? '';
         } else {
-            // Do NOT auto-select any story or chapter when nothing is explicitly saved
+            // Do NOT auto-select any story or chapter when opening the Add form
             $selectedKey = '';
             $prefillChapterIds = [];
+            $prefillDescription = '';
+        }
+
+        // Enrich published spotlights list with live story title, section, and chapter labels for clean management table
+        $enrichedItems = [];
+        foreach ($items as $idx => $it) {
+            $st = $catalog[$it['story_key']] ?? null;
+            $chMap = $st ? collect($st['chapters'])->keyBy('id') : collect();
+            $chList = [];
+            foreach ($it['chapter_ids'] as $cid) {
+                $found = $chMap->get((int) $cid);
+                if ($found) {
+                    $chList[] = $found;
+                }
+            }
+            $enrichedItems[] = [
+                'id' => $it['id'],
+                'slot' => $idx + 1,
+                'story_key' => $it['story_key'],
+                'story_title' => $st ? $st['title'] : 'Published Story',
+                'section' => $st ? $st['section'] : '',
+                'author' => $st ? $st['author'] : '',
+                'description' => $it['description'],
+                'chapter_ids' => $it['chapter_ids'],
+                'chapters' => $chList,
+            ];
         }
 
         return view('section-editor.new-chapters', [
             'catalog' => $catalog,
-            'saved' => $saved,
+            'items' => $enrichedItems,
+            'editingItem' => $editingItem,
+            'saved' => $editingItem ?: SiteContent::newStoryChapters(),
             'selectedKey' => $selectedKey,
             'prefillChapterIds' => $prefillChapterIds,
+            'prefillDescription' => $prefillDescription,
             'fromNotification' => $fromNotification,
+            'maxSpotlights' => 3,
         ]);
     }
 
-    public function newChaptersUpdate(Request $r)
+    protected function validateAndResolveSpotlight(Request $r, array $catalog): array
     {
-        $catalog = $this->publishedStoriesCatalog();
-
-        // Filter out blank optional dropdown slots before validation
         $rawIds = array_values(array_filter(
             (array) $r->input('chapter_ids', []),
             fn ($v) => $v !== null && $v !== ''
@@ -870,6 +908,7 @@ class SectionEditorController extends Controller
         $r->merge(['chapter_ids' => $rawIds]);
 
         $d = $r->validate([
+            'item_id' => 'nullable|string|max:64',
             'story_key' => 'required|string|max:40',
             'description' => 'required|string|max:1200',
             'chapter_ids' => 'required|array|min:1|max:3',
@@ -883,7 +922,9 @@ class SectionEditorController extends Controller
         ]);
 
         if (! isset($catalog[$d['story_key']])) {
-            return back()->withInput()->withErrors(['story_key' => 'Please choose a live story published and visible by the Editor-in-Chief.']);
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'story_key' => 'Please choose a live story published and visible by the Editor-in-Chief.',
+            ]);
         }
 
         $chosen = $catalog[$d['story_key']];
@@ -895,23 +936,112 @@ class SectionEditorController extends Controller
         ));
 
         if (empty($pickedIds)) {
-            return back()->withInput()->withErrors(['chapter_ids' => 'Selected chapters must belong to the chosen published story.']);
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'chapter_ids' => 'Selected chapters must belong to the chosen published story.',
+            ]);
         }
 
-        SiteContent::put('home_new_story_chapters', [
+        return [
+            'item_id' => trim((string) ($d['item_id'] ?? '')),
+            'chosen' => $chosen,
+            'description' => trim($d['description']),
+            'chapter_ids' => $pickedIds,
+        ];
+    }
+
+    public function newChaptersStore(Request $r)
+    {
+        $catalog = $this->publishedStoriesCatalog();
+        $resolved = $this->validateAndResolveSpotlight($r, $catalog);
+        $items = SiteContent::newStoryChaptersList();
+
+        if (count($items) >= 3) {
+            return back()->withInput()->withErrors([
+                'story_key' => 'Maximum 3 New Story Chapters spotlights are already published. Please edit or delete an existing one first.',
+            ]);
+        }
+
+        $chosen = $resolved['chosen'];
+        $items[] = [
+            'id' => SiteContent::newCardId('nsc-' . $chosen['title']),
             'story_key' => $chosen['key'],
             'series_id' => $chosen['series_id'],
             'news_id' => $chosen['news_id'],
-            'description' => trim($d['description']),
-            'chapter_ids' => $pickedIds,
-        ]);
+            'description' => $resolved['description'],
+            'chapter_ids' => $resolved['chapter_ids'],
+        ];
 
-        // Mark published chapters as reviewed in Section Editor notifications
-        self::markChaptersSeen((int) auth()->id(), $pickedIds);
+        SiteContent::put('home_new_story_chapters', ['items' => array_values(array_slice($items, 0, 3))]);
+        self::markChaptersSeen((int) auth()->id(), $resolved['chapter_ids']);
+        Audit::log('created', null, 'Section editor added New Story Chapters spotlight: ' . $chosen['title'] . ' (' . count($resolved['chapter_ids']) . ' chapters)');
 
-        Audit::log('updated', null, 'Section editor updated New Story Chapters spotlight: ' . $chosen['title'] . ' (' . count($pickedIds) . ' chapters)');
+        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'New Story Chapters spotlight published to the homepage carousel!');
+    }
 
-        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'New Story Chapters updated and live on the homepage!');
+    public function newChaptersUpdate(Request $r)
+    {
+        $catalog = $this->publishedStoriesCatalog();
+        $resolved = $this->validateAndResolveSpotlight($r, $catalog);
+        $items = SiteContent::newStoryChaptersList();
+        $chosen = $resolved['chosen'];
+        $itemId = $resolved['item_id'];
+
+        $payload = [
+            'id' => $itemId !== '' ? $itemId : SiteContent::newCardId('nsc-' . $chosen['title']),
+            'story_key' => $chosen['key'],
+            'series_id' => $chosen['series_id'],
+            'news_id' => $chosen['news_id'],
+            'description' => $resolved['description'],
+            'chapter_ids' => $resolved['chapter_ids'],
+        ];
+
+        $updated = false;
+        if ($itemId !== '') {
+            foreach ($items as $idx => $it) {
+                if (($it['id'] ?? '') === $itemId) {
+                    $items[$idx] = $payload;
+                    $updated = true;
+                    break;
+                }
+            }
+        }
+
+        if (! $updated) {
+            if (count($items) >= 3) {
+                return back()->withInput()->withErrors([
+                    'story_key' => 'Maximum 3 New Story Chapters spotlights are already published. Please edit or delete an existing one first.',
+                ]);
+            }
+            $items[] = $payload;
+        }
+
+        SiteContent::put('home_new_story_chapters', ['items' => array_values(array_slice($items, 0, 3))]);
+        self::markChaptersSeen((int) auth()->id(), $resolved['chapter_ids']);
+
+        Audit::log('updated', null, 'Section editor updated New Story Chapters spotlight: ' . $chosen['title'] . ' (' . count($resolved['chapter_ids']) . ' chapters)');
+
+        return redirect()->route('sectioneditor.newchapters.edit')->with('success', $updated
+            ? 'New Story Chapters spotlight updated and live on the homepage!'
+            : 'New Story Chapters spotlight published to the homepage carousel!');
+    }
+
+    public function newChaptersDestroy(string $itemId)
+    {
+        $items = SiteContent::newStoryChaptersList();
+        $remaining = array_values(array_filter($items, fn ($it) => ($it['id'] ?? '') !== $itemId));
+
+        if (empty($remaining)) {
+            if (Schema::hasTable('nahau_site_sections')) {
+                NahauSiteSection::where('key', 'home_new_story_chapters')->delete();
+                SiteContent::clearCache();
+            }
+        } else {
+            SiteContent::put('home_new_story_chapters', ['items' => $remaining]);
+        }
+
+        Audit::log('deleted', null, 'Section editor removed one New Story Chapters spotlight: ' . $itemId);
+
+        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'Spotlight removed from the homepage carousel.');
     }
 
     public function newChaptersClear()
@@ -920,9 +1050,59 @@ class SectionEditorController extends Controller
             NahauSiteSection::where('key', 'home_new_story_chapters')->delete();
             SiteContent::clearCache();
         }
-        Audit::log('deleted', null, 'Section editor removed New Story Chapters spotlight from homepage');
+        Audit::log('deleted', null, 'Section editor removed all New Story Chapters spotlights from homepage');
 
-        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'New Story Chapters removed from the homepage.');
+        return redirect()->route('sectioneditor.newchapters.edit')->with('success', 'All New Story Chapters spotlights removed from the homepage.');
+    }
+
+    /* =====================================================================
+     * 9b. Homepage "Explore our sections" Cards (Fiction, Relationships, Jobs, African Heroes)
+     * ===================================================================== */
+    public function exploreSectionsEdit()
+    {
+        $explore = SiteContent::exploreSections('en');
+
+        return view('section-editor.explore-sections', compact('explore'));
+    }
+
+    public function exploreSectionsUpdate(Request $r)
+    {
+        $sectionKeys = array_keys((array) config('nahau.sections', []));
+
+        $rules = [
+            'heading' => 'required|string|max:120',
+            'visible' => 'nullable|boolean',
+            'cards' => 'required|array',
+        ];
+        foreach ($sectionKeys as $k) {
+            $rules["cards.{$k}.title"] = 'required|string|max:80';
+            $rules["cards.{$k}.tagline"] = 'required|string|max:160';
+            $rules["cards.{$k}.intro"] = 'required|string|max:400';
+            $rules["cards.{$k}.visible"] = 'nullable|boolean';
+        }
+
+        $d = $r->validate($rules);
+
+        $cardsPayload = [];
+        foreach ($sectionKeys as $k) {
+            $c = $d['cards'][$k] ?? [];
+            $cardsPayload[$k] = [
+                'title' => trim((string) ($c['title'] ?? '')),
+                'tagline' => trim((string) ($c['tagline'] ?? '')),
+                'intro' => trim((string) ($c['intro'] ?? '')),
+                'visible' => $r->boolean("cards.{$k}.visible"),
+            ];
+        }
+
+        SiteContent::put('explore_sections', [
+            'visible' => $r->boolean('visible'),
+            'heading' => trim($d['heading']),
+            'cards' => $cardsPayload,
+        ]);
+
+        Audit::log('updated', null, 'Section editor updated Explore our sections homepage cards');
+
+        return redirect()->route('sectioneditor.explore.edit')->with('success', '"Explore our sections" updated on the homepage.');
     }
 
     public function notificationsIndex()

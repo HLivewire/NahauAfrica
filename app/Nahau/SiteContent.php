@@ -229,26 +229,118 @@ class SiteContent
     }
 
     /* ------------------------------------------------------------------
-     * 8. Homepage — "New Story Chapters" Spotlight (Section Editor curated)
+     * 8. Homepage — "New Story Chapters" Spotlights (Max 3 slides, Section Editor curated)
      * ------------------------------------------------------------------ */
-    public static function newStoryChapters(): array
+    public static function newStoryChaptersList(): array
     {
         $saved = self::get('home_new_story_chapters', []);
-        $chapterIds = [];
-        if (! empty($saved['chapter_ids']) && is_array($saved['chapter_ids'])) {
-            $chapterIds = array_values(array_slice(
-                array_unique(array_filter(array_map('intval', $saved['chapter_ids']), fn ($id) => $id > 0)),
-                0,
-                3
-            ));
+        $rawItems = [];
+
+        if (isset($saved['items']) && is_array($saved['items'])) {
+            $rawItems = $saved['items'];
+        } elseif (! empty($saved['story_key']) && ! empty($saved['chapter_ids'])) {
+            // Backward compatibility with legacy single-spotlight record
+            $rawItems = [[
+                'id' => 'nsc-primary',
+                'story_key' => $saved['story_key'],
+                'series_id' => $saved['series_id'] ?? null,
+                'news_id' => $saved['news_id'] ?? null,
+                'description' => $saved['description'] ?? '',
+                'chapter_ids' => $saved['chapter_ids'],
+            ]];
+        }
+
+        $out = [];
+        foreach ($rawItems as $idx => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $chapterIds = [];
+            if (! empty($item['chapter_ids']) && is_array($item['chapter_ids'])) {
+                $chapterIds = array_values(array_slice(
+                    array_unique(array_filter(array_map('intval', $item['chapter_ids']), fn ($id) => $id > 0)),
+                    0,
+                    3
+                ));
+            }
+            $storyKey = trim((string) ($item['story_key'] ?? ''));
+            if ($storyKey === '' || empty($chapterIds)) {
+                continue;
+            }
+            $out[] = [
+                'id' => trim((string) ($item['id'] ?? '')) ?: ('nsc-' . ($idx + 1)),
+                'story_key' => $storyKey,
+                'series_id' => ! empty($item['series_id']) ? (int) $item['series_id'] : null,
+                'news_id' => ! empty($item['news_id']) ? (int) $item['news_id'] : null,
+                'description' => trim((string) ($item['description'] ?? '')),
+                'chapter_ids' => $chapterIds,
+            ];
+            if (count($out) >= 3) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    public static function newStoryChapters(): array
+    {
+        $list = self::newStoryChaptersList();
+        if (! empty($list)) {
+            return $list[0];
         }
 
         return [
-            'story_key' => (string) ($saved['story_key'] ?? ''),
-            'series_id' => ! empty($saved['series_id']) ? (int) $saved['series_id'] : null,
-            'news_id' => ! empty($saved['news_id']) ? (int) $saved['news_id'] : null,
-            'description' => trim((string) ($saved['description'] ?? '')),
-            'chapter_ids' => $chapterIds,
+            'id' => '',
+            'story_key' => '',
+            'series_id' => null,
+            'news_id' => null,
+            'description' => '',
+            'chapter_ids' => [],
+        ];
+    }
+
+    /* ------------------------------------------------------------------
+     * 9. Homepage — "Explore our sections" Cards (Fiction, Relationships, Jobs, African Heroes)
+     * ------------------------------------------------------------------ */
+    public static function exploreSections(?string $locale = null): array
+    {
+        $loc = $locale ?: nlocale();
+        $saved = self::get('explore_sections', []);
+        $savedCards = is_array($saved['cards'] ?? null) ? $saved['cards'] : [];
+        $configSections = (array) config('nahau.sections', []);
+
+        $cards = [];
+        foreach ($configSections as $key => $cfg) {
+            $ov = is_array($savedCards[$key] ?? null) ? $savedCards[$key] : [];
+            $defaultTitle = (string) ($cfg['name'][$loc] ?? $cfg['name']['en'] ?? ucfirst($key));
+            $defaultTagline = (string) ($cfg['tagline'][$loc] ?? $cfg['tagline']['en'] ?? '');
+            $defaultIntro = (string) ($cfg['intro'][$loc] ?? $cfg['intro']['en'] ?? '');
+
+            $title = trim((string) ($ov['title'] ?? '')) ?: $defaultTitle;
+            $tagline = trim((string) ($ov['tagline'] ?? '')) ?: $defaultTagline;
+            $intro = trim((string) ($ov['intro'] ?? '')) ?: $defaultIntro;
+            $visible = array_key_exists('visible', $ov) ? (bool) $ov['visible'] : true;
+
+            $cards[$key] = [
+                'key' => $key,
+                'title' => $title,
+                'tagline' => $tagline,
+                'intro' => $intro,
+                'visible' => $visible,
+                'default_title' => $defaultTitle,
+                'default_tagline' => $defaultTagline,
+                'default_intro' => $defaultIntro,
+            ];
+        }
+
+        $sectionVisible = array_key_exists('visible', $saved) ? (bool) $saved['visible'] : true;
+        $heading = trim((string) ($saved['heading'] ?? '')) ?: __('Explore our sections');
+
+        return [
+            'visible' => $sectionVisible,
+            'heading' => $heading,
+            'cards' => $cards,
         ];
     }
 

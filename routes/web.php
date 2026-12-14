@@ -125,10 +125,16 @@ Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-e
     Route::get('/', 'dashboard')->name('dashboard');
     Route::get('/dashboard', 'dashboard');
 
-    // Homepage "New Story Chapters" spotlight (choose published story, persuasive copy & 1–3 chapters via dropdowns)
+    // Homepage "New Story Chapters" spotlights (max 3 slides — list, add, edit, delete, clear)
     Route::get('new-chapters', 'newChaptersEdit')->name('newchapters.edit');
+    Route::post('new-chapters', 'newChaptersStore')->name('newchapters.store');
     Route::put('new-chapters', 'newChaptersUpdate')->name('newchapters.update');
+    Route::delete('new-chapters/{itemId}', 'newChaptersDestroy')->name('newchapters.destroy');
     Route::delete('new-chapters', 'newChaptersClear')->name('newchapters.clear');
+
+    // Homepage "Explore our sections" cards (Fiction, Relationships, Jobs, African Heroes + show/hide)
+    Route::get('explore-sections', 'exploreSectionsEdit')->name('explore.edit');
+    Route::put('explore-sections', 'exploreSectionsUpdate')->name('explore.update');
 
     // Notifications of all newly published chapters grouped by story (collapsible + Publish -> Edit)
     Route::get('notifications', 'notificationsIndex')->name('notifications.index');

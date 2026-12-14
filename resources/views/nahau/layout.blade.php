@@ -8,25 +8,20 @@
     @php
         $nxTitle = trim($__env->yieldContent('nx_title')) ?: 'Nahau Africa';
         $nxDesc = trim($__env->yieldContent('nx_desc')) ?: __('Fiction, lived experiences, and remarkable lives from African perspectives.');
-        $nxImage = trim($__env->yieldContent('nx_image')) ?: media_url(settings()->logo);
+        $nxImage = trim($__env->yieldContent('nx_image'));
         $nxIsStory = request()->routeIs('n.*.story');
         $hasAlt = ! $nxIsStory || request()->attributes->get('nahau.translation_url');
+        $resolvedOg = isset($ogMeta) && is_array($ogMeta)
+            ? $ogMeta
+            : \App\Nahau\Seo::forPage($nxTitle, $nxDesc, $nxImage ?: null, url()->current(), $nxIsStory ? 'article' : 'website');
     @endphp
-    <meta name="description" content="{{ $nxDesc }}">
     <meta name="robots" content="index,follow">
-    <link rel="canonical" href="{{ url()->current() }}">
+    @include('nahau.partials.og_meta', ['og' => $resolvedOg])
     @if((request()->routeIs('n.*') || request()->routeIs('home','search')) && $hasAlt)
         <link rel="alternate" hreflang="{{ nlocale() }}" href="{{ url()->current() }}">
         <link rel="alternate" hreflang="{{ nlocale()==='en' ? 'sw' : 'en' }}" href="{{ nswitch_url() }}">
         <link rel="alternate" hreflang="x-default" href="{{ nlocale()==='en' ? url()->current() : nswitch_url() }}">
     @endif
-    <meta property="og:site_name" content="Nahau Africa">
-    <meta property="og:type" content="{{ $nxIsStory ? 'article' : 'website' }}">
-    <meta property="og:title" content="{{ $nxTitle }}">
-    <meta property="og:description" content="{{ $nxDesc }}">
-    <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:image" content="{{ $nxImage }}">
-    <meta name="twitter:card" content="summary_large_image">
     @yield('nx_ld')
 @endsection
 

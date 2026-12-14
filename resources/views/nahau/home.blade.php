@@ -161,11 +161,16 @@
 </style>
 @endif
 
-<div class="nx-sec nx-sections-sec">
+@php
+    $exploreData = $exploreSections ?? \App\Nahau\SiteContent::exploreSections();
+    $visibleExploreCards = collect($exploreData['cards'] ?? [])->filter(fn ($c) => !empty($c['visible']));
+@endphp
+@if(!empty($exploreData['visible']) && $visibleExploreCards->isNotEmpty())
+<div class="nx-sec nx-sections-sec" id="explore-sections">
     <div class="nx-wrap">
-        <h2 class="nx-h2">{{ __('Explore our sections') }}</h2>
+        <h2 class="nx-h2">{{ $exploreData['heading'] ?? __('Explore our sections') }}</h2>
         <div class="nx-paper-grid">
-            @foreach(nsections() as $k => $c)
+            @foreach($visibleExploreCards as $k => $secCard)
             <div class="nx-paper-card nx-paper-card--{{ $k }}">
                 <div class="nx-paper-stack">
                     {{-- Truly layered 3D paper stack (bottom sheet + mid sheet + front sheet) --}}
@@ -173,7 +178,7 @@
                     <div class="nx-paper-sheet nx-paper-sheet--mid" aria-hidden="true"></div>
 
                     {{-- Main front paper sheet (the clickable link) --}}
-                    <a class="nx-paper-front" href="{{ nroute($k) }}" aria-label="{{ nsection($k,'name') }} - {{ nsection($k,'tagline') }}">
+                    <a class="nx-paper-front" href="{{ nroute($k) }}" aria-label="{{ $secCard['title'] }} - {{ $secCard['tagline'] }}">
                         {{-- Delicate inner gold frame line --}}
                         <div class="nx-paper-gold-frame" aria-hidden="true"></div>
 
@@ -203,7 +208,7 @@
 
                         {{-- Card Header: Title on left, matching section icon on right --}}
                         <div class="nx-paper-header">
-                            <h3 class="nx-paper-title">{{ nsection($k,'name') }}</h3>
+                            <h3 class="nx-paper-title">{{ $secCard['title'] }}</h3>
                             <div class="nx-paper-icon" aria-hidden="true">
                                 @if($k === 'fiction')
                                     <!-- Open Book Icon -->
@@ -241,10 +246,10 @@
                         </div>
 
                         {{-- Subtitle / Tagline --}}
-                        <p class="nx-paper-tagline">{{ nsection($k,'tagline') }}</p>
+                        <p class="nx-paper-tagline">{{ $secCard['tagline'] }}</p>
 
                         {{-- Description / Intro --}}
-                        <p class="nx-paper-intro">{{ nsection($k,'intro') }}</p>
+                        <p class="nx-paper-intro">{{ $secCard['intro'] }}</p>
                     </a>
 
                     {{-- Realistic 3D metallic dark-red paperclip (OUTSIDE the <a> link!) --}}
@@ -257,6 +262,7 @@
         </div>
     </div>
 </div>
+@endif
 
 <div class="nx-sec nx-latest-sec">
     <div class="nx-wrap">
@@ -289,49 +295,152 @@
     </div>
 </div>
 
-@if(!empty($newChaptersSpotlight) && $newChaptersSpotlight['chapters']->isNotEmpty())
+@php
+    $nscSlides = array_slice($newChaptersSlides ?? ($newChaptersSpotlight ? [$newChaptersSpotlight] : []), 0, 3);
+    $nscCount = count($nscSlides);
+    $nscSignedIn = auth('maanuser')->check() || auth('web')->check();
+@endphp
+@if($nscCount > 0)
 <div class="nx-sec nx-grey" id="new-story-chapters">
-    <div class="nx-wrap nx-nsc-wrap">
-        <div class="nx-nsc-left">
-            <p class="nx-nsc-eyebrow">{{ __('New story Chapters') }}</p>
-            <h2 class="nx-nsc-title">
-                <a href="{{ $newChaptersSpotlight['story_url'] }}">{{ $newChaptersSpotlight['title'] }}</a>
-            </h2>
-            @if(!empty($newChaptersSpotlight['description']))
-                <p class="nx-nsc-desc">{{ $newChaptersSpotlight['description'] }}</p>
-            @endif
-            <div class="nx-nsc-meta">
-                <span>{{ $newChaptersSpotlight['author'] }}</span>
-                <span>·</span>
-                <span>{{ $newChaptersSpotlight['section'] }}</span>
-            </div>
-        </div>
+    <div class="nx-wrap">
+        <div class="nx-nsc-carousel"
+             id="nxNscCarousel"
+             data-nsc-carousel
+             data-autoplay-ms="4500"
+             role="region"
+             aria-roledescription="carousel"
+             aria-label="{{ __('New story Chapters') }}">
+            <div class="nx-nsc-viewport">
+                <div class="nx-nsc-track" data-nsc-track>
+                    @foreach($nscSlides as $sIdx => $slide)
+                        <div class="nx-nsc-slide {{ $sIdx === 0 ? 'is-active' : '' }}"
+                             data-nsc-slide="{{ $sIdx }}"
+                             role="group"
+                             aria-roledescription="slide"
+                             aria-label="{{ ($sIdx + 1) . ' / ' . $nscCount }}"
+                             @if($sIdx !== 0) aria-hidden="true" @endif>
+                            <div class="nx-nsc-wrap">
+                                <div class="nx-nsc-left">
+                                    <p class="nx-nsc-eyebrow">{{ __('New story Chapters') }}</p>
+                                    <h2 class="nx-nsc-title">
+                                        <a href="{{ $slide['story_url'] }}" @if($sIdx !== 0) tabindex="-1" @endif>{{ $slide['title'] }}</a>
+                                    </h2>
+                                    @if(!empty($slide['description']))
+                                        <p class="nx-nsc-desc">{{ $slide['description'] }}</p>
+                                    @endif
+                                    <div class="nx-nsc-meta">
+                                        <span>{{ $slide['author'] }}</span>
+                                        <span>·</span>
+                                        <span>{{ $slide['section'] }}</span>
+                                    </div>
+                                </div>
 
-        <div class="nx-nsc-right" role="list" aria-label="{{ __('New story Chapters') }}">
-            @php $nscSignedIn = auth('maanuser')->check() || auth('web')->check(); @endphp
-            @foreach($newChaptersSpotlight['chapters'] as $chIdx => $c)
-                @php
-                    $chSlug = $c->slug ?: (\Illuminate\Support\Str::slug($c->title) . '-' . $c->id);
-                    $chNo = (int) ($c->chapter_no ?: ($chIdx + 1));
-                @endphp
-                <a href="{{ nroute('read', ['slug' => $chSlug]) }}" class="nx-nsc-card" data-no-spin data-nsc-card data-nsc-auth="{{ $nscSignedIn ? '1' : '0' }}" role="listitem">
-                    <span class="nx-nsc-num">{{ __('Ch') }} {{ $chNo }}</span>
-                    <span class="nx-nsc-ch-info">
-                        <span class="nx-nsc-ch-title">{{ $c->title }}</span>
-                        <span class="nx-nsc-ch-sub">{{ __('Read Chapter') }} {{ $chNo }}</span>
-                    </span>
-                    <span class="nx-nsc-badge-new">
-                        <span class="nx-nsc-dot" aria-hidden="true"></span>
-                        <span>{{ __('NEW') }}</span>
-                    </span>
-                    <span class="nx-nsc-arrow" aria-hidden="true">→</span>
-                    <span class="nx-nsc-spin-overlay" aria-hidden="true"><span class="nx-nsc-spin"></span></span>
-                </a>
-            @endforeach
+                                <div class="nx-nsc-right" role="list" aria-label="{{ $slide['title'] }}">
+                                    @foreach($slide['chapters'] as $chIdx => $c)
+                                        @php
+                                            $chSlug = $c->slug ?: (\Illuminate\Support\Str::slug($c->title) . '-' . $c->id);
+                                            $chNo = (int) ($c->chapter_no ?: ($chIdx + 1));
+                                        @endphp
+                                        <a href="{{ nroute('read', ['slug' => $chSlug]) }}"
+                                           class="nx-nsc-card"
+                                           data-no-spin
+                                           data-nsc-card
+                                           data-nsc-auth="{{ $nscSignedIn ? '1' : '0' }}"
+                                           @if($sIdx !== 0) tabindex="-1" @endif
+                                           role="listitem">
+                                            <span class="nx-nsc-num">{{ __('Ch') }} {{ $chNo }}</span>
+                                            <span class="nx-nsc-ch-info">
+                                                <span class="nx-nsc-ch-title">{{ $c->title }}</span>
+                                                <span class="nx-nsc-ch-sub">{{ __('Read Chapter') }} {{ $chNo }}</span>
+                                            </span>
+                                            <span class="nx-nsc-badge-new">
+                                                <span class="nx-nsc-dot" aria-hidden="true"></span>
+                                                <span>{{ __('NEW') }}</span>
+                                            </span>
+                                            <span class="nx-nsc-arrow" aria-hidden="true">→</span>
+                                            <span class="nx-nsc-spin-overlay" aria-hidden="true"><span class="nx-nsc-spin"></span></span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            @if($nscCount > 1)
+                <div class="nx-nsc-dots" role="tablist" aria-label="{{ __('New story Chapters slides') }}">
+                    @foreach($nscSlides as $dIdx => $dSlide)
+                        <button type="button"
+                                class="nx-nsc-dot-btn {{ $dIdx === 0 ? 'is-active' : '' }}"
+                                data-nsc-dot="{{ $dIdx }}"
+                                role="tab"
+                                aria-selected="{{ $dIdx === 0 ? 'true' : 'false' }}"
+                                aria-label="{{ __('Show slide') }} {{ $dIdx + 1 }}: {{ $dSlide['title'] }}"></button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 </div>
 <style>
+.nx-nsc-carousel {
+    position: relative;
+}
+.nx-nsc-viewport {
+    overflow: hidden;
+    width: 100%;
+}
+.nx-nsc-track {
+    display: flex;
+    width: 100%;
+    transition: transform .62s cubic-bezier(.22, .8, .24, 1);
+    will-change: transform;
+}
+.nx-nsc-slide {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 100%;
+    box-sizing: border-box;
+    opacity: .42;
+    transition: opacity .52s ease;
+}
+.nx-nsc-slide.is-active {
+    opacity: 1;
+}
+.nx-nsc-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 28px;
+}
+.nx-nsc-dot-btn {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, .22);
+    cursor: pointer;
+    transition: width .28s cubic-bezier(.22, .8, .24, 1), background-color .22s ease, transform .18s ease;
+}
+.nx-nsc-dot-btn:hover {
+    background: rgba(230, 0, 0, .55);
+}
+.nx-nsc-dot-btn.is-active {
+    width: 26px;
+    background: #E60000;
+}
+.nx-nsc-dot-btn:focus-visible {
+    outline: 2px solid #E60000;
+    outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .nx-nsc-track, .nx-nsc-slide, .nx-nsc-dot-btn {
+        transition: none !important;
+    }
+}
 .nx-nsc-wrap {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
@@ -526,6 +635,7 @@
 </style>
 <script>
 (function () {
+    // 1. Card click handler (Guest -> Right-Side Get Started Drawer; Signed-in -> Black Spinner Overlay)
     document.querySelectorAll('[data-nsc-card]').forEach(function (card) {
         card.addEventListener('click', function (e) {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -533,7 +643,6 @@
                 e.preventDefault();
                 var dest = card.getAttribute('href') || window.location.href;
                 if (typeof window.openNahauDrawer === 'function') {
-                    // Always open the right-side "Get Started" drawer (Login, Create Account, Continue with Google, Forgot Password)
                     window.openNahauDrawer('login', dest);
                 } else {
                     var gs = document.querySelector('[data-nahau-open="drawer"]');
@@ -544,15 +653,92 @@
             card.classList.add('is-nsc-loading');
         });
     });
+
     function clearNscLoading() {
         document.querySelectorAll('[data-nsc-card].is-nsc-loading').forEach(function (c) {
             c.classList.remove('is-nsc-loading');
         });
     }
-    window.addEventListener('pageshow', clearNscLoading);
-    document.addEventListener('visibilitychange', function () {
+    function onVisibilityChange() {
         if (document.visibilityState === 'visible') clearNscLoading();
+    }
+    window.addEventListener('pageshow', clearNscLoading);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // 2. Autoplay Carousel with Pagination Dots (NO arrows, does NOT pause on hover, continuous loop)
+    var root = document.querySelector('[data-nsc-carousel]');
+    if (!root) return;
+    var track = root.querySelector('[data-nsc-track]');
+    var slides = Array.prototype.slice.call(root.querySelectorAll('[data-nsc-slide]'));
+    var dots = Array.prototype.slice.call(root.querySelectorAll('[data-nsc-dot]'));
+    var total = slides.length;
+    if (!track || total <= 1) return;
+
+    var delayMs = Math.max(2000, parseInt(root.getAttribute('data-autoplay-ms') || '4500', 10) || 4500);
+    var current = 0;
+    var timerId = null;
+
+    function goTo(index) {
+        current = ((index % total) + total) % total;
+        track.style.transform = 'translateX(-' + (current * 100) + '%)';
+        slides.forEach(function (sl, i) {
+            var active = i === current;
+            sl.classList.toggle('is-active', active);
+            if (active) {
+                sl.removeAttribute('aria-hidden');
+            } else {
+                sl.setAttribute('aria-hidden', 'true');
+            }
+            sl.querySelectorAll('a, button').forEach(function (el) {
+                if (active) el.removeAttribute('tabindex');
+                else el.setAttribute('tabindex', '-1');
+            });
+        });
+        dots.forEach(function (dot, i) {
+            var active = i === current;
+            dot.classList.toggle('is-active', active);
+            dot.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+    }
+
+    function stopAutoplay() {
+        if (timerId !== null) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+    }
+
+    function startAutoplay() {
+        stopAutoplay();
+        timerId = setInterval(function () {
+            goTo(current + 1);
+        }, delayMs);
+    }
+
+    var dotHandlers = [];
+    dots.forEach(function (dot, idx) {
+        var fn = function () {
+            goTo(idx);
+            startAutoplay();
+        };
+        dot.addEventListener('click', fn);
+        dotHandlers.push({ el: dot, fn: fn });
     });
+
+    function cleanup() {
+        stopAutoplay();
+        dotHandlers.forEach(function (h) { h.el.removeEventListener('click', h.fn); });
+        window.removeEventListener('pageshow', clearNscLoading);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('pagehide', cleanup);
+        window.removeEventListener('beforeunload', cleanup);
+    }
+
+    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('beforeunload', cleanup);
+
+    goTo(0);
+    startAutoplay();
 })();
 </script>
 @endif

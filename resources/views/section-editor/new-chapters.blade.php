@@ -3,26 +3,30 @@
 @section('content')
 @php
     use App\Nahau\Icons;
+    $items = $items ?? [];
+    $maxSpotlights = $maxSpotlights ?? 3;
+    $editingItem = $editingItem ?? null;
+    $isEditing = is_array($editingItem) && !empty($editingItem['id']);
+    $isAtLimit = count($items) >= $maxSpotlights && !$isEditing;
+
     $initKey = (string) old('story_key', $selectedKey);
-    $initDesc = (string) old('description', ($initKey !== '' && $saved['story_key'] === $initKey && $saved['description'] !== '')
-        ? $saved['description']
-        : ($initKey !== '' ? ($catalog[$initKey]['default_description'] ?? '') : ''));
+    $initDesc = (string) old('description', $prefillDescription ?? ($initKey !== '' ? ($catalog[$initKey]['default_description'] ?? '') : ''));
     $rawInitChapters = old('chapter_ids', $prefillChapterIds ?? []);
     $initChapterIds = array_values(array_slice(array_filter(array_map('intval', (array) $rawInitChapters), fn ($id) => $id > 0), 0, 3));
-    $hasLiveSpotlight = $saved['story_key'] !== '' && !empty($saved['chapter_ids']);
+    $hasLiveSpotlight = count($items) > 0;
 @endphp
 
 <div class="ph rise">
     <div>
         <h2>New Story Chapters</h2>
-        <p>Manually choose a published story and select <strong>1 to 3 chapters</strong> via dropdowns to feature on the homepage with a live <strong>NEW</strong> badge.</p>
+        <p>Curate up to <strong>{{ $maxSpotlights }} New Story Chapters spotlights</strong> from any published story. They rotate automatically on the homepage with pagination dots (up to 3 dots).</p>
     </div>
     <div class="sp"></div>
     @if($hasLiveSpotlight)
         <form method="post" action="{{ route('sectioneditor.newchapters.clear') }}" id="nscClearForm" style="display:inline">
             @csrf @method('DELETE')
             <button type="button" id="nscClearBtn" class="btn sec" style="color:var(--red);border-color:rgba(220,38,38,.3)">
-                {!! Icons::svg('trash', 'sm') !!}Remove from Homepage
+                {!! Icons::svg('trash', 'sm') !!}Remove All from Homepage
             </button>
         </form>
         <a class="btn sec" href="{{ nroute('home') }}#new-story-chapters" target="_blank" rel="noopener">{!! Icons::svg('eye', 'sm') !!}Preview on Homepage</a>
@@ -35,9 +39,62 @@
 
 @if(!empty($fromNotification))
     <div class="alert-soft rise" style="border-color:#2563EB;background:rgba(37,99,235,.08);color:#1D4ED8;font-weight:600">
-        Loaded from Chapter Notifications — review the description and click <strong>Publish New Story Chapters</strong> to make it live on the homepage (you can also add up to 2 more chapters below).
+        Loaded from Chapter Notifications — review the description and click <strong>Publish Spotlight</strong> to add it to the homepage carousel.
     </div>
 @endif
+
+{{-- Published New Story Chapters Carousel Slides (Max 3) --}}
+<div class="card rise" style="margin-bottom:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <div>
+            <h4 style="margin:0">Published Carousel Spotlights ({{ count($items) }} / {{ $maxSpotlights }})</h4>
+            <small style="color:var(--mut)">Each published spotlight becomes 1 slide (and 1 pagination dot) in the homepage New Story Chapters carousel.</small>
+        </div>
+        @if($isEditing)
+            <a href="{{ route('sectioneditor.newchapters.edit') }}" class="btn sm sec">+ Add Another Spotlight</a>
+        @endif
+    </div>
+
+    @if(empty($items))
+        <div class="empty" style="padding:22px 14px;border:1px dashed var(--bd);border-radius:10px">
+            <b>No New Story Chapters spotlights published yet.</b><br>
+            Use the editor below to choose a published story and add up to {{ $maxSpotlights }} spotlights to the homepage carousel.
+        </div>
+    @else
+        <div class="nsc-pub-list">
+            @foreach($items as $it)
+                <div class="nsc-pub-row {{ ($isEditing && $editingItem['id'] === $it['id']) ? 'is-editing' : '' }}">
+                    <div class="nsc-pub-slot">Slide {{ $it['slot'] }}</div>
+                    <div class="nsc-pub-info">
+                        <div class="nsc-pub-title">
+                            {{ $it['story_title'] }}
+                            @if(!empty($it['section']))
+                                <span class="bdg pr" style="margin-left:6px">{{ $it['section'] }}</span>
+                            @endif
+                        </div>
+                        <p class="nsc-pub-desc">{{ \Illuminate\Support\Str::limit($it['description'], 150) }}</p>
+                        <div class="nsc-pub-chaps">
+                            @foreach($it['chapters'] as $ch)
+                                <span class="nsc-pub-pill">Ch {{ $ch['chapter_no'] }} · {{ \Illuminate\Support\Str::limit($ch['title'], 38) }}</span>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="nsc-pub-actions">
+                        <a href="{{ route('sectioneditor.newchapters.edit', ['edit' => $it['id']]) }}#nscEditorFormCard" class="btn sm sec">
+                            {!! Icons::svg('edit', 'sm') !!}Edit
+                        </a>
+                        <form method="post" action="{{ route('sectioneditor.newchapters.destroy', $it['id']) }}" class="nsc-del-one-form" style="display:inline">
+                            @csrf @method('DELETE')
+                            <button type="button" class="btn sm sec nsc-del-one-btn" data-title="{{ $it['story_title'] }}" style="color:var(--red);border-color:rgba(220,38,38,.3)">
+                                {!! Icons::svg('trash', 'sm') !!}Delete
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @endif
+</div>
 
 @if(empty($catalog))
     <div class="card rise">
@@ -46,12 +103,35 @@
             Once the Editor-in-Chief approves and publishes a story, it will appear here for you to choose and feature its chapters.
         </div>
     </div>
+@elseif($isAtLimit)
+    <div class="card rise" style="border-color:rgba(230,0,0,.25);background:rgba(230,0,0,.03)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div>
+                <h4 style="margin:0 0 4px">Maximum 3 New Story Chapters Spotlights Reached</h4>
+                <p style="margin:0;color:var(--mut)">All 3 carousel slides are currently live on the homepage. Click <strong>Edit</strong> on any slide above to update it, or <strong>Delete</strong> one to free up a slot.</p>
+            </div>
+        </div>
+    </div>
 @else
-<div class="nsc-grid rise">
-    {{-- Left: Manual Dropdown Editor Form --}}
+<div class="nsc-grid rise" id="nscEditorFormCard">
+    {{-- Left: Add / Edit Spotlight Form --}}
     <div class="card">
-        <form method="post" action="{{ route('sectioneditor.newchapters.update') }}" class="f" id="nscForm">
-            @csrf @method('PUT')
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--bd)">
+            <div>
+                <h4 style="margin:0">{{ $isEditing ? 'Edit Spotlight Slide' : ('Add Spotlight (Slide ' . (count($items) + 1) . ' of ' . $maxSpotlights . ')') }}</h4>
+                <small style="color:var(--mut)">Pick any published story, write a compelling hook, and choose 1 to 3 chapters.</small>
+            </div>
+            @if($isEditing)
+                <a href="{{ route('sectioneditor.newchapters.edit') }}" class="btn sm sec">Cancel Edit</a>
+            @endif
+        </div>
+
+        <form method="post" action="{{ $isEditing ? route('sectioneditor.newchapters.update') : route('sectioneditor.newchapters.store') }}" class="f" id="nscForm">
+            @csrf
+            @if($isEditing)
+                @method('PUT')
+                <input type="hidden" name="item_id" value="{{ $editingItem['id'] }}">
+            @endif
 
             <div class="fg">
                 <label for="nscStorySelect">1. Choose Published Story *</label>
@@ -95,7 +175,7 @@
             </div>
 
             <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--bd)">
-                <button type="submit" class="btn" id="nscSaveBtn" data-busy>{!! Icons::svg('check') !!}Publish New Story Chapters</button>
+                <button type="submit" class="btn" id="nscSaveBtn" data-busy>{!! Icons::svg('check') !!}{{ $isEditing ? 'Save Spotlight Changes' : 'Publish Spotlight to Carousel' }}</button>
             </div>
         </form>
     </div>
@@ -104,8 +184,10 @@
     <div class="card nsc-preview-card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap">
             <h4 style="margin:0">Live Homepage Preview</h4>
-            @if($hasLiveSpotlight)
-                <span class="bdg ok">Live on Homepage</span>
+            @if($isEditing)
+                <span class="bdg pr">Editing Existing Slide</span>
+            @elseif($hasLiveSpotlight)
+                <span class="bdg ok">{{ count($items) }} / {{ $maxSpotlights }} Live</span>
             @else
                 <span class="bdg wr">Not Published Yet</span>
             @endif
@@ -114,14 +196,85 @@
             <div class="nsc-live-left">
                 <div class="nsc-live-eyebrow">NEW STORY CHAPTERS</div>
                 <h3 class="nsc-live-title" id="nscPrevTitle">Choose a story</h3>
-                <p class="nsc-live-desc" id="nscPrevDesc">Pick a published story and select 1 to 3 chapters to preview how this spotlight will appear on the homepage.</p>
+                <p class="nsc-live-desc" id="nscPrevDesc">Pick a published story and select 1 to 3 chapters to preview how this slide will appear on the homepage.</p>
             </div>
             <div class="nsc-live-right" id="nscPrevChapters"></div>
         </div>
     </div>
 </div>
+@endif
 
 <style>
+.nsc-pub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.nsc-pub-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1.5px solid var(--bd);
+    background: var(--bg);
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+.nsc-pub-row.is-editing {
+    border-color: var(--pri);
+    box-shadow: 0 0 0 3px var(--pri-soft);
+}
+.nsc-pub-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 68px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(230, 0, 0, .1);
+    color: #DC2626;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+.nsc-pub-info {
+    flex: 1;
+    min-width: 0;
+}
+.nsc-pub-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--tx);
+    margin-bottom: 4px;
+}
+.nsc-pub-desc {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--mut);
+    line-height: 1.45;
+}
+.nsc-pub-chaps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.nsc-pub-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1px solid var(--bd);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--tx);
+}
+.nsc-pub-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
 .nsc-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -275,6 +428,9 @@
     .nsc-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+    .nsc-pub-row {
+        flex-direction: column;
+    }
 }
 @media (max-width: 540px) {
     .nsc-slot-row {
@@ -289,12 +445,67 @@
 @push('scripts')
 <script>
 (function () {
-    var CATALOG = @json($catalog);
-    var savedKey = @json($saved['story_key']);
-    var savedDesc = @json($saved['description']);
-    var initialSlots = @json($initChapterIds).map(Number);
+    // SweetAlert2 confirmation for "Remove All from Homepage"
+    var clearBtn = document.getElementById('nscClearBtn');
+    var clearForm = document.getElementById('nscClearForm');
+    if (clearBtn && clearForm) {
+        clearBtn.addEventListener('click', function () {
+            if (typeof window.Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Remove All from Homepage?',
+                    text: 'This will remove all published New Story Chapters spotlights from the homepage carousel.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Delete',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#6B7280',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then(function (res) {
+                    if (res.isConfirmed) clearForm.submit();
+                });
+            } else {
+                clearForm.submit();
+            }
+        });
+    }
+
+    // SweetAlert2 confirmation for deleting a single spotlight slide
+    document.querySelectorAll('.nsc-del-one-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var form = btn.closest('form');
+            var stTitle = btn.getAttribute('data-title') || 'this spotlight';
+            if (!form) return;
+            if (typeof window.Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Delete spotlight?',
+                    text: 'Remove "' + stTitle + '" from the homepage New Story Chapters carousel?',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Delete',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#6B7280',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then(function (res) {
+                    if (res.isConfirmed) form.submit();
+                });
+            } else {
+                form.submit();
+            }
+        });
+    });
 
     var sel = document.getElementById('nscStorySelect');
+    if (!sel) return;
+
+    var CATALOG = @json($catalog);
+    var savedKey = @json($isEditing ? ($editingItem['story_key'] ?? '') : '');
+    var savedDesc = @json($isEditing ? ($editingItem['description'] ?? '') : '');
+    var initialSlots = @json($initChapterIds).map(Number);
+
     var descEl = document.getElementById('nscDesc');
     var slotsEl = document.getElementById('nscChapterSlots');
     var addBtn = document.getElementById('nscAddSlotBtn');
@@ -304,7 +515,7 @@
     var prevDesc = document.getElementById('nscPrevDesc');
     var prevChaps = document.getElementById('nscPrevChapters');
 
-    // Always maintain 1 to 3 dropdown slots (empty string = unselected, NEVER auto-filled)
+    // Maintain 1 to 3 dropdown slots (empty string = unselected, NEVER auto-filled)
     var slotValues = initialSlots.length ? initialSlots.slice(0, 3).map(String) : [''];
 
     function currentStory() {
@@ -398,7 +609,6 @@
             ph.textContent = '-- Choose a chapter --';
             select.appendChild(ph);
 
-            // Prevent selecting the same chapter in two slots
             var takenByOthers = slotValues.filter(function (v, i) { return i !== idx && v !== ''; });
 
             st.chapters.forEach(function (ch) {
@@ -447,7 +657,6 @@
         var st = currentStory();
         if (st) {
             descEl.value = (st.key === savedKey && savedDesc) ? savedDesc : (st.default_description || '');
-            // Reset chapter dropdowns cleanly — NEVER auto-add chapters on story switch
             slotValues = [''];
         } else {
             descEl.value = '';
@@ -479,34 +688,8 @@
         });
     }
 
-    var clearBtn = document.getElementById('nscClearBtn');
-    var clearForm = document.getElementById('nscClearForm');
-    if (clearBtn && clearForm) {
-        clearBtn.addEventListener('click', function () {
-            if (typeof window.Swal !== 'undefined') {
-                Swal.fire({
-                    title: 'Remove from Homepage?',
-                    text: 'This will remove the current New Story Chapters spotlight from the homepage. You can publish another story anytime.',
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: 'Delete',
-                    cancelButtonText: 'Cancel',
-                    confirmButtonColor: '#DC2626',
-                    cancelButtonColor: '#6B7280',
-                    reverseButtons: true,
-                    focusCancel: true
-                }).then(function (res) {
-                    if (res.isConfirmed) clearForm.submit();
-                });
-            } else {
-                clearForm.submit();
-            }
-        });
-    }
-
     renderSlots();
 })();
 </script>
 @endpush
-@endif
 @endsection

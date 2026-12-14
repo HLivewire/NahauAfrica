@@ -389,4 +389,53 @@ class ProductionPolishAndEditorialWorkflowTest extends TestCase
             $reader->delete();
         }
     }
+
+    public function test_story_and_reader_pages_render_dynamic_non_duplicate_open_graph_and_twitter_cards(): void
+    {
+        $author = NahauAuthor::create([
+            'name' => 'Asha Nyerere',
+            'slug' => 'asha-nyerere-' . Str::lower(Str::random(5)),
+            'email' => 'asha.' . Str::lower(Str::random(5)) . '@nahau.test',
+        ]);
+        [$series, $parts] = $this->makeSeriesWithChapters($author, 'fiction', 1, 1);
+        $series->update([
+            'title' => 'Voices Across Kilimanjaro',
+            'description' => 'An unforgettable Tanzanian novel of courage, heritage, and family bonds.',
+            'cover' => 'uploads/images/logo/broadcast_logo_footer.png',
+        ]);
+        [$ch1, $m1] = $parts[0];
+
+        // 1. Story summary page Open Graph & Twitter Card tags
+        $storyRes = $this->get('/fiction/' . $m1->slug);
+        $storyRes->assertOk();
+        $html = $storyRes->getContent();
+
+        $this->assertStringContainsString('<meta property="og:site_name" content="Nahau Africa">', $html);
+        $this->assertStringContainsString('<meta property="og:type" content="article">', $html);
+        $this->assertStringContainsString('<meta property="og:title" content="Voices Across Kilimanjaro">', $html);
+        $this->assertStringContainsString('An unforgettable Tanzanian novel of courage', $html);
+        $this->assertStringContainsString('<meta name="twitter:card" content="summary_large_image">', $html);
+        $this->assertStringContainsString('<meta name="twitter:title" content="Voices Across Kilimanjaro">', $html);
+        $this->assertStringContainsString('<meta name="twitter:image" content="http', $html);
+        $this->assertMatchesRegularExpression('#<head[^>]*>(.*?)</head>#is', $html);
+        preg_match('#<head[^>]*>(.*?)</head>#is', $html, $headMatch);
+        $this->assertStringNotContainsString('Maan News', $headMatch[1] ?? '');
+        $this->assertStringContainsString('<meta charset="utf-8">', $headMatch[1] ?? '');
+
+        // Zero duplicate OG / robots meta tags
+        $this->assertSame(1, substr_count($html, 'property="og:title"'));
+        $this->assertSame(1, substr_count($html, 'property="og:image"'));
+        $this->assertSame(1, substr_count($html, 'property="og:image:type"'));
+        $this->assertSame(1, substr_count($html, 'name="robots"'));
+
+        // 2. Chapter reader page (/read/{slug}) ALSO renders rich Open Graph & Twitter Card tags
+        $readRes = $this->get('/read/' . $m1->slug);
+        $readRes->assertOk();
+        $readHtml = $readRes->getContent();
+        $this->assertStringContainsString('property="og:title"', $readHtml);
+        $this->assertStringContainsString('Voices Across Kilimanjaro', $readHtml);
+        $this->assertStringContainsString('property="og:image"', $readHtml);
+        $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $readHtml);
+        $this->assertStringContainsString('name="twitter:image"', $readHtml);
+    }
 }

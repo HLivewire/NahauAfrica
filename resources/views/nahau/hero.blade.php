@@ -1,10 +1,13 @@
+@php
+    $ogMeta = \App\Nahau\Seo::forStory($story, $nav['series'] ?? null, $hero, \App\Nahau\Stories::url($story));
+@endphp
 @extends('nahau.layout')
-@section('nx_title'){{ $hero->name }}@endsection
-@section('nx_desc'){{ \Illuminate\Support\Str::limit($hero->spotlight_summary ?: $story->dek, 200) }}@endsection
-@section('nx_image'){{ ($hero->portrait ? media_url($hero->portrait) : null) ?: nimage($story) ?: media_url(settings()->logo) }}@endsection
+@section('nx_title'){{ $ogMeta['title'] }}@endsection
+@section('nx_desc'){{ $ogMeta['description'] }}@endsection
+@section('nx_image'){{ $ogMeta['image'] }}@endsection
 @section('nx_class')nx-s-african-heroes @endsection
 @section('nx_ld')
-<script type="application/ld+json">{!! json_encode(array_filter(['@context'=>'https://schema.org','@type'=>'Person','name'=>$hero->name,'birthDate'=>$hero->born,'deathDate'=>$hero->died,'nationality'=>$hero->country,'description'=>$hero->known_for,'image'=>$hero->portrait?media_url($hero->portrait):null]), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
+<script type="application/ld+json">{!! json_encode(array_filter(['@context'=>'https://schema.org','@type'=>'Person','name'=>$hero->name,'birthDate'=>$hero->born,'deathDate'=>$hero->died,'nationality'=>$hero->country,'description'=>$hero->known_for ?: $ogMeta['description'],'image'=>$ogMeta['image']]), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
 @endsection
 @section('nx')
 @if(!empty($preview))
