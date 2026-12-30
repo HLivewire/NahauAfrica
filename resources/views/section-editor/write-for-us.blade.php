@@ -108,7 +108,7 @@
         <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                 <span class="bdg ok">Card #{{ $idx + 1 }}</span>
-                <form method="post" action="{{ route('sectioneditor.write.publish.destroy', $card['id']) }}" onsubmit="return confirm('Delete this card from What we publish?');">
+                <form method="post" action="{{ route('sectioneditor.write.publish.destroy', $card['id']) }}" data-swal-confirm="Delete this card from What we publish?">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn sm dng ico" title="Delete card" aria-label="Delete {{ $card['title'] }}">
                         {!! Icons::svg('trash', 'sm') !!}
@@ -168,7 +168,7 @@
         <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                 <span class="bdg ok">Step {{ $idx + 1 }}</span>
-                <form method="post" action="{{ route('sectioneditor.write.steps.destroy', $step['id']) }}" onsubmit="return confirm('Delete this step from How it works?');">
+                <form method="post" action="{{ route('sectioneditor.write.steps.destroy', $step['id']) }}" data-swal-confirm="Delete this step from How it works?">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn sm dng ico" title="Delete step" aria-label="Delete {{ $step['title'] }}">
                         {!! Icons::svg('trash', 'sm') !!}

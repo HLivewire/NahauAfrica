@@ -75,6 +75,7 @@ class AdminStoryStudioController extends Controller
     /** List of this admin/staff member's own published and draft stories (just like "My Stories"). */
     public function mine()
     {
+        abort_if(in_array(\App\Nahau\Panel::letter(), ['A', 'E'], true), 403, 'Administrators and Editors-in-Chief cannot create stories.');
         $u = $this->me();
         $author = $this->getOrCreateAuthor($u);
 
@@ -101,6 +102,7 @@ class AdminStoryStudioController extends Controller
 
     public function storyCreate()
     {
+        abort_if(in_array(\App\Nahau\Panel::letter(), ['A', 'E'], true), 403, 'Administrators and Editors-in-Chief cannot create stories.');
         $u = $this->me();
         $author = $this->getOrCreateAuthor($u);
 

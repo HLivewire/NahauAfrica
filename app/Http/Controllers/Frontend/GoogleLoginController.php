@@ -94,6 +94,14 @@ class GoogleLoginController extends Controller
                 ->with(['message' => __('Your Google email could not be verified.'), 'type' => 'warning']);
         }
 
+        // Reject blocked contributors / accounts immediately even when authenticating via Google OAuth
+        if (\App\Nahau\AccountBlocker::isEmailBlocked($email)) {
+            \App\Nahau\Audit::log('login_blocked_google', null, 'Blocked Google sign-in attempt: ' . $email, null, 'web');
+
+            return redirect()->route('home')->with('nahau_panel', 'login')
+                ->with(['message' => __('Your account has been blocked by an administrator. Please contact support.'), 'type' => 'danger']);
+        }
+
         // 1. If this email belongs to an active Staff user with an assigned role (Admin / EIC / Section Editor / Translator / Contributor),
         //    log into staff guard (clearing any stale reader session) and redirect directly to their exact role dashboard.
         $staff = User::whereRaw('LOWER(email) = ?', [$email])->where('is_active', '!=', 0)->first();

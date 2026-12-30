@@ -3,25 +3,28 @@
 @section('content')
 @php
     use App\Nahau\Icons;
+    use App\Nahau\Panel;
     use Illuminate\Support\Str;
+    $isAdminVisOnly = Panel::isAdmin();
 @endphp
 <div class="ph rise">
     <div>
         <h2>Home carousel</h2>
-        <p>{{ $rows->total() }} {{ $rows->total() === 1 ? 'slide' : 'slides' }} · Up to {{ \App\Models\NahauSlide::MAX_ACTIVE }} slides can be visible on Home at once</p>
+        <p>{{ $rows->total() }} {{ $rows->total() === 1 ? 'slide' : 'slides' }} · Up to {{ \App\Models\NahauSlide::MAX_ACTIVE }} slides can be visible on Home at once{{ $isAdminVisOnly ? ' · Admin visibility control only' : '' }}</p>
     </div>
     <div class="sp"></div>
     <div class="tools">
         <input type="search" id="tf" placeholder="Search carousel…" aria-label="Search carousel">
-        <a class="btn" href="{{ route('admin.nahau.create', 'carousel') }}">{!! Icons::svg('plus') !!}Add</a>
+        @unless($isAdminVisOnly)
+            <a class="btn" href="{{ route('admin.nahau.create', 'carousel') }}">{!! Icons::svg('plus') !!}Add</a>
+        @endunless
     </div>
 </div>
 
 <div class="card rise">
 @if($rows->isEmpty())
     <div class="empty">
-        <b>No carousel slides yet.</b><br>
-        Click <b>Add</b> to feature a Story or African Hero on the Home carousel.
+        <b>No carousel slides yet.</b>@unless($isAdminVisOnly)<br>Click <b>Add</b> to feature a Story or African Hero on the Home carousel.@endunless
     </div>
 @else
     <div class="tw">
@@ -34,7 +37,9 @@
                     <th>Time left</th>
                     <th>Status</th>
                     <th>Preview</th>
-                    <th style="text-align:right">Action</th>
+                    @unless($isAdminVisOnly)
+                        <th style="text-align:right">Action</th>
+                    @endunless
                 </tr>
             </thead>
             <tbody>
@@ -77,16 +82,18 @@
                             {!! Icons::svg('eye', 'sm') !!}
                         </a>
                     </td>
-                    <td>
-                        <div class="act">
-                            <a class="btn sm sec" href="{{ route('admin.nahau.edit', ['carousel', $r->id]) }}">
-                                {!! Icons::svg('edit', 'sm') !!}Edit
-                            </a>
-                            <button type="button" class="btn sm dng ico" aria-label="Delete" data-del="{{ route('admin.nahau.destroy', ['carousel', $r->id]) }}" data-name="{{ Str::limit($title, 40) }}">
-                                {!! Icons::svg('trash', 'sm') !!}
-                            </button>
-                        </div>
-                    </td>
+                    @unless($isAdminVisOnly)
+                        <td>
+                            <div class="act">
+                                <a class="btn sm sec" href="{{ route('admin.nahau.edit', ['carousel', $r->id]) }}">
+                                    {!! Icons::svg('edit', 'sm') !!}Edit
+                                </a>
+                                <button type="button" class="btn sm dng ico" aria-label="Delete" data-del="{{ route('admin.nahau.destroy', ['carousel', $r->id]) }}" data-name="{{ Str::limit($title, 40) }}">
+                                    {!! Icons::svg('trash', 'sm') !!}
+                                </button>
+                            </div>
+                        </td>
+                    @endunless
                 </tr>
             @endforeach
             </tbody>

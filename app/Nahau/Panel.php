@@ -89,7 +89,7 @@ class Panel
     /** Which roles may open a Nahau resource screen. */
     public const RES = [
         'authors' => 'AEW', 'series' => 'AEW', 'heroes' => 'AE', 'carousel' => 'AE', 'opportunities' => 'AES', 'submissions' => 'AEW',
-        'messages' => 'AEW', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AES', 'team' => 'AES', 'stories' => 'AETW', 'story' => 'AETW',
+        'messages' => 'AEW', 'opportunity-submissions' => 'AE', 'reviews' => 'AE', 'subscribers' => 'A', 'pages' => 'AS', 'team' => 'AS', 'stories' => 'AETW', 'story' => 'W',
     ];
 
     public static function canRes(string $res, ?User $u = null): bool
@@ -183,11 +183,12 @@ class Panel
                 ['Maoni ya wasomaji', $n('reviews'), 'AE', 'reviews'],
             ], $new],
             ['s' => 'Audience'],
-            ['mail', 'Subscribers', $n('subscribers'), 'A', 'subscribers'],
+            ['mail', 'Subscribers', route('admin.subscribers.index'), 'A', 'subscribers'],
             ['s' => 'Site'],
             ['globe', 'Site', [
-                ['Pages za sera', $n('pages'), 'AE', 'pages'],
-                ['Team', $n('team'), 'AE', 'team'],
+                ['All Site Sections', route('admin.site-sections.index'), 'A', 'site-sections'],
+                ['Policy pages', $n('pages'), 'A', 'pages'],
+                ['Our Team', $n('team'), 'A', 'team'],
             ]],
             ['s' => 'Admin'],
             ['users', 'Users na Roles', route('admin.panel.users'), 'A', 'users'],

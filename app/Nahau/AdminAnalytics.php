@@ -286,17 +286,14 @@ class AdminAnalytics
         $hasSearch = Schema::hasTable('nahau_search_logs');
         $hasMetrics = Schema::hasTable('nahau_request_metrics');
 
-        // Active Readers (active in last 15 mins across nahau_reading, nahau_reads, or sessions)
+        // Active Readers (exact real-time distinct browsers/accounts active in last 5 minutes)
+        $presence = ActivePresence::counts(ActivePresence::WINDOW_MINUTES);
         $activeReadingVisitors = $hasReading
-            ? DB::table('nahau_reading')->where('last_seen_at', '>=', now()->subMinutes(15))->distinct()->count('visitor')
+            ? DB::table('nahau_reading')->where('last_seen_at', '>=', now()->subMinutes(5))->distinct()->count('visitor')
             : 0;
-        $activeReadHits = $hasReads
-            ? DB::table('nahau_reads')->where('created_at', '>=', now()->subMinutes(15))->distinct()->count('visitor')
-            : 0;
-        $activeMetricsVisitors = $hasMetrics
-            ? DB::table('nahau_request_metrics')->where('created_at', '>=', now()->subMinutes(15))->distinct()->count('visitor')
-            : 0;
-        $activeReaders = max($activeReadingVisitors, $activeReadHits, $activeMetricsVisitors);
+        $activeReaders = max($presence['total'], $activeReadingVisitors);
+        $activeSignedIn = $presence['readers'] + $presence['staff'];
+        $activeGuests = $presence['guests'];
 
         // Unique visitors & Returning readers over selected period
         $uniqueVisitors = 0;
@@ -508,6 +505,8 @@ class AdminAnalytics
 
         return [
             'active_readers' => $activeReaders,
+            'active_signed_in' => $activeSignedIn,
+            'active_guests' => $activeGuests,
             'unique_visitors' => $uniqueVisitors,
             'returning_readers' => $returningReaders,
             'avg_reading_minutes' => $avgReadingMinutes,

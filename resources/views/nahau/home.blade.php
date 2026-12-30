@@ -164,8 +164,9 @@
 @php
     $exploreData = $exploreSections ?? \App\Nahau\SiteContent::exploreSections();
     $visibleExploreCards = collect($exploreData['cards'] ?? [])->filter(fn ($c) => !empty($c['visible']));
+    $exploreVisibleByAdmin = \App\Nahau\SiteContent::isSectionVisible('explore_sections');
 @endphp
-@if(!empty($exploreData['visible']) && $visibleExploreCards->isNotEmpty())
+@if($exploreVisibleByAdmin && !empty($exploreData['visible']) && $visibleExploreCards->isNotEmpty())
 <div class="nx-sec nx-sections-sec" id="explore-sections">
     <div class="nx-wrap">
         <h2 class="nx-h2">{{ $exploreData['heading'] ?? __('Explore our sections') }}</h2>
@@ -299,8 +300,9 @@
     $nscSlides = array_slice($newChaptersSlides ?? ($newChaptersSpotlight ? [$newChaptersSpotlight] : []), 0, 3);
     $nscCount = count($nscSlides);
     $nscSignedIn = auth('maanuser')->check() || auth('web')->check();
+    $nscVisibleByAdmin = \App\Nahau\SiteContent::isSectionVisible('new_chapters');
 @endphp
-@if($nscCount > 0)
+@if($nscVisibleByAdmin && $nscCount > 0)
 <div class="nx-sec nx-grey" id="new-story-chapters">
     <div class="nx-wrap">
         <div class="nx-nsc-carousel"
@@ -459,12 +461,16 @@
     text-transform: uppercase !important;
 }
 .nx-nsc-title {
-    margin: 0 0 16px !important;
+    margin: 0 0 14px !important;
     font-family: 'Playfair Display', 'Source Serif 4', Georgia, serif !important;
-    font-size: clamp(30px, 3.6vw, 42px) !important;
+    font-size: clamp(28px, 3.4vw, 40px) !important;
     font-weight: 700 !important;
     line-height: 1.15 !important;
     color: #0F172A !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 .nx-nsc-title a {
     color: inherit !important;
@@ -475,11 +481,15 @@
     color: #E60000 !important;
 }
 .nx-nsc-desc {
-    margin: 0 0 18px !important;
+    margin: 0 0 16px !important;
     font-family: 'Source Serif 4', 'Cormorant Garamond', Georgia, serif !important;
-    font-size: clamp(17.5px, 1.7vw, 19.5px) !important;
-    line-height: 1.72 !important;
+    font-size: clamp(17px, 1.65vw, 19px) !important;
+    line-height: 1.68 !important;
     color: #374151 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 .nx-nsc-meta {
     display: inline-flex;
@@ -684,9 +694,13 @@
     var isDescHovered = false;
 
     function syncHeight() {
-        if (!viewport || !slides[current]) return;
-        var h = slides[current].offsetHeight;
-        if (h > 0) viewport.style.height = h + 'px';
+        if (!viewport || !slides.length) return;
+        // Lock uniform viewport height to the tallest slide so content below NEVER jumps between slides
+        var maxH = 0;
+        slides.forEach(function (sl) {
+            if (sl.offsetHeight > maxH) maxH = sl.offsetHeight;
+        });
+        if (maxH > 0) viewport.style.height = maxH + 'px';
     }
 
     function goTo(index) {

@@ -31,6 +31,15 @@ class AuthController extends Controller
     public function maanLogin(Request $request)
     {
         $email = \App\Nahau\LoginThrottle::normalize((string) $request->email);
+        if (\App\Nahau\AccountBlocker::isEmailBlocked($email)) {
+            \App\Nahau\Audit::log('login_blocked', null, 'Blocked staff sign-in attempt: ' . $email, null, 'web');
+            $this->setError(__('Your account has been blocked by an administrator. Please contact support.'));
+
+            return redirect('/')
+                ->withInput(['email' => $email])
+                ->with('nahau_panel', 'login');
+        }
+
         $lockStatus = \App\Nahau\LoginThrottle::status($email);
         if ($lockStatus['locked']) {
             \App\Nahau\Audit::log('login_locked', null, 'Blocked staff login during 5m lockout: ' . $email, null, 'web');
@@ -63,10 +72,7 @@ class AuthController extends Controller
                     ->with('nahau_lockout', $failure);
             }
 
-            $rem = (int) ($failure['remaining_attempts'] ?? 0);
-            $this->setError($rem > 0
-                ? __('Invalid Email or Password! :count attempt(s) remaining before a 5-minute lockout.', ['count' => $rem])
-                : __('Invalid Email or Password!'));
+            $this->setError(__('Invalid email or password.'));
 
             return redirect('/')
                 ->withInput(['email' => $email])

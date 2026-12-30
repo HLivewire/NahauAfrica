@@ -16,9 +16,6 @@
     <button class="btn sec" data-modal="{{ route('admin.nahau.create', 'opportunities') }}">
         {!! Icons::svg('briefcase') !!}{{ $en ? 'New Opportunity' : 'Fursa Mpya' }}
     </button>
-    <button class="btn" data-modal="{{ route('admin.stories.create') }}">
-        {!! Icons::svg('plus') !!}{{ $en ? 'New Story' : 'Hadithi Mpya' }}
-    </button>
 </div>
 
 <!-- Expiring Slides Notice -->

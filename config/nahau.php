@@ -79,7 +79,7 @@ return [
     'spotlight_seconds' => 6,
     'reply_weeks' => 2,                         // shown in Write for Us ("We aim to reply within N weeks")
     'editor_email' => env('NAHAU_EDITOR_EMAIL', env('MAIL_FROM_ADDRESS', 'editors@nahauafrica.com')),
-    'contact_email' => env('NAHAU_CONTACT_EMAIL', 'hello@nahauafrica.com'),
+    'contact_email' => env('NAHAU_CONTACT_EMAIL', 'nahauafrica@gmail.com'),
     'city' => 'Dar es Salaam',
 
     // Authentication Security Policies

@@ -67,6 +67,86 @@ class SiteContent
     }
 
     /* ------------------------------------------------------------------
+     * 0. Administrator Site Section Visibility Overrides (Hide / Unhide)
+     * ------------------------------------------------------------------ */
+    public static function adminVisibilityCatalog(): array
+    {
+        return [
+            'explore_sections' => [
+                'label' => 'Explore Our Sections',
+                'group' => 'Homepage',
+                'description' => 'Homepage section discovery cards (Fiction, Relationships, Jobs, African Heroes).',
+                'preview_url' => url('/#explore-sections'),
+            ],
+            'new_chapters' => [
+                'label' => 'New Story Chapters',
+                'group' => 'Homepage',
+                'description' => 'Homepage automatic rotating chapter spotlight carousel.',
+                'preview_url' => url('/#new-story-chapters'),
+            ],
+            'policy_pages' => [
+                'label' => 'Policy Pages',
+                'group' => 'Legal & Site',
+                'description' => 'Privacy Notice, Terms of Use, and Copyright pages.',
+                'preview_url' => nroute('privacy'),
+            ],
+            'our_team' => [
+                'label' => 'Our Team',
+                'group' => 'About Us',
+                'description' => 'Editorial and leadership team section inside About Us.',
+                'preview_url' => nroute('about') . '#team',
+            ],
+            'contact_us' => [
+                'label' => 'Contact Us',
+                'group' => 'About Us & Standalone',
+                'description' => 'Contact details and enquiry form inside About Us and /contact.',
+                'preview_url' => nroute('contact'),
+            ],
+            'mission_vision' => [
+                'label' => 'Our Mission & Vision',
+                'group' => 'About Us',
+                'description' => 'Mission and Vision cards inside the About Us page.',
+                'preview_url' => nroute('about') . '#mission-vision',
+            ],
+            'what_we_stand_for' => [
+                'label' => 'What We Stand For',
+                'group' => 'About Us',
+                'description' => 'Core values cards inside the About Us page.',
+                'preview_url' => nroute('about') . '#what-we-stand-for',
+            ],
+            'editorial_standards' => [
+                'label' => 'Editorial Standards',
+                'group' => 'About Us & Standalone',
+                'description' => 'Editorial principles block inside About Us and /editorial-standards.',
+                'preview_url' => nroute('standards'),
+            ],
+            'write_for_us' => [
+                'label' => 'Write for Us',
+                'group' => 'Public Page & Nav',
+                'description' => 'Write for Us page (Opening Intro, What We Publish, How It Works) and navigation link.',
+                'preview_url' => nroute('write'),
+            ],
+        ];
+    }
+
+    public static function isSectionVisible(string $key): bool
+    {
+        $map = self::get('admin_site_visibility', []);
+        if (array_key_exists($key, $map)) {
+            return (bool) $map[$key];
+        }
+
+        return true;
+    }
+
+    public static function setSectionVisible(string $key, bool $visible, ?int $userId = null): void
+    {
+        $map = self::get('admin_site_visibility', []);
+        $map[$key] = $visible;
+        self::put('admin_site_visibility', $map, $userId);
+    }
+
+    /* ------------------------------------------------------------------
      * 1. Contact Us (rendered inside About Us #contact and /contact)
      * ------------------------------------------------------------------ */
     public static function contact(): array

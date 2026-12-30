@@ -180,7 +180,7 @@
     <div class="nh-kpi-card">
       <div class="nh-kpi-top"><span class="nh-kpi-lbl">Active Readers</span><i class="fas fa-signal" style="color:#16a34a"></i></div>
       <div class="nh-kpi-val">{{ number_format($R['active_readers']) }}</div>
-      <div class="nh-kpi-meta">Currently active (last 15m)</div>
+      <div class="nh-kpi-meta">Live now (last 5m) · {{ number_format($R['active_signed_in'] ?? 0) }} signed-in · {{ number_format($R['active_guests'] ?? 0) }} guests</div>
     </div>
     <div class="nh-kpi-card">
       <div class="nh-kpi-top"><span class="nh-kpi-lbl">Unique Visitors</span><i class="fas fa-user-check" style="color:#2563eb"></i></div>

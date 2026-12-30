@@ -54,6 +54,19 @@ class EngageController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Real-time presence heartbeat (every 60s while tab is visible) for accurate Active Readers count. */
+    public function presencePing(Request $r)
+    {
+        $path = trim((string) $r->input('path', '/'));
+        $token = \App\Nahau\ActivePresence::record($r, $path);
+        $resp = response()->json(['ok' => true]);
+        if ($token && ! $r->cookie('nh_vid')) {
+            $resp->withCookie(cookie('nh_vid', $token, 60 * 24 * 30, '/', null, $r->isSecure(), true, false, 'Lax'));
+        }
+
+        return $resp;
+    }
+
     public function review(Request $r, int $news)
     {
         abort_unless(News::whereKey($news)->exists(), 404);

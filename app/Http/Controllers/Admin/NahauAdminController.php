@@ -108,7 +108,12 @@ class NahauAdminController extends Controller
 
     protected function adminVisibilityOnly(string $res): bool
     {
-        return \App\Nahau\Panel::isAdmin() && in_array($res, ['opportunities', 'pages', 'team'], true);
+        return \App\Nahau\Panel::isAdmin() && in_array($res, ['opportunities', 'pages', 'team', 'carousel'], true);
+    }
+
+    protected function eicReadOnlyAuthors(string $res): bool
+    {
+        return \App\Nahau\Panel::letter() === 'E' && $res === 'authors';
     }
 
     public function dashboard()
@@ -127,22 +132,23 @@ class NahauAdminController extends Controller
             return view('nahau-admin.carousel', compact('d', 'res', 'rows'));
         }
 
+        if ($res === 'authors' && in_array(\App\Nahau\Panel::letter(), ['A', 'E'], true)) {
+            $rows = $q->leftJoin('users as u', function ($j) {
+                $j->on('u.id', '=', 'nahau_authors.user_id')
+                    ->orOn('u.email', '=', 'nahau_authors.email');
+            })
+                ->select('nahau_authors.*', 'u.invitation_token as user_invitation_token', 'u.is_active as user_is_active')
+                ->orderByDesc('nahau_authors.id')
+                ->paginate(15);
+
+            return view('nahau-admin.authors', compact('d', 'res', 'rows'));
+        }
+
         if (\App\Nahau\Panel::isAdmin()) {
             if ($res === 'opportunities') {
                 $rows = $q->orderByDesc('id')->paginate(25);
 
                 return view('nahau-admin.opportunities', compact('d', 'res', 'rows'));
-            }
-            if ($res === 'authors') {
-                $rows = $q->leftJoin('users as u', function ($j) {
-                    $j->on('u.id', '=', 'nahau_authors.user_id')
-                        ->orOn('u.email', '=', 'nahau_authors.email');
-                })
-                    ->select('nahau_authors.*', 'u.invitation_token as user_invitation_token')
-                    ->orderByDesc('nahau_authors.id')
-                    ->paginate(25);
-
-                return view('nahau-admin.authors', compact('d', 'res', 'rows'));
             }
             if ($res === 'pages') {
                 $rows = $q->orderBy('id')->paginate(25);
@@ -435,7 +441,7 @@ class NahauAdminController extends Controller
 
     public function create(Request $r, string $res)
     {
-        abort_if($this->adminVisibilityOnly($res), 403);
+        abort_if($this->adminVisibilityOnly($res) || $this->eicReadOnlyAuthors($res), 403);
         if (\App\Nahau\Panel::isAdmin() && $res === 'authors') {
             return $this->authorInviteForm($r);
         }
@@ -480,7 +486,7 @@ class NahauAdminController extends Controller
 
     public function edit(Request $r, string $res, int $id)
     {
-        abort_if($this->adminVisibilityOnly($res), 403);
+        abort_if($this->adminVisibilityOnly($res) || $this->eicReadOnlyAuthors($res), 403);
         $d = $this->def($res);
         abort_unless($d['edit'], 404);
         $row = $d['model']::findOrFail($id);
@@ -501,7 +507,7 @@ class NahauAdminController extends Controller
 
     public function store(Request $r, string $res)
     {
-        abort_if($this->adminVisibilityOnly($res), 403);
+        abort_if($this->adminVisibilityOnly($res) || $this->eicReadOnlyAuthors($res), 403);
         $d = $this->def($res);
         abort_unless($d['create'], 404);
         if ($res === 'carousel') {
@@ -513,7 +519,7 @@ class NahauAdminController extends Controller
 
     public function update(Request $r, string $res, int $id)
     {
-        abort_if($this->adminVisibilityOnly($res), 403);
+        abort_if($this->adminVisibilityOnly($res) || $this->eicReadOnlyAuthors($res), 403);
         $d = $this->def($res);
         abort_unless($d['edit'], 404);
         if ($res === 'carousel') {
@@ -663,7 +669,7 @@ class NahauAdminController extends Controller
 
     public function destroy(Request $r, string $res, int $id)
     {
-        abort_if($this->adminVisibilityOnly($res), 403);
+        abort_if($this->adminVisibilityOnly($res) || $this->eicReadOnlyAuthors($res), 403);
         $d = $this->def($res);
         abort_if($res === 'stories', 404);
         $gone = $d['model']::findOrFail($id);
@@ -769,5 +775,45 @@ class NahauAdminController extends Controller
         $s->update(['status' => 'accepted', 'hero_id' => $hero->id, 'notes' => $note ?: $s->notes, 'decided_at' => now()]);
 
         return redirect()->route('admin.nahau.index', 'heroes')->with('success', $live ? 'Published. The hero is now visible.' : 'Saved as a hidden draft: the file is a Word document, paste the text into the hero and switch it on.');
+    }
+
+    /** Administrator blocks or unblocks a contributor (enforced across password AND Google login). */
+    public function authorToggleBlock(Request $r, int $id)
+    {
+        abort_unless(\App\Nahau\Panel::isAdmin(), 403);
+        $author = \App\Models\NahauAuthor::findOrFail($id);
+        $block = $r->boolean('block');
+
+        \App\Nahau\AccountBlocker::setContributorBlocked($author, $block);
+        \App\Nahau\Audit::log($block ? 'contributor_blocked' : 'contributor_unblocked', $author, ($block ? 'Blocked' : 'Unblocked') . ' contributor: ' . $author->name);
+
+        if ($r->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'blocked' => $block,
+                'message' => $block
+                    ? $author->name . ' has been blocked from signing in.'
+                    : $author->name . ' has been unblocked.',
+            ]);
+        }
+
+        return back()->with('success', $block ? 'Contributor blocked.' : 'Contributor unblocked.');
+    }
+
+    /** Administrator deletes a contributor (with SweetAlert confirmation in UI). */
+    public function authorDestroy(Request $r, int $id)
+    {
+        abort_unless(\App\Nahau\Panel::isAdmin(), 403);
+        $author = \App\Models\NahauAuthor::findOrFail($id);
+        $name = $author->name;
+        $author->delete();
+
+        \App\Nahau\Audit::log('contributor_deleted', null, 'Deleted contributor: ' . $name);
+
+        if ($r->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => $name . ' deleted.']);
+        }
+
+        return redirect()->route('admin.nahau.index', 'authors')->with('success', $name . ' deleted.');
     }
 }

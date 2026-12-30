@@ -15,7 +15,9 @@
         <p>{{ $rows->total() }} {{ $rows->total() === 1 ? 'story' : 'stories' }}</p>
     </div>
     <div class="sp"></div>
-    <a class="btn" href="{{ route('admin.stories.studio.mine') }}">{!! Icons::svg('plus') !!}New story</a>
+    @if(Panel::canRes('story'))
+        <a class="btn" href="{{ route('admin.stories.studio.mine') }}">{!! Icons::svg('plus') !!}New story</a>
+    @endif
 </div>
 
 <form class="tools rise" method="GET" action="{{ route('admin.stories') }}">

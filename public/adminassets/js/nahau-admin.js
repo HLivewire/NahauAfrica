@@ -517,7 +517,33 @@
     return p;
   };
   document.addEventListener('submit', function (e) {
-    var f = e.target, b = e.submitter || f.querySelector('[type=submit]');
+    var f = e.target;
+    if (f && f.hasAttribute && f.hasAttribute('data-swal-confirm') && !f.getAttribute('data-swal-ok')) {
+      e.preventDefault();
+      var title = f.getAttribute('data-swal-confirm') || 'Are you sure?';
+      var text = f.getAttribute('data-swal-text') || 'This action cannot be undone.';
+      if (window.Swal) {
+        Swal.fire({
+          icon: 'warning',
+          title: title,
+          text: text,
+          showCancelButton: true,
+          confirmButtonText: f.getAttribute('data-swal-btn') || 'Yes, Delete',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#dc2626'
+        }).then(function (res) {
+          if (res.isConfirmed) {
+            f.setAttribute('data-swal-ok', '1');
+            f.submit();
+          }
+        });
+      } else {
+        f.setAttribute('data-swal-ok', '1');
+        f.submit();
+      }
+      return;
+    }
+    var b = e.submitter || f.querySelector('[type=submit]');
     if (!b || b.hasAttribute('data-no-spin')) return;
     on(b); var st = cur = { b: b, f: false };
     setTimeout(function () { if (e.defaultPrevented && !st.f) { off(b); if (cur === st) cur = null; } }, 0);

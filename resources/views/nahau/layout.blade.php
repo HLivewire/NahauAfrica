@@ -33,4 +33,31 @@
         @yield('nx')
     </div>
 </div>
+<script>
+(function () {
+    if (window.__nhPresenceInit) return;
+    window.__nhPresenceInit = true;
+    var url = @json(route('presence.ping'));
+    function ping() {
+        if (document.visibilityState === 'hidden') return;
+        var csrf = document.querySelector('meta[name="csrf-token"]');
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf ? csrf.getAttribute('content') : ''
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ path: window.location.pathname }),
+            keepalive: true
+        }).catch(function () {});
+    }
+    ping();
+    setInterval(ping, 60000);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') ping();
+    });
+})();
+</script>
 @endsection

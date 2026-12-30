@@ -144,21 +144,78 @@ class FormController extends Controller
         return back()->with('nahau_reported', $o->id);
     }
 
+    private const DISPOSABLE_DOMAINS = [
+        'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
+        'yopmail.com', 'trashmail.com', 'sharklasers.com', 'throwawaymail.com',
+        'getnada.com', 'dispostable.com', 'temp-mail.org', 'fakeinbox.com',
+    ];
+
     public function subscribe(Request $r)
     {
         if ($this->isBot($r)) {
             return $this->subscribed($r);
         }
-        $data = $r->validate(['email' => 'required|email|max:160', 'language' => 'nullable|in:en,sw'], $this->messages());
-        $sub = NahauSubscriber::firstOrNew(['email' => strtolower($data['email'])]);
-        if (! $sub->exists || ! $sub->confirmed_at) {
-            $sub->language = $data['language'] ?? nlocale();
+        $data = $r->validate([
+            'email' => 'required|email|max:160',
+            'language' => 'nullable|in:en,sw,both',
+            'interests' => 'nullable|array',
+            'interests.*' => 'in:fiction,relationships,african-heroes',
+        ], $this->messages());
+
+        $email = strtolower(trim($data['email']));
+        $domain = strtolower((string) Str::after($email, '@'));
+        if (in_array($domain, self::DISPOSABLE_DOMAINS, true)) {
+            $err = ['email' => [__('Please use a permanent personal or work email address.')]];
+
+            return $r->expectsJson()
+                ? response()->json(['message' => $err['email'][0], 'errors' => $err], 422)
+                : back()->withErrors($err)->withInput();
+        }
+
+        $interests = ! empty($data['interests'])
+            ? array_values(array_unique($data['interests']))
+            : array_keys(NahauSubscriber::INTEREST_OPTIONS);
+
+        $sub = NahauSubscriber::firstOrNew(['email' => $email]);
+        $wasConfirmed = $sub->exists && $sub->confirmed_at && ! $sub->unsubscribed_at;
+
+        $sub->language = $data['language'] ?? ($sub->language ?: nlocale());
+        $sub->interests = $interests;
+        if (! $sub->token) {
             $sub->token = Str::random(40);
-            $sub->consent_text = 'I agree to receive stories and updates from Nahau Africa by email.';
+        }
+        if (! $sub->manage_token) {
+            $sub->manage_token = Str::random(40);
+        }
+        $sub->consent_text = 'I agree to receive stories and updates from Nahau Africa by email.';
+
+        if (! $wasConfirmed) {
+            $sub->token = Str::random(40);
             $sub->unsubscribed_at = null;
             $sub->save();
-            $link = route('nahau.newsletter.confirm', $sub->token);
-            $this->mail($sub->email, 'Please confirm your subscription — Nahau Africa', "Asante! Please confirm your email to join the list:\n$link\n\nIf this wasn't you, ignore this message.");
+
+            $confirmUrl = route('nahau.newsletter.confirm', $sub->token);
+            $preferencesUrl = route('nahau.newsletter.preferences', $sub->manage_token);
+            $unsubscribeUrl = route('nahau.newsletter.unsubscribe', $sub->token);
+            $interestLabels = array_values(array_intersect_key(NahauSubscriber::INTEREST_OPTIONS, array_flip($interests)));
+            $replyTo = config('nahau.contact_email', 'nahauafrica@gmail.com');
+
+            try {
+                \Illuminate\Support\Facades\Mail::send('emails.nahau-subscriber-confirm', [
+                    'confirmUrl' => $confirmUrl,
+                    'preferencesUrl' => $preferencesUrl,
+                    'unsubscribeUrl' => $unsubscribeUrl,
+                    'interestLabels' => $interestLabels,
+                ], function ($m) use ($sub, $replyTo) {
+                    $m->to($sub->email)
+                        ->replyTo($replyTo, 'Nahau Africa')
+                        ->subject('Please confirm your subscription — Nahau Africa');
+                });
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        } else {
+            $sub->save();
         }
 
         return $this->subscribed($r);
@@ -172,16 +229,48 @@ class FormController extends Controller
     public function confirm(string $token)
     {
         $sub = NahauSubscriber::where('token', $token)->firstOrFail();
-        $sub->update(['confirmed_at' => $sub->confirmed_at ?: now(), 'unsubscribed_at' => null]);
+        $sub->update([
+            'confirmed_at' => $sub->confirmed_at ?: now(),
+            'unsubscribed_at' => null,
+            'manage_token' => $sub->manage_token ?: Str::random(40),
+        ]);
 
-        return redirect(nroute('home', [], $sub->language))->with('nahau_notice', __("Asante! You're on the list — look out for our next story."));
+        $loc = in_array($sub->language, ['en', 'sw'], true) ? $sub->language : 'en';
+
+        return redirect(nroute('home', [], $loc))->with('nahau_notice', __("Asante! You're on the list — look out for our next story."));
+    }
+
+    public function preferencesForm(string $token)
+    {
+        $sub = NahauSubscriber::where('manage_token', $token)->orWhere('token', $token)->firstOrFail();
+
+        return view('nahau.subscriber-preferences', compact('sub'));
+    }
+
+    public function preferencesUpdate(Request $r, string $token)
+    {
+        $sub = NahauSubscriber::where('manage_token', $token)->orWhere('token', $token)->firstOrFail();
+        $d = $r->validate([
+            'interests' => 'required|array|min:1',
+            'interests.*' => 'in:fiction,relationships,african-heroes',
+            'language' => 'required|in:en,sw,both',
+        ]);
+
+        $sub->update([
+            'interests' => array_values(array_unique($d['interests'])),
+            'language' => $d['language'],
+            'unsubscribed_at' => null,
+        ]);
+
+        return back()->with('nahau_pref_saved', __('Your story alert preferences have been updated!'));
     }
 
     public function unsubscribe(string $token)
     {
-        $sub = NahauSubscriber::where('token', $token)->firstOrFail();
+        $sub = NahauSubscriber::where('token', $token)->orWhere('manage_token', $token)->firstOrFail();
         $sub->update(['unsubscribed_at' => now()]);
+        $loc = in_array($sub->language, ['en', 'sw'], true) ? $sub->language : 'en';
 
-        return redirect(nroute('home', [], $sub->language))->with('nahau_notice', __('You have been unsubscribed.'));
+        return redirect(nroute('home', [], $loc))->with('nahau_notice', __('You have been unsubscribed.'));
     }
 }

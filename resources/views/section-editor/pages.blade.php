@@ -64,7 +64,7 @@
                                     {!! Icons::svg('edit', 'sm') !!}Edit
                                 </a>
                                 @unless($isCore)
-                                    <form method="post" action="{{ route('sectioneditor.pages.destroy', $r->id) }}" onsubmit="return confirm('Delete this policy page?');">
+                                    <form method="post" action="{{ route('sectioneditor.pages.destroy', $r->id) }}" data-swal-confirm="Delete this policy page?">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="btn sm dng ico" title="Delete page" aria-label="Delete {{ $r->title_en }}">
                                             {!! Icons::svg('trash', 'sm') !!}

@@ -50,7 +50,7 @@
         <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                 <span class="bdg ok">#{{ $idx + 1 }}</span>
-                <form method="post" action="{{ route('sectioneditor.standfor.destroy', $card['id']) }}" onsubmit="return confirm('Remove this card from What we stand for?');">
+                <form method="post" action="{{ route('sectioneditor.standfor.destroy', $card['id']) }}" data-swal-confirm="Remove this card from What we stand for?">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn sm dng ico" title="Delete card" aria-label="Delete {{ $card['title'] }}">
                         {!! Icons::svg('trash', 'sm') !!}

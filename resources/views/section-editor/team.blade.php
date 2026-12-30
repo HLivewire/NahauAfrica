@@ -8,7 +8,7 @@
 <div class="ph rise">
     <div>
         <h2>Our Team</h2>
-        <p>Add, edit, reorder, or remove team members displayed inside the About Us page.</p>
+        <p>Add, edit, or remove team members displayed inside the About Us page.</p>
     </div>
     <div class="sp"></div>
     <div class="tools">
@@ -40,15 +40,9 @@
                 <input id="new_role" name="role" type="text" required placeholder="e.g. Managing Editor">
             </div>
         </div>
-        <div class="row2">
-            <div class="fg">
-                <label for="new_sort">Display Order</label>
-                <input id="new_sort" name="sort" type="number" min="0" value="{{ ($rows->total() ?? 0) + 1 }}">
-            </div>
-            <div class="fg">
-                <label for="new_photo">Photo (optional, max 4MB)</label>
-                <input id="new_photo" name="photo" type="file" accept="image/*">
-            </div>
+        <div class="fg">
+            <label for="new_photo">Photo (optional, max 4MB)</label>
+            <input id="new_photo" name="photo" type="file" accept="image/*">
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px">
             <button type="submit" class="btn" data-busy>{!! Icons::svg('check') !!}Save Member</button>
@@ -66,7 +60,6 @@
                 <tr>
                     <th>Member</th>
                     <th>Role</th>
-                    <th>Order</th>
                     <th>Visibility</th>
                     <th style="text-align:right">Actions</th>
                 </tr>
@@ -80,7 +73,6 @@
                             'id' => $r->id,
                             'name' => $r->name,
                             'role' => $r->role,
-                            'sort' => (int) ($r->sort ?? 0),
                             'url' => route('sectioneditor.team.update', $r->id),
                         ];
                     @endphp
@@ -96,14 +88,13 @@
                             </div>
                         </td>
                         <td>{{ $r->role }}</td>
-                        <td>{{ (int) ($r->sort ?? 0) }}</td>
                         <td><span class="bdg {{ $isVisible ? 'ok' : '' }}">{{ $isVisible ? 'Visible' : 'Hidden' }}</span></td>
                         <td>
-                            <div class="act">
+                            <div class="act" style="justify-content:flex-end">
                                 <button type="button" class="btn sm sec" data-edit-member="{{ json_encode($editPayload) }}">
                                     {!! Icons::svg('edit', 'sm') !!}Edit
                                 </button>
-                                <form method="post" action="{{ route('sectioneditor.team.destroy', $r->id) }}" onsubmit="return confirm('Remove {{ addslashes($r->name) }} from Our Team?');">
+                                <form method="post" action="{{ route('sectioneditor.team.destroy', $r->id) }}" data-swal-confirm="Remove {{ $r->name }} from Our Team?" data-swal-text="They will no longer appear on the About Us page.">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="btn sm dng ico" title="Delete member" aria-label="Delete {{ $r->name }}">
                                         {!! Icons::svg('trash', 'sm') !!}
@@ -135,7 +126,7 @@
     <div class="sechd" style="margin-bottom:14px">
         <div>
             <h4 id="editMemberHeading">Edit Team Member</h4>
-            <p class="sub-t">Update member name, role, order, or photo</p>
+            <p class="sub-t">Update member name, role, or photo</p>
         </div>
         <div class="sp"></div>
         <button type="button" class="btn sm sec" id="btnCancelEditMember">Cancel</button>
@@ -152,15 +143,9 @@
                 <input id="edit_role" name="role" type="text" required>
             </div>
         </div>
-        <div class="row2">
-            <div class="fg">
-                <label for="edit_sort">Display Order</label>
-                <input id="edit_sort" name="sort" type="number" min="0">
-            </div>
-            <div class="fg">
-                <label for="edit_photo">Replace Photo (optional)</label>
-                <input id="edit_photo" name="photo" type="file" accept="image/*">
-            </div>
+        <div class="fg">
+            <label for="edit_photo">Replace Photo (optional)</label>
+            <input id="edit_photo" name="photo" type="file" accept="image/*">
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px">
             <button type="submit" class="btn" data-busy>{!! Icons::svg('check') !!}Update Member</button>
@@ -199,7 +184,6 @@
             editForm.action = d.url;
             document.getElementById('edit_name').value = d.name || '';
             document.getElementById('edit_role').value = d.role || '';
-            document.getElementById('edit_sort').value = d.sort || 0;
             document.getElementById('editMemberHeading').textContent = 'Edit: ' + (d.name || 'Team Member');
             if (addCard) addCard.style.display = 'none';
             editCard.style.display = 'block';

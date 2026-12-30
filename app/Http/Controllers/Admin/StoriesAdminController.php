@@ -442,6 +442,8 @@ class StoriesAdminController extends Controller
 
     public function create(Request $r)
     {
+        abort_if(in_array(Panel::letter(), ['A', 'E'], true), 403, 'Administrators and Editors-in-Chief cannot create stories.');
+
         return redirect()->route('admin.stories.studio.mine');
     }
 
@@ -455,6 +457,8 @@ class StoriesAdminController extends Controller
 
     public function store(Request $r)
     {
+        abort_if(in_array(Panel::letter(), ['A', 'E'], true), 403, 'Administrators and Editors-in-Chief cannot create stories.');
+
         return $this->save($r, new News);
     }
 

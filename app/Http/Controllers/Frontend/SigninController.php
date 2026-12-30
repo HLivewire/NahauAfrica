@@ -28,6 +28,17 @@ class SigninController extends Controller
         $password = (string) $request->input('password');
         $returnUrl = $this->resolveReturnUrl($request);
 
+        // 0. Check if this account has been blocked by an Administrator
+        if (\App\Nahau\AccountBlocker::isEmailBlocked($email)) {
+            \App\Nahau\Audit::log('login_blocked', null, 'Blocked password sign-in attempt: ' . $email, null, 'web');
+
+            return redirect()->back()
+                ->withInput(['email' => $email])
+                ->with('nahau_panel', 'login')
+                ->with('message', __('Your account has been blocked by an administrator. Please contact support.'))
+                ->with('type', 'danger');
+        }
+
         // 1. Per-account lockout check (ONLY affects this specific email; never blocks other users)
         $lockStatus = LoginThrottle::status($email);
         if ($lockStatus['locked']) {
@@ -98,11 +109,7 @@ class SigninController extends Controller
                 ->with('nahau_lockout', $failure);
         }
 
-        $rem = (int) ($failure['remaining_attempts'] ?? 0);
-        $errMsg = $rem > 0
-            ? __('Invalid Email or Password! :count attempt(s) remaining before a 5-minute lockout.', ['count' => $rem])
-            : __('Invalid Email or Password!');
-        $this->setError($errMsg);
+        $this->setError(__('Invalid email or password.'));
 
         return redirect()->back()
             ->withInput(['email' => $email])

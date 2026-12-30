@@ -287,10 +287,21 @@ Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->nam
         });
     });
 
+    Route::middleware('role:super-admin,admin')->group(function () {
+        Route::get('/site-sections', [\App\Http\Controllers\Admin\SiteSectionsAdminController::class, 'index'])->name('site-sections.index');
+        Route::patch('/site-sections/{key}/toggle', [\App\Http\Controllers\Admin\SiteSectionsAdminController::class, 'toggle'])->name('site-sections.toggle');
+
+        Route::get('/subscribers', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'index'])->name('subscribers.index');
+        Route::post('/subscribers/send', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'send'])->name('subscribers.send');
+        Route::delete('/subscribers/{id}', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'destroy'])->whereNumber('id')->name('subscribers.destroy');
+    });
+
     Route::prefix('nahau')->name('nahau.')->middleware('role:super-admin,admin,editor,section-editor,translator')->controller(\App\Http\Controllers\Admin\NahauAdminController::class)->group(function () {
         Route::get('/','dashboard')->name('dashboard');
         Route::get('authors/invite','authorInviteForm')->name('authors.inviteForm');
         Route::post('authors/invite','authorInviteStore')->name('authors.inviteStore');
+        Route::patch('authors/{id}/block','authorToggleBlock')->whereNumber('id')->name('authors.block');
+        Route::delete('authors/{id}','authorDestroy')->whereNumber('id')->name('authors.destroy');
         Route::get('{res}','index')->name('index');
         Route::get('{res}/create','create')->name('create');
         Route::post('{res}','store')->name('store');
@@ -511,6 +522,9 @@ Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->nam
     //route theme color change
     Route::get('/publish/theme-color/ajax',[AjaxController::class,'maanPublishThemeColor'])->name('publish.theme-color.ajax');
 });
+Route::post('/presence/ping',[\App\Http\Controllers\Nahau\EngageController::class,'presencePing'])->middleware('throttle:60,1')->name('presence.ping');
+Route::get('/subscribe/preferences/{token}',[\App\Http\Controllers\Nahau\FormController::class,'preferencesForm'])->name('nahau.newsletter.preferences');
+Route::post('/subscribe/preferences/{token}',[\App\Http\Controllers\Nahau\FormController::class,'preferencesUpdate'])->middleware('throttle:15,1')->name('nahau.newsletter.preferences.update');
 Route::post('/engage/{news}/beat',[\App\Http\Controllers\Nahau\EngageController::class,'beat'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.beat');
 Route::post('/engage/{news}/audio',[\App\Http\Controllers\Nahau\EngageController::class,'audioEvent'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.audio');
 Route::post('/engage/{news}/review',[\App\Http\Controllers\Nahau\EngageController::class,'review'])->whereNumber('news')->middleware(['auth:maanuser','throttle:20,1'])->name('engage.review');

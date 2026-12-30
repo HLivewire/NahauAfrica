@@ -122,7 +122,7 @@
           @if(Panel::isAdmin())<hr><button data-modal="{{ route('admin.panel.users.create') }}">{!! Icons::svg('userplus') !!}Alika Administrator mwingine</button>@endif
         </div>
         <a class="so" href="{{ route('logout') }}">{!! Icons::svg('logout', 'sm') !!}Toka</a>
-        <div class="pf">NahauAfrica · Ubitech Solutions</div>
+        <div class="pf">NahauAfrica</div>
       </div></div>
   </div>
 </header>

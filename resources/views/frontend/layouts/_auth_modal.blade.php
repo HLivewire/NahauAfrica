@@ -30,18 +30,28 @@
             </div>
 
             <div class="nahau-lockout-box" id="nhModalLockoutBox" role="alert" aria-live="polite" hidden>
-                <div class="nahau-lockout-hd">
-                    <span class="nahau-lockout-ic" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    </span>
-                    <div class="nahau-lockout-title">
-                        <strong>{{ __('Account Temporarily Locked') }}</strong>
-                        <span id="nhModalLockoutEmail"></span>
+                <div class="nahau-liquid-stage" aria-hidden="true">
+                    <div class="nahau-liquid-fill" id="nhModalLockoutLiquid" style="height:3%">
+                        <svg class="nahau-wave-layer nahau-wave-back" viewBox="0 0 240 24" preserveAspectRatio="none">
+                            <path d="M0,12 C30,2 60,22 90,12 C120,2 150,22 180,12 C210,2 225,18 240,12 L240,24 L0,24 Z"/>
+                        </svg>
+                        <svg class="nahau-wave-layer nahau-wave-front" viewBox="0 0 240 24" preserveAspectRatio="none">
+                            <path d="M0,14 C35,24 65,4 100,14 C135,24 165,4 200,14 C220,20 232,12 240,14 L240,24 L0,24 Z"/>
+                        </svg>
                     </div>
-                    <span class="nahau-lockout-clock" id="nhModalLockoutClock">05:00</span>
                 </div>
-                <p class="nahau-lockout-msg">{{ __('Too many consecutive failed login attempts (3/3). Please wait until 00:00 or sign in with another account.') }}</p>
-                <div class="nahau-lockout-track"><div class="nahau-lockout-bar" id="nhModalLockoutBar" style="width:100%"></div></div>
+                <div class="nahau-lockout-content">
+                    <div class="nahau-lockout-hd">
+                        <span class="nahau-lockout-ic" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                        <div class="nahau-lockout-title">
+                            <strong>{{ __('Account Temporarily Locked') }}</strong>
+                            <span id="nhModalLockoutEmail"></span>
+                        </div>
+                        <span class="nahau-lockout-clock" id="nhModalLockoutClock">05:00</span>
+                    </div>
+                </div>
             </div>
 
             <form action="{{ route('signin') }}" method="POST" id="nhModalFormLogin" class="nh-auth-form">

@@ -201,6 +201,10 @@ class PageController extends Controller
 
     public function write()
     {
+        if (! auth('web')->check() && ! \App\Nahau\SiteContent::isSectionVisible('write_for_us')) {
+            return redirect()->route('home');
+        }
+
         return view('nahau.write', [
             'writeIntro' => \App\Nahau\SiteContent::writeIntro(),
             'publishCards' => \App\Nahau\SiteContent::whatWePublishCards(),
@@ -222,6 +226,10 @@ class PageController extends Controller
 
     public function contact()
     {
+        if (! auth('web')->check() && ! \App\Nahau\SiteContent::isSectionVisible('contact_us')) {
+            return redirect()->route('home');
+        }
+
         return view('nahau.contact', [
             'contact' => \App\Nahau\SiteContent::contact(),
         ]);
@@ -229,6 +237,14 @@ class PageController extends Controller
 
     public function policy(string $page)
     {
+        if (! auth('web')->check()) {
+            if ($page === 'editorial-standards' && ! \App\Nahau\SiteContent::isSectionVisible('editorial_standards')) {
+                return redirect()->route('home');
+            }
+            if ($page !== 'editorial-standards' && ! \App\Nahau\SiteContent::isSectionVisible('policy_pages')) {
+                return redirect()->route('home');
+            }
+        }
         $q = NahauPage::where('slug', $page);
         if (! auth('web')->check()) {
             $q->where('visible', 1);

@@ -57,6 +57,11 @@ class TrackSiteTelemetry
             $durationMs = max(1, (int) round((microtime(true) - $startedAt) * 1000));
             $memoryMb = round(memory_get_peak_usage(true) / 1048576, 2);
 
+            // Track real-time per-browser/per-account active presence
+            if (! str_starts_with($path, '/presence/')) {
+                \App\Nahau\ActivePresence::record($request, $path);
+            }
+
             DB::table('nahau_request_metrics')->insert([
                 'method' => strtoupper(substr($request->method(), 0, 8)),
                 'path' => mb_substr($path, 0, 191),
