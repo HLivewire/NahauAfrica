@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\News;
 use App\Models\Role;
 use App\Models\User;
+use App\Nahau\AdminAnalytics;
+use App\Nahau\Audit;
 use App\Nahau\Panel;
 use App\Nahau\Stories;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -266,6 +269,8 @@ class PanelController extends Controller
         ];
 
         $d += $this->analytics($r);
+        $analyticsRange = in_array((int) $r->query('range'), [7, 14, 30, 90], true) ? (int) $r->query('range') : 30;
+        $d['adminAnalytics'] = AdminAnalytics::build($analyticsRange);
 
         return view('nahau-admin.dashboard', $d + ['canInbox' => Panel::canRes('submissions'), 'full' => in_array(Panel::letter(), ['A', 'E'], true)]);
     }
@@ -672,9 +677,88 @@ class PanelController extends Controller
         if (! Hash::check($r->current_password, $u->password)) {
             return response()->json(['message' => 'Nenosiri la sasa si sahihi.', 'errors' => ['current_password' => ['Nenosiri la sasa si sahihi.']]], 422);
         }
-        $u->forceFill(['password' => Hash::make($r->password), 'must_change_password' => false])->save();
+        $pwUpdates = ['password' => Hash::make($r->password), 'must_change_password' => false];
+        if (Schema::hasColumn('users', 'password_changed_at')) {
+            $pwUpdates['password_changed_at'] = now();
+        }
+        $u->forceFill($pwUpdates)->save();
         $r->session()->forget('force_pw');
+        Audit::log('password_changed', $u, 'User updated password via panel');
 
         return response()->json(['message' => 'Nenosiri limebadilishwa', 'text' => 'Tumia nenosiri jipya utakapoingia tena.']);
+    }
+
+    /**
+     * Mandatory Administrator Password Rotation Screen (blocked from all other admin pages until completed).
+     */
+    public function passwordExpiredForm(Request $r)
+    {
+        $u = auth()->user();
+        if (! Panel::isAdmin($u)) {
+            return redirect()->to(Panel::homeRoute($u));
+        }
+
+        $maxAgeMinutes = (int) config('nahau.admin_password_max_age_minutes', 5);
+        $lastChanged = $u->password_changed_at ?: $u->created_at;
+
+        return view('nahau-admin.password-expired', [
+            'user' => $u,
+            'maxAgeMinutes' => $maxAgeMinutes,
+            'lastChanged' => $lastChanged,
+        ]);
+    }
+
+    /**
+     * Verify current password, validate strength & confirmation, update password + password_changed_at.
+     */
+    public function passwordExpiredUpdate(Request $r)
+    {
+        $u = auth()->user();
+        if (! Panel::isAdmin($u)) {
+            return redirect()->to(Panel::homeRoute($u));
+        }
+
+        $validated = $r->validate([
+            'current_password' => ['required', 'string'],
+            'password' => [
+                'required',
+                'string',
+                'confirmed',
+                'different:current_password',
+                \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()->symbols(),
+            ],
+        ], [
+            'current_password.required' => 'Please enter your current password.',
+            'password.confirmed' => 'New password confirmation does not match.',
+            'password.different' => 'Your new password must be different from your current password.',
+        ]);
+
+        if (! Hash::check($validated['current_password'], $u->password)) {
+            return back()
+                ->withErrors(['current_password' => 'The current password you entered is incorrect.'])
+                ->withInput($r->except(['current_password', 'password', 'password_confirmation']));
+        }
+
+        $updates = [
+            'password' => Hash::make($validated['password']),
+            'must_change_password' => false,
+        ];
+        if (Schema::hasColumn('users', 'password_changed_at')) {
+            $updates['password_changed_at'] = now();
+        }
+        $u->forceFill($updates)->save();
+
+        $r->session()->forget('force_pw');
+        $r->session()->put('nahau_last_activity', time());
+        Audit::log('admin_password_rotated', $u, 'Administrator completed mandatory password change');
+
+        $intended = $r->session()->pull('nahau_pw_intended');
+        $target = ($intended && ! str_contains($intended, '/password/expired'))
+            ? $intended
+            : route('admin.dashboard');
+
+        return redirect()->to($target)
+            ->with('message', 'Your administrator password has been updated securely.')
+            ->with('type', 'success');
     }
 }

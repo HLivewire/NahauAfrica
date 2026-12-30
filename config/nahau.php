@@ -81,4 +81,12 @@ return [
     'editor_email' => env('NAHAU_EDITOR_EMAIL', env('MAIL_FROM_ADDRESS', 'editors@nahauafrica.com')),
     'contact_email' => env('NAHAU_CONTACT_EMAIL', 'hello@nahauafrica.com'),
     'city' => 'Dar es Salaam',
+
+    // Authentication Security Policies
+    // Automatic session idle timeout (in minutes). Active users stay signed in; idle users are logged out and restored after re-login.
+    'session_idle_timeout_minutes' => (int) env('NAHAU_SESSION_IDLE_MINUTES', 30),
+
+    // Mandatory Administrator password rotation interval (in minutes).
+    // Currently set to 5 minutes for testing; change ADMIN_PASSWORD_MAX_AGE_MINUTES=43200 in .env (or 43200 here) for 30 days.
+    'admin_password_max_age_minutes' => (int) env('ADMIN_PASSWORD_MAX_AGE_MINUTES', 5),
 ];

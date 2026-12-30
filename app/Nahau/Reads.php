@@ -204,6 +204,12 @@ class Reads
             if ($hasViewerUserCol) {
                 $payload['viewer_user_id'] = $staffUserId;
             }
+            if (Schema::hasColumn('nahau_reads', 'device_type')) {
+                $payload['device_type'] = ClientTelemetry::deviceType($r->userAgent());
+            }
+            if (Schema::hasColumn('nahau_reads', 'traffic_source')) {
+                $payload['traffic_source'] = ClientTelemetry::trafficSource($r);
+            }
             DB::table('nahau_reads')->insert($payload);
 
             return true;

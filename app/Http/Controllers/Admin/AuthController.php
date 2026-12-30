@@ -18,6 +18,10 @@ class AuthController extends Controller
         if (auth()->check()) {
             return redirect(\App\Nahau\Panel::homeRoute());
         }
+        // Preserve session-timeout flash messages across the /login -> / redirect
+        if (session()->has('message') || session()->has('nahau_session_expired')) {
+            session()->reflash();
+        }
         return redirect('/')->with('nahau_panel', 'login');
     }
     /**
@@ -28,9 +32,14 @@ class AuthController extends Controller
     {
         $u = \App\Models\User::where('email', $request->email)->first();
         if ($u && (int) $u->is_active !== 0 && \Illuminate\Support\Facades\Hash::check((string) $request->password, $u->password)) {
+            $expiredReturn = $request->session()->pull('nahau_expired_return');
             Auth::guard('web')->login($u);
             $request->session()->regenerate();
+            $request->session()->put('nahau_last_activity', time());
             $this->setSuccess('User login Successfully !');
+            if ($expiredReturn) {
+                return redirect()->to($expiredReturn);
+            }
             return redirect()->intended(\App\Nahau\Panel::homeRoute($u));
         } else {
             \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: '.$request->email, null, 'web');

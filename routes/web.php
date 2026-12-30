@@ -121,7 +121,7 @@ Route::get('/invitation/accept/{token}', [\App\Http\Controllers\Auth\InvitationC
 Route::post('/invitation/accept/{token}', [\App\Http\Controllers\Auth\InvitationController::class, 'acceptStore'])->middleware('throttle:10,1')->name('invitation.accept.store');
 
 // Section Editor dedicated workspace (/sectioneditor/*) — NO story creation
-Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-editor,super-admin,admin'])->name('sectioneditor.')->controller(\App\Http\Controllers\SectionEditor\SectionEditorController::class)->group(function () {
+Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'admin.pw_fresh', 'role:section-editor,super-admin,admin'])->name('sectioneditor.')->controller(\App\Http\Controllers\SectionEditor\SectionEditorController::class)->group(function () {
     Route::get('/', 'dashboard')->name('dashboard');
     Route::get('/dashboard', 'dashboard');
 
@@ -188,7 +188,7 @@ Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'role:section-e
 });
 
 // Translator dedicated workspace (/translator/*) — translations & chapter audio studio
-Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,super-admin,admin,editor'])->name('translator.')->controller(\App\Http\Controllers\Translator\TranslatorController::class)->group(function () {
+Route::prefix('translator')->middleware(['auth', 'adminlang', 'admin.pw_fresh', 'role:translator,super-admin,admin,editor'])->name('translator.')->controller(\App\Http\Controllers\Translator\TranslatorController::class)->group(function () {
     Route::get('/', 'dashboard')->name('dashboard');
     Route::get('/dashboard', 'dashboard');
     Route::get('/stories', 'storiesIndex')->name('stories.index');
@@ -208,7 +208,9 @@ Route::prefix('translator')->middleware(['auth', 'adminlang', 'role:translator,s
 });
 
 // Route admin all
-Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group(function (){
+Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->name('admin.')->group(function (){
+    Route::get('/password/expired', [\App\Http\Controllers\Admin\PanelController::class, 'passwordExpiredForm'])->name('password.expired');
+    Route::post('/password/expired', [\App\Http\Controllers\Admin\PanelController::class, 'passwordExpiredUpdate'])->middleware('throttle:10,1')->name('password.expired.save');
     Route::get('/lang/{lang}', function (\Illuminate\Http\Request $r, string $lang) {
         return redirect()->back(fallback: route('admin.dashboard'))->withCookie(cookie('nh_lang', $lang === 'en' ? 'en' : 'sw', 60 * 24 * 365));
     })->whereIn('lang', ['sw', 'en'])->name('lang');
@@ -505,6 +507,7 @@ Route::prefix('admin')->middleware(['auth', 'adminlang'])->name('admin.')->group
     Route::get('/publish/theme-color/ajax',[AjaxController::class,'maanPublishThemeColor'])->name('publish.theme-color.ajax');
 });
 Route::post('/engage/{news}/beat',[\App\Http\Controllers\Nahau\EngageController::class,'beat'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.beat');
+Route::post('/engage/{news}/audio',[\App\Http\Controllers\Nahau\EngageController::class,'audioEvent'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.audio');
 Route::post('/engage/{news}/review',[\App\Http\Controllers\Nahau\EngageController::class,'review'])->whereNumber('news')->middleware(['auth:maanuser','throttle:20,1'])->name('engage.review');
 //route maan user
 // Old template reader pages now lead to the new reader area

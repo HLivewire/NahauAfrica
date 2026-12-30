@@ -110,12 +110,14 @@ class GoogleLoginController extends Controller
                 }
             }
 
+            $expiredReturn = request()->session()->pull('nahau_expired_return');
             Auth::guard('maanuser')->logout();
             Auth::guard('web')->login($staff, true);
             request()->session()->regenerate();
+            request()->session()->put('nahau_last_activity', time());
             session()->forget('url.intended');
 
-            return redirect()->to(Panel::homeRoute($staff));
+            return redirect()->to($expiredReturn ?: Panel::homeRoute($staff));
         }
 
         // 2. Otherwise log in or create a verified Reader account (maanuser guard)
@@ -161,12 +163,14 @@ class GoogleLoginController extends Controller
             $author->save();
         }
 
+        $expiredReturn = request()->session()->pull('nahau_expired_return');
         Auth::guard('web')->logout();
         Auth::guard('maanuser')->login($user, Schema::hasColumn('maanusers', 'remember_token'));
         request()->session()->regenerate();
+        request()->session()->put('nahau_last_activity', time());
         session()->forget('url.intended');
 
-        // Normal users always land on the Homepage first after Continue with Google
-        return redirect()->route('home');
+        // Restore exact page if returning from an inactivity timeout; otherwise land on Homepage first
+        return $expiredReturn ? redirect()->to($expiredReturn) : redirect()->route('home');
     }
 }

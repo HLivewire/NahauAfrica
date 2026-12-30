@@ -21,6 +21,7 @@ class SigninController extends Controller
         if ($staff && (int) $staff->is_active !== 0 && \Illuminate\Support\Facades\Hash::check($password, $staff->password)) {
             Auth::guard('web')->login($staff);
             $request->session()->regenerate();
+            $request->session()->put('nahau_last_activity', time());
             $returnPath = $returnUrl ? rtrim((string) parse_url($returnUrl, PHP_URL_PATH), '/') : '';
             if ($returnUrl && ! in_array($returnPath, ['', '/', '/en', '/sw'], true)) {
                 return redirect($returnUrl);
@@ -32,6 +33,7 @@ class SigninController extends Controller
 
         if (Auth::guard('maanuser')->attempt($credentials)) {
             $request->session()->regenerate();
+            $request->session()->put('nahau_last_activity', time());
             Session::flash('message', 'Welcome back to Nahau Africa!');
             return redirect($returnUrl ?: route('home'));
         }
@@ -63,11 +65,26 @@ class SigninController extends Controller
 
     private function resolveReturnUrl(Request $request): ?string
     {
-        $candidates = [
-            $request->input('return_to'),
-            session()->pull('url.intended'),
-            url()->previous(),
-        ];
+        $expiredReturn = session()->pull('nahau_expired_return');
+        $intended = session()->pull('url.intended');
+        $formReturn = trim((string) $request->input('return_to', ''));
+        $formReturnPath = $formReturn !== '' ? rtrim((string) parse_url($formReturn, PHP_URL_PATH), '/') : '';
+
+        // Session-expired intended URL takes highest priority; if form return_to is just '/', prefer url.intended
+        $candidates = [];
+        if ($expiredReturn) {
+            $candidates[] = $expiredReturn;
+        }
+        if ($formReturn !== '' && ! in_array($formReturnPath, ['', '/', '/en', '/sw'], true)) {
+            $candidates[] = $formReturn;
+        }
+        if ($intended) {
+            $candidates[] = $intended;
+        }
+        if ($formReturn !== '') {
+            $candidates[] = $formReturn;
+        }
+        $candidates[] = url()->previous();
 
         $allowedHosts = array_filter([
             strtolower($request->getHost()),

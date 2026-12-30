@@ -1305,10 +1305,40 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 });
             }
+            const audioReported = {};
+            function reportAudioEvent(evType) {
+                try {
+                    const key = activeLang + ':' + evType;
+                    if (audioReported[key]) return;
+                    audioReported[key] = true;
+                    const au = audios[activeLang] || {};
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    fetch('{{ route('engage.audio', ['news' => $story->id]) }}', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            event: evType,
+                            lang: activeLang,
+                            audio_id: au.id || null,
+                            listened: Math.round(audioEl.currentTime || 0),
+                            duration: Math.round((audioEl.duration && isFinite(audioEl.duration)) ? audioEl.duration : (au.duration || 0)),
+                        }),
+                        keepalive: true,
+                    }).catch(() => {});
+                } catch (e) {}
+            }
+
             audioEl.addEventListener('play', function () {
                 setPlayIcons(true);
                 updateFloatDockVisibility();
+                reportAudioEvent('play');
                 rafId = requestAnimationFrame(syncFrame);
+            });
+            audioEl.addEventListener('timeupdate', function () {
+                const dur = audioEl.duration || 0;
+                if (dur > 0 && (audioEl.currentTime / dur) >= 0.85) {
+                    reportAudioEvent('complete');
+                }
             });
             audioEl.addEventListener('pause', function () {
                 setPlayIcons(false);
@@ -1318,6 +1348,7 @@ document.addEventListener('DOMContentLoaded', function() {
             audioEl.addEventListener('ended', function () {
                 setPlayIcons(false);
                 if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+                reportAudioEvent('complete');
                 clearHighlight();
                 updateFloatDockVisibility();
             });

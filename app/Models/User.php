@@ -42,6 +42,8 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'invitation_sent_at' => 'datetime',
+        'password_changed_at' => 'datetime',
+        'must_change_password' => 'boolean',
     ];
 
     /** Plain text assigned to the password is hashed; an existing bcrypt hash is kept as it is. */

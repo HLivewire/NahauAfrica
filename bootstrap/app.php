@@ -23,6 +23,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'nlocale' => \App\Http\Middleware\SetNahauLocale::class,
             'adminlang' => \App\Http\Middleware\AdminLanguage::class,
+            'admin.pw_fresh' => \App\Http\Middleware\RequireAdminPasswordChange::class,
+        ]);
+
+        // Append inactivity session timeout & lightweight request telemetry to the web stack
+        $middleware->appendToGroup('web', [
+            \App\Http\Middleware\EnforceSessionTimeout::class,
+            \App\Http\Middleware\TrackSiteTelemetry::class,
         ]);
 
         // Guests are sent to the admin login page (same behaviour as before).

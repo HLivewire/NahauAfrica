@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\NahauAuthor;
 use App\Models\NahauHero;
 use App\Models\NahauOpportunity;
+use App\Nahau\ClientTelemetry;
 use App\Nahau\Stories;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SearchController extends Controller
 {
@@ -42,6 +45,21 @@ class SearchController extends Controller
         }
 
         $count = $stories->count() + $heroes->count() + $opps->count() + $authors->count();
+
+        if (mb_strlen($term) >= 2 && Schema::hasTable('nahau_search_logs') && ! ClientTelemetry::isBot($request->userAgent())) {
+            try {
+                $topStoryId = $stories->first()?->id ?? ($heroes->first()[1]->id ?? null);
+                DB::table('nahau_search_logs')->insert([
+                    'term' => mb_strtolower(mb_substr($term, 0, 160)),
+                    'results_count' => $count,
+                    'matched_news_id' => $topStoryId ? (int) $topStoryId : null,
+                    'visitor' => ClientTelemetry::visitorHash($request),
+                    'created_at' => now(),
+                ]);
+            } catch (\Throwable $e) {
+                // Non-blocking search telemetry
+            }
+        }
 
         return view('nahau.search', compact('term', 'section', 'lang', 'stories', 'heroes', 'opps', 'authors', 'count'));
     }

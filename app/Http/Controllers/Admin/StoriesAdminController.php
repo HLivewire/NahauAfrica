@@ -229,30 +229,28 @@ class StoriesAdminController extends Controller
         $meta = Stories::ensureMeta($news);
         $now = now();
 
+        $approvalMeta = [
+            'visible' => 1,
+            'editorial_status' => 'approved',
+            'editorial_note' => null,
+            'admin_hidden_reason' => null,
+            'admin_hidden_at' => null,
+            'admin_hidden_by' => null,
+            'published_at' => $now,
+        ];
+        if (Schema::hasColumn('nahau_story_meta', 'approved_at')) {
+            $approvalMeta['approved_at'] = $now;
+            $approvalMeta['approved_by'] = auth()->id();
+        }
+
         if ($meta->series_id) {
             $chapterIds = NahauStoryMeta::where('series_id', $meta->series_id)->pluck('news_id')->all();
             News::whereIn('id', $chapterIds)->update(['status' => 1, 'date' => $now->toDateString()]);
-            NahauStoryMeta::where('series_id', $meta->series_id)->update([
-                'visible' => 1,
-                'editorial_status' => 'approved',
-                'editorial_note' => null,
-                'admin_hidden_reason' => null,
-                'admin_hidden_at' => null,
-                'admin_hidden_by' => null,
-                'published_at' => $now,
-            ]);
+            NahauStoryMeta::where('series_id', $meta->series_id)->update($approvalMeta);
             NahauSeries::whereKey($meta->series_id)->whereNull('published_at')->update(['published_at' => $now]);
         } else {
             $news->forceFill(['status' => 1, 'date' => $now->toDateString()])->save();
-            $meta->forceFill([
-                'visible' => 1,
-                'editorial_status' => 'approved',
-                'editorial_note' => null,
-                'admin_hidden_reason' => null,
-                'admin_hidden_at' => null,
-                'admin_hidden_by' => null,
-                'published_at' => $now,
-            ])->save();
+            $meta->forceFill($approvalMeta)->save();
         }
 
         $info = $this->storyAlertMeta($news, $meta);
