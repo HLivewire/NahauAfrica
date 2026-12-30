@@ -87,6 +87,6 @@ return [
     'session_idle_timeout_minutes' => (int) env('NAHAU_SESSION_IDLE_MINUTES', 30),
 
     // Mandatory Administrator password rotation interval (in minutes).
-    // Currently set to 5 minutes for testing; change ADMIN_PASSWORD_MAX_AGE_MINUTES=43200 in .env (or 43200 here) for 30 days.
-    'admin_password_max_age_minutes' => (int) env('ADMIN_PASSWORD_MAX_AGE_MINUTES', 5),
+    // 43200 minutes = 30 days (override via ADMIN_PASSWORD_MAX_AGE_MINUTES in .env if needed).
+    'admin_password_max_age_minutes' => (int) env('ADMIN_PASSWORD_MAX_AGE_MINUTES', 43200),
 ];

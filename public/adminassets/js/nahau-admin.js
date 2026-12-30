@@ -374,6 +374,126 @@
       $$('.nh-funnel-bar', el).forEach(function (bar) { bar.style.width = bar.getAttribute('data-w'); });
     });
   };
+
+  /* ---------- 3D Tilted Donut Ring Chart (Executive Publication Breakdown UI) ---------- */
+  NH.donut3d = function (el, rows, opts) {
+    if (!el) return;
+    opts = opts || {};
+    var pal = opts.palette || [
+      ['#a3d39c', '#79a473', '#678d62'],
+      ['#b9d0f7', '#89a0c7', '#748ab0'],
+      ['#f7e7b4', '#c9b57d', '#b09d68'],
+      ['#f2c2c6', '#c48f94', '#ad797e'],
+      ['#c7b6ec', '#9684bc', '#7f6da5'],
+      ['#8f79c4', '#66509a', '#533f83']
+    ];
+    var clean = (rows || []).filter(function (r) { return (+r[1] || 0) > 0; });
+    var tot = clean.reduce(function (a, r) { return a + (+r[1] || 0); }, 0);
+    if (!tot) {
+      el.innerHTML = '<div class="empty" style="padding:28px 12px">' + esc(opts.empty || 'No publication data recorded yet.') + '</div>';
+      return;
+    }
+
+    var cx = 210, cy = 114, rx = 136, ry = 82, irx = 66, iry = 40, H = 22;
+    var pt = function (a, rX, rY, dy) { return [(cx + rX * Math.cos(a)).toFixed(2), (cy + (dy || 0) + rY * Math.sin(a)).toFixed(2)]; };
+    var TAU = Math.PI * 2;
+    var start = -Math.PI / 2;
+    var slices = clean.map(function (r, idx) {
+      var v = +r[1] || 0, frac = v / tot, sweep = frac * TAU;
+      var s = { label: r[0], val: v, frac: frac, pct: (frac * 100).toFixed(1), a0: start, a1: start + sweep, c: pal[idx % pal.length] };
+      start += sweep;
+      return s;
+    });
+
+    // Clip an angle interval [a0, a1] against [lo, hi] modulo 2*PI
+    function clipRanges(a0, a1, lo, hi) {
+      var res = [];
+      for (var shift = -TAU; shift <= TAU; shift += TAU) {
+        var s = Math.max(a0 + shift, lo), e = Math.min(a1 + shift, hi);
+        if (e - s > 0.002) res.push([s, e]);
+      }
+      return res;
+    }
+
+    var innerWalls = '', outerWalls = '', topFaces = '', labelsSvg = '';
+
+    slices.forEach(function (s, idx) {
+      // 1. Inner back wall visible through the donut hole (angles in [PI, 2*PI])
+      clipRanges(s.a0, s.a1, Math.PI, TAU).forEach(function (rg) {
+        var p0 = pt(rg[0], irx, iry, 0), p1 = pt(rg[1], irx, iry, 0);
+        var b1 = pt(rg[1], irx, iry, H), b0 = pt(rg[0], irx, iry, H);
+        var lg = (rg[1] - rg[0]) > Math.PI ? 1 : 0;
+        var d = 'M' + p0[0] + ',' + p0[1] + ' A' + irx + ',' + iry + ' 0 ' + lg + ',1 ' + p1[0] + ',' + p1[1] +
+                ' L' + b1[0] + ',' + b1[1] + ' A' + irx + ',' + iry + ' 0 ' + lg + ',0 ' + b0[0] + ',' + b0[1] + ' Z';
+        innerWalls += '<path d="' + d + '" fill="' + s.c[2] + '"/>';
+      });
+
+      // 2. Outer front extruded 3D wall (angles in [0, PI])
+      clipRanges(s.a0, s.a1, 0, Math.PI).forEach(function (rg) {
+        var p0 = pt(rg[0], rx, ry, 0), p1 = pt(rg[1], rx, ry, 0);
+        var b1 = pt(rg[1], rx, ry, H), b0 = pt(rg[0], rx, ry, H);
+        var lg = (rg[1] - rg[0]) > Math.PI ? 1 : 0;
+        var d = 'M' + p0[0] + ',' + p0[1] + ' A' + rx + ',' + ry + ' 0 ' + lg + ',1 ' + p1[0] + ',' + p1[1] +
+                ' L' + b1[0] + ',' + b1[1] + ' A' + rx + ',' + ry + ' 0 ' + lg + ',0 ' + b0[0] + ',' + b0[1] + ' Z';
+        outerWalls += '<path d="' + d + '" fill="' + s.c[1] + '"/>';
+      });
+
+      // 3. Top flat ring face
+      var dTop;
+      if (s.frac >= 0.999) {
+        dTop = 'M' + (cx + rx) + ',' + cy + ' A' + rx + ',' + ry + ' 0 1,0 ' + (cx - rx) + ',' + cy + ' A' + rx + ',' + ry + ' 0 1,0 ' + (cx + rx) + ',' + cy +
+               ' M' + (cx + irx) + ',' + cy + ' A' + irx + ',' + iry + ' 0 1,1 ' + (cx - irx) + ',' + cy + ' A' + irx + ',' + iry + ' 0 1,1 ' + (cx + irx) + ',' + cy + ' Z';
+      } else {
+        var o0 = pt(s.a0, rx, ry, 0), o1 = pt(s.a1, rx, ry, 0);
+        var i1 = pt(s.a1, irx, iry, 0), i0 = pt(s.a0, irx, iry, 0);
+        var lg2 = (s.a1 - s.a0) > Math.PI ? 1 : 0;
+        dTop = 'M' + o0[0] + ',' + o0[1] + ' A' + rx + ',' + ry + ' 0 ' + lg2 + ',1 ' + o1[0] + ',' + o1[1] +
+               ' L' + i1[0] + ',' + i1[1] + ' A' + irx + ',' + iry + ' 0 ' + lg2 + ',0 ' + i0[0] + ',' + i0[1] + ' Z';
+      }
+      topFaces += '<path class="nh-d3-slice" data-si="' + idx + '" d="' + dTop + '" fill="' + s.c[0] + '" stroke="rgba(255,255,255,.35)" stroke-width="0.9" fill-rule="evenodd" style="cursor:pointer;transition:filter .18s ease"/>';
+
+      // 4. Crisp bold percentage label on slice (>= 5%)
+      if (s.frac >= 0.05) {
+        var mid = (s.a0 + s.a1) / 2;
+        var lp = pt(mid, (rx + irx) / 2, (ry + iry) / 2, 3);
+        labelsSvg += '<text x="' + lp[0] + '" y="' + lp[1] + '" text-anchor="middle" style="font:800 13px var(--font);fill:#111827;pointer-events:none">' + s.pct + '%</text>';
+      }
+    });
+
+    var legend = '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin-top:8px;padding:4px 6px">' +
+      slices.map(function (s) {
+        return '<span style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--tx)">' +
+          '<i style="width:10px;height:10px;border-radius:50%;display:inline-block;background:' + s.c[0] + ';box-shadow:0 0 0 1px rgba(15,23,42,.12)"></i>' +
+          esc(s.label) + ' <small style="color:var(--mut);font-weight:600">(' + s.val.toLocaleString() + ')</small></span>';
+      }).join('') + '</div>';
+
+    var svg = '<svg class="chart" viewBox="0 0 420 232" role="img" style="max-width:440px;margin:0 auto;display:block;animation:nhFadeIn .6s ease">' +
+      '<ellipse cx="210" cy="144" rx="134" ry="78" fill="rgba(15,23,42,.07)"/>' +
+      innerWalls + outerWalls + topFaces + labelsSvg + '</svg>';
+
+    el.innerHTML = '<div style="position:relative"><div class="tip"></div>' + svg + legend + '</div>';
+    var tip = $('.tip', el), wrap = el.firstChild;
+    $$('.nh-d3-slice', el).forEach(function (p) {
+      p.addEventListener('mouseenter', function (e) {
+        var s = slices[+p.getAttribute('data-si')];
+        p.style.filter = 'brightness(1.06)';
+        tip.textContent = s.label + ': ' + s.val.toLocaleString() + ' (' + s.pct + '%)';
+        var br = wrap.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(br.width - 140, e.clientX - br.left - 55)) + 'px';
+        tip.style.top = Math.max(4, e.clientY - br.top - 42) + 'px';
+        tip.style.opacity = 1;
+      });
+      p.addEventListener('mousemove', function (e) {
+        var br = wrap.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(br.width - 140, e.clientX - br.left - 55)) + 'px';
+        tip.style.top = Math.max(4, e.clientY - br.top - 42) + 'px';
+      });
+      p.addEventListener('mouseleave', function () {
+        p.style.filter = '';
+        tip.style.opacity = 0;
+      });
+    });
+  };
 })();
 
 /* ---- loading spinners on buttons (links that navigate, form submits, ajax saves) ---- */

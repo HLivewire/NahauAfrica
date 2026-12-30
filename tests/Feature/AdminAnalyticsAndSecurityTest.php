@@ -78,7 +78,7 @@ class AdminAnalyticsAndSecurityTest extends TestCase
 
         // 2. Each of the 6 analytics sections loads cleanly on its own dedicated page with its specific charts
         $pages = [
-            'content' => ['Content Analytics', ['chContentMonthly', 'chMostViewed']],
+            'content' => ['Content Analytics', ['chContentDonut3d', 'chContentMonthly', 'chMostViewed']],
             'readers' => ['Reader Engagement Analytics', ['chNewVsReturning', 'chDailyActivity', 'chDevicePie', 'chSearchTerms']],
             'authors' => ['Authors &amp; Contributors Analytics', ['chTopAuthorsViews', 'chMostActiveAuthors']],
             'translation' => ['Translation &amp; Audio Analytics', ['chLangDonut', 'chMostPlayedAudio']],
@@ -184,10 +184,12 @@ class AdminAnalyticsAndSecurityTest extends TestCase
         $this->assertStringContainsString('/admin/stories?section=fiction', (string) $loginResp->headers->get('Location'));
     }
 
-    public function test_mandatory_admin_password_change_after_5_minutes_blocks_admin_until_updated(): void
+    public function test_mandatory_admin_password_change_after_30_days_blocks_admin_until_updated(): void
     {
-        // Admin whose password was changed 6 minutes ago (> 5 min policy)
-        $expiredAdmin = $this->createStaff('admin', 'OldAdmin@123', now()->subMinutes(6));
+        $this->assertSame(43200, (int) config('nahau.admin_password_max_age_minutes'));
+
+        // Admin whose password was changed 31 days ago (> 30-day policy)
+        $expiredAdmin = $this->createStaff('admin', 'OldAdmin@123', now()->subDays(31));
 
         // 1. Blocked from dashboard AND other protected admin pages
         $this->actingAs($expiredAdmin, 'web')
@@ -200,11 +202,13 @@ class AdminAnalyticsAndSecurityTest extends TestCase
             ->get('/admin/stories')
             ->assertRedirect(route('admin.password.expired'));
 
-        // 2. Mandatory password change page renders cleanly
+        // 2. Mandatory password change page renders cleanly with logo and 30 days policy
         $this->actingAs($expiredAdmin, 'web')
             ->withSession(['nahau_last_activity' => time()])
             ->get(route('admin.password.expired'))
             ->assertStatus(200)
+            ->assertSee('adminassets/img/nahau/logo-light.png', false)
+            ->assertSee('30 days', false)
             ->assertSee('Update Your Administrator Password', false)
             ->assertSee('Current Password', false)
             ->assertSee('New Password', false)

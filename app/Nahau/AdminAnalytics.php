@@ -230,6 +230,22 @@ class AdminAnalytics
                 'updated_at' => $row->updated_at ? Carbon::parse($row->updated_at)->diffForHumans() : '—',
             ])->all();
 
+        // Publications breakdown by section (for 3D Donut Chart)
+        $bySection = (clone self::canonicalBookRows())
+            ->where('news.status', 1)
+            ->selectRaw('newscategories.name as section_name, COUNT(news.id) as cnt')
+            ->groupBy('newscategories.id', 'newscategories.name')
+            ->orderByDesc('cnt')
+            ->get()
+            ->map(fn ($row) => [(string) $row->section_name, (int) $row->cnt])
+            ->all();
+        if ($draftStories > 0) {
+            $bySection[] = ['Drafts', $draftStories];
+        }
+        if ($pendingApproval > 0) {
+            $bySection[] = ['Pending Review', $pendingApproval];
+        }
+
         // Monthly publishing velocity (last 6 months)
         $monthlyTrend = [];
         for ($i = 5; $i >= 0; $i--) {
@@ -256,6 +272,7 @@ class AdminAnalytics
             'most_rated' => $mostRated,
             'recently_updated' => $recentlyUpdated,
             'monthly_trend' => $monthlyTrend,
+            'by_section' => $bySection,
         ];
     }
 

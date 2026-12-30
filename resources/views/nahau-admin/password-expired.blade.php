@@ -247,7 +247,7 @@
     <div class="pw-card">
         <div class="pw-top">
             <div class="pw-brand">
-                <img src="{{ asset('broadcast_logo_footer.png') }}" alt="Nahau Africa">
+                <img src="{{ asset('adminassets/img/nahau/logo-light.png') }}" alt="Nahau Africa">
                 <span class="pw-badge"><i class="fas fa-shield-halved"></i> Security Policy</span>
             </div>
             <h1>Update Your Administrator Password</h1>

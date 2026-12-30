@@ -107,15 +107,21 @@
 
   <div class="nh-2col rise">
     <div class="card">
+      <h4>Publications by Category (3D Ring Chart)</h4>
+      <p class="sub-t">Live share of stories across sections &amp; editorial statuses</p>
+      <div id="chContentDonut3d" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
       <h4>Published Stories Trend (Line Chart)</h4>
       <p class="sub-t">Stories published per month over the last 6 months</p>
       <div class="cwrap" id="chContentMonthly" style="margin-top:10px"></div>
     </div>
-    <div class="card">
-      <h4>Most Viewed Stories</h4>
-      <p class="sub-t">Highest views across all published stories ({{ number_format($C['total_views']) }} total views)</p>
-      <div id="chMostViewed" style="margin-top:8px"></div>
-    </div>
+  </div>
+
+  <div class="card rise" style="margin-bottom:16px">
+    <h4>Most Viewed Stories</h4>
+    <p class="sub-t">Highest views across all published stories ({{ number_format($C['total_views']) }} total views)</p>
+    <div id="chMostViewed" style="margin-top:8px"></div>
   </div>
 
   <div class="nh-2col rise">
@@ -389,9 +395,9 @@
 
   <div class="nh-2col rise">
     <div class="card">
-      <h4>Stories by Language (Donut Chart)</h4>
+      <h4>Stories by Language (3D Ring Chart)</h4>
       <p class="sub-t">Originals + visible published translations per language</p>
-      <div id="chLangDonut" style="margin-top:10px"></div>
+      <div id="chLangDonut" style="margin-top:6px"></div>
     </div>
     <div class="card">
       <h4>Most Played Audio (Horizontal Bar)</h4>
@@ -558,6 +564,7 @@
 
   if (sec === 'content') {
     var C = @json($C ?? []);
+    NH.donut3d(document.getElementById('chContentDonut3d'), C.by_section || [], { empty: 'No published stories found yet.' });
     NH.line(document.getElementById('chContentMonthly'), (C.monthly_trend || []).map(function (x) { return x.short; }), (C.monthly_trend || []).map(function (x) { return x.value; }), '#2563eb');
     NH.hbars(document.getElementById('chMostViewed'), (C.most_viewed || []).map(function (x) { return [x.title, x.views, x.section]; }), { color: 'linear-gradient(90deg, #2563eb, #60a5fa)', suffix: ' views', empty: 'No story views recorded yet.' });
   } else if (sec === 'readers') {
@@ -576,7 +583,7 @@
     NH.hbars(document.getElementById('chMostActiveAuthors'), (AU.most_active || []).map(function (a) { return [a.name, a.stories, a.chapters + ' chapters']; }), { color: 'linear-gradient(90deg, #2563eb, #38bdf8)', suffix: ' stories', empty: 'No published author stories yet.' });
   } else if (sec === 'translation') {
     var TA = @json($TA ?? []);
-    NH.donut(document.getElementById('chLangDonut'), TA.language_breakdown || []);
+    NH.donut3d(document.getElementById('chLangDonut'), TA.language_breakdown || [], { empty: 'No language data recorded yet.' });
     NH.hbars(document.getElementById('chMostPlayedAudio'), (TA.most_played_audio || []).map(function (x) { return [x.title, x.plays, x.language]; }), { color: 'linear-gradient(90deg, #0891b2, #06b6d4)', suffix: ' plays', empty: 'No chapter audio playback events recorded yet.' });
   } else if (sec === 'technical') {
     var T = @json($T ?? []);
