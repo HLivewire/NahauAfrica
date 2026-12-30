@@ -8,7 +8,7 @@
 <div class="ph rise">
     <div>
         <h2>Write for Us</h2>
-        <p>Manage the intro banner (above "Send us your story"), "What we publish" cards, and "How it works" step cards.</p>
+        <p>Manage the opening intro banner, "What we publish" cards, and "How it works" step cards.</p>
     </div>
     <div class="sp"></div>
     <a class="btn sec" href="{{ nroute('write') }}" target="_blank" rel="noopener">{!! Icons::svg('eye', 'sm') !!}Preview Write for Us</a>
@@ -18,7 +18,7 @@
 <style>.se-card-f .fg{display:flex;flex-direction:column;gap:5px}.se-card-f .fg label{margin:0;font-size:12.5px;font-weight:700;color:var(--mut)}.se-card-f .fg input,.se-card-f .fg textarea{width:100%;box-sizing:border-box;border:1px solid var(--bd);border-radius:8px;padding:8px 11px;font:inherit;font-size:13.5px;background:var(--bg);color:var(--fg)}</style>
 <div class="rise" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px">
     <a href="{{ route('sectioneditor.write.index', ['tab' => 'intro']) }}" class="btn {{ $tab === 'intro' ? '' : 'sec' }}">
-        Intro Banner (Before Submit Button)
+        Opening Intro Banner
     </a>
     <a href="{{ route('sectioneditor.write.index', ['tab' => 'publish']) }}" class="btn {{ $tab === 'publish' ? '' : 'sec' }}">
         What We Publish ({{ count($publishCards) }} cards)
@@ -28,30 +28,23 @@
     </a>
 </div>
 
-{{-- TAB 1: INTRO BANNER (Before "Send us your story" button) --}}
+{{-- TAB 1: OPENING INTRO BANNER --}}
 @if($tab === 'intro')
 <div class="card rise">
     <div class="sechd" style="margin-bottom:14px">
         <div>
             <h4>Write for Us — Opening Banner</h4>
-            <p class="sub-t">Displayed at the top of the Write for Us page right above the "Send us your story" button.</p>
+            <p class="sub-t">Displayed at the top of the Write for Us page.</p>
         </div>
     </div>
 
     <form method="post" action="{{ route('sectioneditor.write.intro.update') }}" class="f">
         @csrf @method('PUT')
 
-        <div class="row2">
-            <div class="fg">
-                <label for="eyebrow">Small Label (Eyebrow) *</label>
-                <input id="eyebrow" name="eyebrow" type="text" value="{{ old('eyebrow', $intro['eyebrow']) }}" required>
-                @error('eyebrow')<div class="err">{{ $message }}</div>@enderror
-            </div>
-            <div class="fg">
-                <label for="cta_label">Button Label *</label>
-                <input id="cta_label" name="cta_label" type="text" value="{{ old('cta_label', $intro['cta_label']) }}" required>
-                @error('cta_label')<div class="err">{{ $message }}</div>@enderror
-            </div>
+        <div class="fg">
+            <label for="eyebrow">Small Label (Eyebrow) *</label>
+            <input id="eyebrow" name="eyebrow" type="text" value="{{ old('eyebrow', $intro['eyebrow']) }}" required>
+            @error('eyebrow')<div class="err">{{ $message }}</div>@enderror
         </div>
 
         <div class="fg">

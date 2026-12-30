@@ -540,7 +540,7 @@ class SectionEditorController extends Controller
             'headline' => 'required|string|max:200',
             'paragraph_1' => 'required|string|max:1500',
             'paragraph_2' => 'nullable|string|max:1500',
-            'cta_label' => 'required|string|max:80',
+            'cta_label' => 'nullable|string|max:80',
         ]);
 
         SiteContent::put('write_for_us_intro', [
@@ -548,7 +548,7 @@ class SectionEditorController extends Controller
             'headline' => trim($d['headline']),
             'paragraph_1' => trim($d['paragraph_1']),
             'paragraph_2' => trim((string) ($d['paragraph_2'] ?? '')),
-            'cta_label' => trim($d['cta_label']),
+            'cta_label' => trim((string) ($d['cta_label'] ?? '')),
         ]);
 
         Audit::log('updated', null, 'Section editor updated Write for Us intro copy');

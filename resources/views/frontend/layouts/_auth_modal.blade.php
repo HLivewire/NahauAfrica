@@ -29,6 +29,21 @@
                 <span>{{ __('or with email') }}</span>
             </div>
 
+            <div class="nahau-lockout-box" id="nhModalLockoutBox" role="alert" aria-live="polite" hidden>
+                <div class="nahau-lockout-hd">
+                    <span class="nahau-lockout-ic" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <div class="nahau-lockout-title">
+                        <strong>{{ __('Account Temporarily Locked') }}</strong>
+                        <span id="nhModalLockoutEmail"></span>
+                    </div>
+                    <span class="nahau-lockout-clock" id="nhModalLockoutClock">05:00</span>
+                </div>
+                <p class="nahau-lockout-msg">{{ __('Too many consecutive failed login attempts (3/3). Please wait until 00:00 or sign in with another account.') }}</p>
+                <div class="nahau-lockout-track"><div class="nahau-lockout-bar" id="nhModalLockoutBar" style="width:100%"></div></div>
+            </div>
+
             <form action="{{ route('signin') }}" method="POST" id="nhModalFormLogin" class="nh-auth-form">
                 @csrf
                 <input type="hidden" name="return_to" id="nhModalLoginReturnTo" value="{{ request('return_to') ?: session('url.intended') }}">

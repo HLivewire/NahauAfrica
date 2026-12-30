@@ -4,21 +4,52 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Models\PendingRegistration;
+use App\Nahau\LoginThrottle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class SigninController extends Controller
 {
+    /**
+     * Authoritative per-account lockout status for real-time countdown persistence
+     * across refreshes, reopened browsers, and multiple tabs.
+     */
+    public function lockoutStatus(Request $request)
+    {
+        $email = LoginThrottle::normalize((string) $request->query('email', ''));
+
+        return response()->json(LoginThrottle::status($email));
+    }
+
     public function maanSigninLogin(Request $request)
     {
-        $email = strtolower(trim((string) $request->input('email')));
+        $email = LoginThrottle::normalize((string) $request->input('email'));
         $password = (string) $request->input('password');
         $returnUrl = $this->resolveReturnUrl($request);
+
+        // 1. Per-account lockout check (ONLY affects this specific email; never blocks other users)
+        $lockStatus = LoginThrottle::status($email);
+        if ($lockStatus['locked']) {
+            \App\Nahau\Audit::log('login_locked', null, 'Blocked login during 5m lockout: ' . $email, null, 'web');
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => __('This account is temporarily locked due to 3 consecutive failed login attempts.'),
+                    'lockout' => $lockStatus,
+                ], 429);
+            }
+
+            return redirect()->back()
+                ->withInput(['email' => $email])
+                ->with('nahau_panel', 'login')
+                ->with('nahau_lockout', $lockStatus);
+        }
 
         // Staff (admin / super admin / editors / authors / writers) sign in first and go straight to their role dashboard.
         $staff = \App\Models\User::where('email', $email)->first();
         if ($staff && (int) $staff->is_active !== 0 && \Illuminate\Support\Facades\Hash::check($password, $staff->password)) {
+            LoginThrottle::clear($email);
             Auth::guard('web')->login($staff);
             $request->session()->regenerate();
             $request->session()->put('nahau_last_activity', time());
@@ -32,6 +63,7 @@ class SigninController extends Controller
         $credentials = ['email' => $email, 'password' => $password];
 
         if (Auth::guard('maanuser')->attempt($credentials)) {
+            LoginThrottle::clear($email);
             $request->session()->regenerate();
             $request->session()->put('nahau_last_activity', time());
             Session::flash('message', 'Welcome back to Nahau Africa!');
@@ -49,8 +81,33 @@ class SigninController extends Controller
         }
 
         \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: ' . $email, null, 'web');
-        $this->setError('Invalid Email or Password !');
-        return redirect()->back()->withInput(['email' => $email])->with('nahau_panel', 'login');
+
+        // 2. Record failed attempt strictly for THIS user account only
+        $failure = LoginThrottle::recordFailure($email);
+        if ($failure['locked']) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => __('Too many failed login attempts. This account is temporarily locked for 5 minutes.'),
+                    'lockout' => $failure,
+                ], 429);
+            }
+
+            return redirect()->back()
+                ->withInput(['email' => $email])
+                ->with('nahau_panel', 'login')
+                ->with('nahau_lockout', $failure);
+        }
+
+        $rem = (int) ($failure['remaining_attempts'] ?? 0);
+        $errMsg = $rem > 0
+            ? __('Invalid Email or Password! :count attempt(s) remaining before a 5-minute lockout.', ['count' => $rem])
+            : __('Invalid Email or Password!');
+        $this->setError($errMsg);
+
+        return redirect()->back()
+            ->withInput(['email' => $email])
+            ->with('nahau_panel', 'login')
+            ->with('nahau_login_attempts', $failure);
     }
 
     public function maanSignout()

@@ -109,11 +109,12 @@ Route::post('/api/set-intended-read', function (\Illuminate\Http\Request $reques
     return response()->json(['ok' => true]);
 });
 Route::get('/api/latest-stories', [\App\Http\Controllers\Nahau\PageController::class, 'latestStories'])->name('api.latest.stories');
-Route::post('/signin',[SigninController::class,'maanSigninLogin'])->middleware('throttle:10,1')->name('signin');
+Route::get('/auth/lockout-status',[SigninController::class,'lockoutStatus'])->name('auth.lockout.status');
+Route::post('/signin',[SigninController::class,'maanSigninLogin'])->middleware('throttle:60,1')->name('signin');
 Route::get('/signout',[SigninController::class, 'maanSignout'])->name('signout');
 // Route login
 Route::get('/login',[AuthController::class,'maanIndex'])->name('login');
-Route::post('/login',[AuthController::class,'maanLogin'])->middleware('throttle:10,1');
+Route::post('/login',[AuthController::class,'maanLogin'])->middleware('throttle:60,1');
 Route::get('/logout',[AuthController::class,'maanLogout'])->name('logout');
 
 // User invitation acceptance routes

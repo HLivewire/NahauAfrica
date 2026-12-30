@@ -30,8 +30,20 @@ class AuthController extends Controller
      */
     public function maanLogin(Request $request)
     {
-        $u = \App\Models\User::where('email', $request->email)->first();
+        $email = \App\Nahau\LoginThrottle::normalize((string) $request->email);
+        $lockStatus = \App\Nahau\LoginThrottle::status($email);
+        if ($lockStatus['locked']) {
+            \App\Nahau\Audit::log('login_locked', null, 'Blocked staff login during 5m lockout: ' . $email, null, 'web');
+
+            return redirect('/')
+                ->withInput(['email' => $email])
+                ->with('nahau_panel', 'login')
+                ->with('nahau_lockout', $lockStatus);
+        }
+
+        $u = \App\Models\User::where('email', $email)->first();
         if ($u && (int) $u->is_active !== 0 && \Illuminate\Support\Facades\Hash::check((string) $request->password, $u->password)) {
+            \App\Nahau\LoginThrottle::clear($email);
             $expiredReturn = $request->session()->pull('nahau_expired_return');
             Auth::guard('web')->login($u);
             $request->session()->regenerate();
@@ -42,9 +54,23 @@ class AuthController extends Controller
             }
             return redirect()->intended(\App\Nahau\Panel::homeRoute($u));
         } else {
-            \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: '.$request->email, null, 'web');
-            $this->setError('Invalid Email or Password !');
-            return redirect('/')->withInput($request->only('email'))->with('nahau_panel', 'login');
+            \App\Nahau\Audit::log('login_failed', null, 'Kuingia kumeshindwa: ' . $email, null, 'web');
+            $failure = \App\Nahau\LoginThrottle::recordFailure($email);
+            if ($failure['locked']) {
+                return redirect('/')
+                    ->withInput(['email' => $email])
+                    ->with('nahau_panel', 'login')
+                    ->with('nahau_lockout', $failure);
+            }
+
+            $rem = (int) ($failure['remaining_attempts'] ?? 0);
+            $this->setError($rem > 0
+                ? __('Invalid Email or Password! :count attempt(s) remaining before a 5-minute lockout.', ['count' => $rem])
+                : __('Invalid Email or Password!'));
+
+            return redirect('/')
+                ->withInput(['email' => $email])
+                ->with('nahau_panel', 'login');
         }
     }
     public function maanLogout()
