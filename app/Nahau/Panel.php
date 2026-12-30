@@ -155,7 +155,16 @@ class Panel
 
         $tree = [
             ['s' => 'Home'],
-            ['home', 'Dashboard', route('admin.dashboard'), 'AETWC', 'dashboard'],
+            ['home', 'Dashboard', [
+                ['Overview', route('admin.dashboard'), 'A', 'dashboard'],
+                ['Content Analytics', route('admin.analytics', 'content'), 'A', 'an-content'],
+                ['Reader Engagement', route('admin.analytics', 'readers'), 'A', 'an-readers'],
+                ['Authors & Contributors', route('admin.analytics', 'authors'), 'A', 'an-authors'],
+                ['Translation & Audio', route('admin.analytics', 'translation'), 'A', 'an-translation'],
+                ['Technical Monitoring', route('admin.analytics', 'technical'), 'A', 'an-technical'],
+                ['Editorial Workflow', route('admin.analytics', 'editorial'), 'A', 'an-editorial'],
+            ]],
+            ['home', 'Dashboard', route('admin.dashboard'), 'ETWC', 'dashboard'],
             ['s' => 'Content'],
             ['file', 'Stories', [
                 ['Hadithi zote', route('admin.stories'), 'AETWC', 'news'],

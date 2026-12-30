@@ -216,6 +216,10 @@ Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->nam
     })->whereIn('lang', ['sw', 'en'])->name('lang');
     Route::get('/',[\App\Http\Controllers\Admin\PanelController::class,'dashboard'])->name('dashboard');
     Route::get('/dashboard',[\App\Http\Controllers\Admin\PanelController::class,'dashboard']);
+    Route::get('/analytics/{section}', [\App\Http\Controllers\Admin\PanelController::class, 'analyticsSection'])
+        ->middleware('role:super-admin,admin')
+        ->whereIn('section', ['content', 'readers', 'authors', 'translation', 'technical', 'editorial'])
+        ->name('analytics');
 
     // NahauAfrica panel: my profile and password (everybody), users and roles (Administrator only)
     Route::prefix('panel')->name('panel.')->controller(\App\Http\Controllers\Admin\PanelController::class)->group(function () {

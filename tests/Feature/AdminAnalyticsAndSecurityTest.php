@@ -54,31 +54,47 @@ class AdminAnalyticsAndSecurityTest extends TestCase
     {
         $admin = $this->createStaff('admin', 'FreshPass@123', now());
 
-        $resp = $this->actingAs($admin, 'web')
+        // 1. Overview page renders sidebar Dashboard dropdown with all separate analytics links
+        $overview = $this->actingAs($admin, 'web')
             ->withSession(['nahau_last_activity' => time()])
             ->get('/admin?range=30');
 
-        $resp->assertStatus(200);
-        $resp->assertSee('1. Content Analytics', false);
-        $resp->assertSee('2. Reader Engagement Analytics', false);
-        $resp->assertSee('3. Authors &amp; Contributors Analytics', false);
-        $resp->assertSee('4. Translation &amp; Audio Analytics', false);
-        $resp->assertSee('5. Website Traffic &amp; Technical Monitoring', false);
-        $resp->assertSee('6. Editorial Workflow Analytics', false);
-
-        // Verify all required chart mount points exist
+        $overview->assertStatus(200);
+        $overview->assertSee('data-g="Dashboard"', false);
         foreach ([
-            'chContentMonthly',
-            'chNewVsReturning',
-            'chDailyActivity',
-            'chDevicePie',
-            'chSearchTerms',
-            'chUptimeLine',
-            'chServerResources',
-            'chEditorStacked',
-            'chApprovalFunnel',
-        ] as $chartId) {
-            $resp->assertSee('id="' . $chartId . '"', false);
+            route('admin.analytics', 'content'),
+            route('admin.analytics', 'readers'),
+            route('admin.analytics', 'authors'),
+            route('admin.analytics', 'translation'),
+            route('admin.analytics', 'technical'),
+            route('admin.analytics', 'editorial'),
+        ] as $navUrl) {
+            $overview->assertSee($navUrl, false);
+        }
+        $overview->assertSee('id="chOvMonthly"', false);
+        $overview->assertSee('id="chOvReaders"', false);
+        // Overview should NOT cram Technical Monitoring charts onto the main overview page
+        $overview->assertDontSee('id="chUptimeLine"', false);
+
+        // 2. Each of the 6 analytics sections loads cleanly on its own dedicated page with its specific charts
+        $pages = [
+            'content' => ['Content Analytics', ['chContentMonthly', 'chMostViewed']],
+            'readers' => ['Reader Engagement Analytics', ['chNewVsReturning', 'chDailyActivity', 'chDevicePie', 'chSearchTerms']],
+            'authors' => ['Authors &amp; Contributors Analytics', ['chTopAuthorsViews', 'chMostActiveAuthors']],
+            'translation' => ['Translation &amp; Audio Analytics', ['chLangDonut', 'chMostPlayedAudio']],
+            'technical' => ['Website Traffic &amp; Technical Monitoring', ['chUptimeLine', 'chServerResources']],
+            'editorial' => ['Editorial Workflow Analytics', ['chEditorStacked', 'chApprovalFunnel']],
+        ];
+
+        foreach ($pages as $slug => [$heading, $chartIds]) {
+            $r = $this->actingAs($admin, 'web')
+                ->withSession(['nahau_last_activity' => time()])
+                ->get('/admin/analytics/' . $slug . '?range=30');
+            $r->assertStatus(200);
+            $r->assertSee($heading, false);
+            foreach ($chartIds as $cid) {
+                $r->assertSee('id="' . $cid . '"', false);
+            }
         }
 
         $data = AdminAnalytics::build(30);

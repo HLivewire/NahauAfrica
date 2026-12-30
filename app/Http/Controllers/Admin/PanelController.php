@@ -275,6 +275,79 @@ class PanelController extends Controller
         return view('nahau-admin.dashboard', $d + ['canInbox' => Panel::canRes('submissions'), 'full' => in_array(Panel::letter(), ['A', 'E'], true)]);
     }
 
+    /**
+     * Dedicated Administrator Analytics sub-pages accessed from the Dashboard sidebar dropdown:
+     * /admin/analytics/{content|readers|authors|translation|technical|editorial}
+     */
+    public function analyticsSection(Request $r, string $section)
+    {
+        abort_unless(Panel::isAdmin(), 403);
+        $catalog = [
+            'content' => [
+                'title' => 'Content Analytics',
+                'subtitle' => 'Stories inventory, drafts, pending approvals, rejections, ratings, scheduled releases, and top-performing titles.',
+                'icon' => 'fa-book-open',
+                'color' => '#2563eb',
+                'bg' => 'rgba(37,99,235,.12)',
+                'cta_label' => 'Manage All Stories',
+                'cta_url' => route('admin.stories'),
+            ],
+            'readers' => [
+                'title' => 'Reader Engagement Analytics',
+                'subtitle' => 'Live readership activity, new vs returning readers, reading duration, device breakdown, traffic channels, and search insights.',
+                'icon' => 'fa-users',
+                'color' => '#d91c24',
+                'bg' => 'rgba(217,28,36,.12)',
+            ],
+            'authors' => [
+                'title' => 'Authors & Contributors Analytics',
+                'subtitle' => 'Contributor productivity, approval rates, inactive writers, engagement impact, and live Author Leaderboard.',
+                'icon' => 'fa-feather-pointed',
+                'color' => '#7c3aed',
+                'bg' => 'rgba(124,58,237,.12)',
+                'cta_label' => 'Manage Contributors',
+                'cta_url' => route('admin.nahau.index', 'authors'),
+            ],
+            'translation' => [
+                'title' => 'Translation & Audio Analytics',
+                'subtitle' => 'Multilingual coverage, pending vs completed translations, audio stories, playback counts, and completion rates.',
+                'icon' => 'fa-headphones',
+                'color' => '#0891b2',
+                'bg' => 'rgba(8,145,178,.12)',
+                'cta_label' => 'Moderate Translations & Audio',
+                'cta_url' => route('admin.translations.index'),
+            ],
+            'technical' => [
+                'title' => 'Website Traffic & Technical Monitoring',
+                'subtitle' => 'Real-time website uptime, server response time, failed/500 requests, storage & DB footprint, sessions, and security alerts.',
+                'icon' => 'fa-server',
+                'color' => '#16a34a',
+                'bg' => 'rgba(22,163,74,.12)',
+                'cta_label' => 'View Audit Logs',
+                'cta_url' => route('admin.audit'),
+            ],
+            'editorial' => [
+                'title' => 'Editorial Workflow Analytics',
+                'subtitle' => 'Pending reviews, average approval turnaround, revision bottlenecks, overdue reviews, editor output, and publishing funnel.',
+                'icon' => 'fa-clipboard-check',
+                'color' => '#ea580c',
+                'bg' => 'rgba(234,88,12,.12)',
+                'cta_label' => 'Open Stories Queue',
+                'cta_url' => route('admin.stories'),
+            ],
+        ];
+
+        abort_unless(isset($catalog[$section]), 404);
+        $range = in_array((int) $r->query('range'), [7, 14, 30, 90], true) ? (int) $r->query('range') : 30;
+        $data = AdminAnalytics::buildSection($section, $range);
+
+        return view('nahau-admin.analytics-section', [
+            'section' => $section,
+            'meta' => $catalog[$section],
+            'adminAnalytics' => $data,
+        ]);
+    }
+
     /** Date-range analytics: reads per day, countries, most-read, returning readers, monthly stories. */
     private function analytics(Request $r): array
     {

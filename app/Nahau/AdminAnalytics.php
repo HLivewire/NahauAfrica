@@ -36,6 +36,16 @@ class AdminAnalytics
 
     public static function build(int $rangeDays = 30): array
     {
+        return self::buildForSections(['content', 'readers', 'authors', 'translation', 'technical', 'editorial'], $rangeDays);
+    }
+
+    public static function buildSection(string $section, int $rangeDays = 30): array
+    {
+        return self::buildForSections([$section], $rangeDays);
+    }
+
+    private static function buildForSections(array $sections, int $rangeDays = 30): array
+    {
         $rangeDays = in_array($rangeDays, [7, 14, 30, 90], true) ? $rangeDays : 30;
         $since = now()->subDays($rangeDays - 1)->startOfDay();
         $dayKeys = [];
@@ -46,23 +56,18 @@ class AdminAnalytics
             $dayLabels[] = $d->format($rangeDays <= 14 ? 'D d' : 'M j');
         }
 
-        $content = self::contentAnalytics();
-        $readers = self::readerEngagementAnalytics($since, $dayKeys, $dayLabels);
-        $authors = self::authorAnalytics();
-        $translationAudio = self::translationAndAudioAnalytics();
-        $technical = self::technicalMonitoring($since, $dayKeys, $dayLabels);
-        $editorial = self::editorialWorkflowAnalytics();
+        $want = fn (string $k) => in_array($k, $sections, true);
 
         return [
             'range' => $rangeDays,
             'period_label' => $since->format('M j, Y') . ' – ' . now()->format('M j, Y'),
-            'content' => $content,
-            'readers' => $readers,
-            'authors' => $authors,
-            'translation_audio' => $translationAudio,
-            'technical' => $technical,
-            'editorial' => $editorial,
-            // Backwards-compatible headline counts for existing overview widgets
+            'content' => $want('content') ? self::contentAnalytics() : null,
+            'readers' => $want('readers') ? self::readerEngagementAnalytics($since, $dayKeys, $dayLabels) : null,
+            'authors' => $want('authors') ? self::authorAnalytics() : null,
+            'translation_audio' => $want('translation') ? self::translationAndAudioAnalytics() : null,
+            'technical' => $want('technical') ? self::technicalMonitoring($since, $dayKeys, $dayLabels) : null,
+            'editorial' => $want('editorial') ? self::editorialWorkflowAnalytics() : null,
+            // Backwards-compatible headline counts for overview widgets
             'subs' => Schema::hasTable('nahau_subscribers')
                 ? NahauSubscriber::whereNotNull('confirmed_at')->whereNull('unsubscribed_at')->count()
                 : 0,
