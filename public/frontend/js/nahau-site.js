@@ -90,7 +90,22 @@
       }
       e.preventDefault();
       fetch(f.action, { method: 'POST', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: new FormData(f) })
-        .then(function (r) { if (!r.ok) throw 0; var h = d.documentElement.lang === 'sw' ? 'Asante! Uko kwenye orodha — tazama hadithi yetu ijayo.' : "Asante! You're on the list — look out for our next story."; f.outerHTML = '<div role="status"><h2>' + h + '</h2></div>'; })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (data) {
+            if (!r.ok) {
+              var msg = (data && data.message) ? data.message : (d.documentElement.lang === 'sw' ? 'Tafadhali weka barua pepe sahihi.' : 'Please enter a valid permanent email address.');
+              err.textContent = msg;
+              return;
+            }
+            var h = d.documentElement.lang === 'sw'
+              ? 'Fungua Gmail yako kuthibitisha!'
+              : 'Check your Gmail inbox to confirm!';
+            var p = d.documentElement.lang === 'sw'
+              ? 'Tumekutumia kiungo cha uthibitisho kwenye barua pepe yako. Tafadhali fungua Gmail yako na ubofye kiungo hicho ili kukamilisha usajili wako.'
+              : 'We have sent a confirmation link to your email address. Please open your Gmail inbox and click the confirmation link to activate your subscription.';
+            f.outerHTML = '<div role="status" style="max-width:560px;margin:0 auto"><h2 style="margin-bottom:10px">' + h + '</h2><p style="margin:0;opacity:.95">' + p + '</p></div>';
+          });
+        })
         .catch(function () { f.submit(); });
     });
   });

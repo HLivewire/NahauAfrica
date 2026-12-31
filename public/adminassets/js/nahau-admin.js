@@ -494,6 +494,174 @@
       });
     });
   };
+
+  /* ---- Interactive Segmented Inquiries Ring Chart (distinct colors, center total, hover %, click count, legend) ---- */
+  NH.inquiryRing = function (el, segments, opts) {
+    if (!el) return;
+    opts = opts || {};
+    var items = (segments || []).map(function (s) {
+      return {
+        key: s.key || '',
+        label: s.label || '',
+        value: Math.max(0, Number(s.value || 0)),
+        color: s.color || '#2563EB'
+      };
+    });
+    var total = items.reduce(function (a, b) { return a + b.value; }, 0);
+    var cx = 160, cy = 160, outerR = 104, innerR = 64, tickR1 = 118, tickR2 = 128;
+
+    // Subtle precision outer tick marks (inspired by high-tech segmented ring UI)
+    var ticks = '<circle cx="' + cx + '" cy="' + cy + '" r="' + tickR1 + '" fill="none" stroke="rgba(148,163,184,.28)" stroke-width="1"/>' +
+                '<circle cx="' + cx + '" cy="' + cy + '" r="' + (tickR2 + 6) + '" fill="none" stroke="rgba(148,163,184,.22)" stroke-width="1" stroke-dasharray="3 5"/>';
+    for (var ti = 0; ti < 60; ti++) {
+      var ta = (ti / 60) * Math.PI * 2;
+      var len = ti % 5 === 0 ? 10 : 5;
+      var x1 = (cx + Math.cos(ta) * tickR1).toFixed(1), y1 = (cy + Math.sin(ta) * tickR1).toFixed(1);
+      var x2 = (cx + Math.cos(ta) * (tickR1 + len)).toFixed(1), y2 = (cy + Math.sin(ta) * (tickR1 + len)).toFixed(1);
+      ticks += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(100,116,139,' + (ti % 5 === 0 ? '.42' : '.22') + ')" stroke-width="' + (ti % 5 === 0 ? '1.6' : '1') + '"/>';
+    }
+
+    function arcPath(a0, a1, rOut, rIn) {
+      if ((a1 - a0) >= Math.PI * 1.999) {
+        return 'M' + (cx + rOut) + ',' + cy + ' A' + rOut + ',' + rOut + ' 0 1,0 ' + (cx - rOut) + ',' + cy + ' A' + rOut + ',' + rOut + ' 0 1,0 ' + (cx + rOut) + ',' + cy +
+               ' M' + (cx + rIn) + ',' + cy + ' A' + rIn + ',' + rIn + ' 0 1,1 ' + (cx - rIn) + ',' + cy + ' A' + rIn + ',' + rIn + ' 0 1,1 ' + (cx + rIn) + ',' + cy + ' Z';
+      }
+      var x0 = (cx + Math.cos(a0) * rOut).toFixed(2), y0 = (cy + Math.sin(a0) * rOut).toFixed(2);
+      var x1 = (cx + Math.cos(a1) * rOut).toFixed(2), y1 = (cy + Math.sin(a1) * rOut).toFixed(2);
+      var ix1 = (cx + Math.cos(a1) * rIn).toFixed(2), iy1 = (cy + Math.sin(a1) * rIn).toFixed(2);
+      var ix0 = (cx + Math.cos(a0) * rIn).toFixed(2), iy0 = (cy + Math.sin(a0) * rIn).toFixed(2);
+      var lg = (a1 - a0) > Math.PI ? 1 : 0;
+      return 'M' + x0 + ',' + y0 + ' A' + rOut + ',' + rOut + ' 0 ' + lg + ',1 ' + x1 + ',' + y1 +
+             ' L' + ix1 + ',' + iy1 + ' A' + rIn + ',' + rIn + ' 0 ' + lg + ',0 ' + ix0 + ',' + iy0 + ' Z';
+    }
+
+    var slicesHtml = '';
+    var nonZero = items.filter(function (s) { return s.value > 0; });
+    if (total === 0) {
+      slicesHtml = '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((outerR + innerR) / 2) + '" fill="none" stroke="rgba(148,163,184,.25)" stroke-width="' + (outerR - innerR) + '"/>';
+    } else {
+      var gap = nonZero.length > 1 ? 0.035 : 0;
+      var angle = -Math.PI / 2;
+      items.forEach(function (s, idx) {
+        if (s.value <= 0) return;
+        var span = (s.value / total) * Math.PI * 2;
+        var a0 = angle + gap / 2;
+        var a1 = angle + span - gap / 2;
+        if (a1 <= a0) { a0 = angle; a1 = angle + span; }
+        angle += span;
+        var pct = ((s.value / total) * 100).toFixed(1).replace(/\.0$/, '');
+        var rOut = outerR + (idx % 2 === 0 ? 4 : 0); // subtle stepped depth like reference ring
+        slicesHtml += '<path class="nh-inq-seg" data-idx="' + idx + '" data-pct="' + pct + '" d="' + arcPath(a0, a1, rOut, innerR) + '" fill="' + s.color + '" fill-rule="evenodd" style="cursor:pointer;transition:transform .22s ease,filter .22s ease;transform-origin:' + cx + 'px ' + cy + 'px;filter:drop-shadow(0 4px 8px rgba(15,23,42,.14))"/>';
+      });
+    }
+
+    var svg = '<svg viewBox="0 0 320 320" role="img" aria-label="Inquiries status ring chart" style="width:100%;max-width:290px;height:auto;display:block;margin:0 auto">' +
+      ticks + slicesHtml +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (innerR - 4) + '" fill="var(--card,#ffffff)" stroke="rgba(148,163,184,.22)" stroke-width="1"/>' +
+      '<text class="nh-inq-cval" x="' + cx + '" y="' + (cy - 2) + '" text-anchor="middle" style="font:800 30px var(--font);fill:var(--tx,#0f172a)">' + total.toLocaleString() + '</text>' +
+      '<text class="nh-inq-clbl" x="' + cx + '" y="' + (cy + 19) + '" text-anchor="middle" style="font:700 11.5px var(--font);fill:var(--mut,#64748b);text-transform:uppercase;letter-spacing:.05em">Total Inquiries</text>' +
+      '<text class="nh-inq-csub" x="' + cx + '" y="' + (cy + 36) + '" text-anchor="middle" style="font:600 11px var(--font);fill:var(--mut,#64748b)">Hover % · Click count</text>' +
+      '</svg>';
+
+    var legendHtml = '<div class="nh-inq-legend" style="display:flex;flex-direction:column;gap:8px;justify-content:center;min-width:200px;flex:1">' +
+      items.map(function (s, idx) {
+        var pct = total > 0 ? ((s.value / total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
+        return '<button type="button" class="nh-inq-leg-btn" data-idx="' + idx + '" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer;text-align:left;transition:border-color .16s,transform .16s">' +
+          '<i style="width:12px;height:12px;border-radius:4px;background:' + s.color + ';flex:none"></i>' +
+          '<span style="flex:1;font-size:13px;font-weight:700">' + esc(s.label) + '</span>' +
+          '<strong style="font-size:13px">' + s.value.toLocaleString() + '</strong>' +
+          '<small style="min-width:42px;text-align:right;color:var(--mut);font-weight:700">' + pct + '%</small>' +
+          '</button>';
+      }).join('') + '</div>';
+
+    el.innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:20px;position:relative"><div class="tip"></div><div style="flex:0 0 290px;max-width:100%;margin:0 auto">' + svg + '</div>' + legendHtml + '</div>';
+
+    var cVal = $('.nh-inq-cval', el);
+    var cLbl = $('.nh-inq-clbl', el);
+    var cSub = $('.nh-inq-csub', el);
+    var tip = $('.tip', el);
+    var wrap = el.firstChild;
+    var selectedIdx = null;
+
+    function showDefault() {
+      if (selectedIdx !== null && items[selectedIdx]) {
+        var s = items[selectedIdx];
+        var pct = total > 0 ? ((s.value / total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
+        cVal.textContent = s.value.toLocaleString();
+        cVal.style.fill = s.color;
+        cLbl.textContent = s.label;
+        cSub.textContent = pct + '% · Click again for total';
+        return;
+      }
+      cVal.textContent = total.toLocaleString();
+      cVal.style.fill = 'var(--tx,#0f172a)';
+      cLbl.textContent = 'Total Inquiries';
+      cSub.textContent = 'Hover % · Click count';
+    }
+
+    function highlightIdx(idx, isHover, evt) {
+      var s = items[idx];
+      if (!s) return;
+      var pct = total > 0 ? ((s.value / total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
+      $$('.nh-inq-seg', el).forEach(function (p) {
+        var active = Number(p.getAttribute('data-idx')) === idx;
+        p.style.transform = active ? 'scale(1.045)' : 'scale(1)';
+        p.style.opacity = active ? '1' : '0.78';
+      });
+      $$('.nh-inq-leg-btn', el).forEach(function (b) {
+        var active = Number(b.getAttribute('data-idx')) === idx;
+        b.style.borderColor = active ? s.color : 'var(--bd)';
+      });
+      if (isHover) {
+        cVal.textContent = pct + '%';
+        cVal.style.fill = s.color;
+        cLbl.textContent = s.label;
+        cSub.textContent = 'Click to view count';
+        if (evt && tip) {
+          tip.textContent = s.label + ': ' + pct + '%';
+          var br = wrap.getBoundingClientRect();
+          tip.style.left = Math.max(8, Math.min(br.width - 150, evt.clientX - br.left - 55)) + 'px';
+          tip.style.top = Math.max(4, evt.clientY - br.top - 42) + 'px';
+          tip.style.opacity = 1;
+        }
+      }
+    }
+
+    function resetHover() {
+      $$('.nh-inq-seg', el).forEach(function (p) {
+        var active = selectedIdx !== null && Number(p.getAttribute('data-idx')) === selectedIdx;
+        p.style.transform = active ? 'scale(1.045)' : 'scale(1)';
+        p.style.opacity = (selectedIdx === null || active) ? '1' : '0.72';
+      });
+      $$('.nh-inq-leg-btn', el).forEach(function (b) {
+        var active = selectedIdx !== null && Number(b.getAttribute('data-idx')) === selectedIdx;
+        b.style.borderColor = active ? items[selectedIdx].color : 'var(--bd)';
+      });
+      if (tip) tip.style.opacity = 0;
+      showDefault();
+    }
+
+    function toggleSelect(idx) {
+      selectedIdx = (selectedIdx === idx) ? null : idx;
+      if (tip) tip.style.opacity = 0;
+      resetHover();
+    }
+
+    $$('.nh-inq-seg', el).forEach(function (p) {
+      var idx = Number(p.getAttribute('data-idx'));
+      p.addEventListener('mouseenter', function (e) { highlightIdx(idx, true, e); });
+      p.addEventListener('mousemove', function (e) { highlightIdx(idx, true, e); });
+      p.addEventListener('mouseleave', resetHover);
+      p.addEventListener('click', function () { toggleSelect(idx); });
+    });
+
+    $$('.nh-inq-leg-btn', el).forEach(function (b) {
+      var idx = Number(b.getAttribute('data-idx'));
+      b.addEventListener('mouseenter', function () { highlightIdx(idx, true, null); });
+      b.addEventListener('mouseleave', resetHover);
+      b.addEventListener('click', function () { toggleSelect(idx); });
+    });
+  };
 })();
 
 /* ---- loading spinners on buttons (links that navigate, form submits, ajax saves) ---- */

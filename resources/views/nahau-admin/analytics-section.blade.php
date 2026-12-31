@@ -9,6 +9,8 @@
     $TA = $A['translation_audio'] ?? null;
     $T = $A['technical'] ?? null;
     $ED = $A['editorial'] ?? null;
+    $SUB = $A['subscribers'] ?? null;
+    $INQ = $A['inquiries'] ?? null;
 @endphp
 
 <style>
@@ -554,6 +556,195 @@
       <div id="chApprovalFunnel" style="margin-top:10px"></div>
     </div>
   </div>
+
+{{-- =====================================================================
+     7. SUBSCRIBER & NEWSLETTER ANALYTICS
+===================================================================== --}}
+@elseif($section === 'subscribers' && $SUB)
+  <div class="nh-kpi-grid rise">
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Total Subscribers</span><i class="fas fa-users" style="color:#2563eb"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['total_subscribers']) }}</div>
+      <div class="nh-kpi-meta">All registered subscribers</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">New Subscribers</span><i class="fas fa-user-plus" style="color:#16a34a"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['new_subscribers']) }}</div>
+      <div class="nh-kpi-meta">Gained in last {{ $A['range'] }} days</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Active Subscribers</span><i class="fas fa-circle-check" style="color:#0891b2"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['active_subscribers']) }}</div>
+      <div class="nh-kpi-meta">Confirmed &amp; active ({{ number_format($SUB['pending_subscribers']) }} pending)</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Unsubscribed Users</span><i class="fas fa-user-slash" style="color:#dc2626"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['unsubscribed_users']) }}</div>
+      <div class="nh-kpi-meta">Opted out of newsletters</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Subscription Growth</span><i class="fas fa-arrow-trend-up" style="color:#16a34a"></i></div>
+      <div class="nh-kpi-val">+{{ number_format($SUB['growth_pct'], 1) }}%</div>
+      <div class="nh-kpi-meta">Growth over selected period</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Newsletter Open Rate</span><i class="fas fa-envelope-open-text" style="color:#7c3aed"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['open_rate'], 1) }}%</div>
+      <div class="nh-kpi-meta">{{ number_format($SUB['unique_opens']) }} opens / {{ number_format($SUB['total_sent_emails']) }} sent</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Newsletter Click Rate</span><i class="fas fa-arrow-pointer" style="color:#ea580c"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['click_rate'], 1) }}%</div>
+      <div class="nh-kpi-meta">{{ number_format($SUB['unique_clicks']) }} unique clicks</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Subscriber Story Views</span><i class="fas fa-book-open-reader" style="color:#d91c24"></i></div>
+      <div class="nh-kpi-val">{{ number_format($SUB['subscriber_story_views']) }}</div>
+      <div class="nh-kpi-meta">Story opens from newsletters</div>
+    </div>
+  </div>
+
+  <div class="nh-2col rise">
+    <div class="card">
+      <h4>Subscription Growth Over Time (Multi-Line Chart)</h4>
+      <p class="sub-t">Cumulative audience growth vs daily new subscribers</p>
+      <div class="cwrap" id="chSubGrowth" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h4>Active Subscribers by Story Interest</h4>
+      <p class="sub-t">Distribution across Fiction, Relationships, and African Heroes</p>
+      <div id="chSubInterests" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div class="card rise">
+    <h4>Newsletter Campaign Performance</h4>
+    <p class="sub-t">Live delivery, open rate, click rate, and story views for each sent campaign</p>
+    @if(count($SUB['campaign_performance']))
+      <div class="tw">
+        <table>
+          <thead><tr><th>Subject</th><th>Section</th><th>Delivered</th><th>Open Rate</th><th>Click Rate</th><th>Story Views</th><th>Sent</th></tr></thead>
+          <tbody>
+            @foreach($SUB['campaign_performance'] as $cp)
+              <tr>
+                <td><div class="t">{{ $cp['subject'] }}</div></td>
+                <td><span class="bdg in">{{ ucfirst(str_replace('-', ' ', $cp['section'])) }}</span></td>
+                <td><b>{{ number_format($cp['sent']) }}</b></td>
+                <td><span class="bdg ok">{{ number_format($cp['open_rate'], 1) }}%</span></td>
+                <td><span class="bdg pr">{{ number_format($cp['click_rate'], 1) }}%</span></td>
+                <td><b>{{ number_format($cp['story_views']) }}</b></td>
+                <td style="font-size:12px;color:var(--mut)">{{ $cp['sent_at'] }}</td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @else
+      <div class="empty" style="padding:18px 10px">No newsletter campaigns dispatched yet.</div>
+    @endif
+  </div>
+
+{{-- =====================================================================
+     8. INQUIRIES ANALYTICS
+===================================================================== --}}
+@elseif($section === 'inquiries' && $INQ)
+  <div class="nh-kpi-grid rise">
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Unanswered Inquiries</span><i class="fas fa-envelope" style="color:#d97706"></i></div>
+      <div class="nh-kpi-val" style="color:{{ $INQ['unanswered'] ? '#d97706' : 'var(--tx)' }}">{{ number_format($INQ['unanswered']) }}</div>
+      <div class="nh-kpi-meta">Waiting for an admin reply</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Overdue Inquiries</span><i class="fas fa-clock" style="color:#dc2626"></i></div>
+      <div class="nh-kpi-val" style="color:{{ $INQ['overdue'] ? '#dc2626' : 'var(--tx)' }}">{{ number_format($INQ['overdue']) }}</div>
+      <div class="nh-kpi-meta">Exceeded 24-hour response target</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Response Rate</span><i class="fas fa-reply-all" style="color:#2563eb"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['response_rate'], 1) }}%</div>
+      <div class="nh-kpi-meta">{{ number_format($INQ['answered']) }} of {{ number_format($INQ['total_valid']) }} answered</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Resolution Rate</span><i class="fas fa-circle-check" style="color:#16a34a"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['resolution_rate'], 1) }}%</div>
+      <div class="nh-kpi-meta">Successfully resolved inquiries</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Avg Resolution Time</span><i class="fas fa-stopwatch" style="color:#0891b2"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['avg_resolution_hours'], 1) }} <small style="font-size:13px;color:var(--mut)">hrs</small></div>
+      <div class="nh-kpi-meta">Average time to answer</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Repeat Senders</span><i class="fas fa-user-group" style="color:#7c3aed"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['repeat_senders']) }}</div>
+      <div class="nh-kpi-meta">Users submitting 2+ inquiries</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Reopened Inquiries</span><i class="fas fa-rotate-left" style="color:#8b5cf6"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['reopened']) }}</div>
+      <div class="nh-kpi-meta">Reopened after resolution</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Inquiry Satisfaction</span><i class="fas fa-face-smile" style="color:#16a34a"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['satisfaction_pct'], 1) }}%</div>
+      <div class="nh-kpi-meta">{{ number_format($INQ['satisfaction_avg'], 1) }}/5 ({{ number_format($INQ['satisfaction_count']) }} ratings)</div>
+    </div>
+    <div class="nh-kpi-card">
+      <div class="nh-kpi-top"><span class="nh-kpi-lbl">Spam Inquiries</span><i class="fas fa-shield-halved" style="color:#ef4444"></i></div>
+      <div class="nh-kpi-val">{{ number_format($INQ['spam']) }}</div>
+      <div class="nh-kpi-meta">Blocked suspicious submissions</div>
+    </div>
+  </div>
+
+  <div class="nh-2col rise">
+    <div class="card">
+      <h4>Inquiries by Status (Interactive Segmented Ring)</h4>
+      <p class="sub-t">Hover a segment for its percentage · Click a segment to inspect its exact inquiry count</p>
+      <div id="chInquiryRing" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <h4>Admin Performance &amp; Inquiry Sources</h4>
+      <p class="sub-t">Inquiries answered per administrator and origin channels</p>
+      <div id="chAdminPerf" style="margin-top:10px"></div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--bd)">
+        <div style="font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;margin-bottom:8px">Inquiry Sources</div>
+        <div id="chInquirySources"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nh-2col rise">
+    <div class="card">
+      <h4>Peak Inquiry Periods (By Day &amp; Time Block)</h4>
+      <p class="sub-t">Days of the week and 6-hour windows receiving the most inquiries</p>
+      <div id="chPeakDays" style="margin-top:10px"></div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)">
+        <div style="font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;margin-bottom:8px">Peak Hours</div>
+        <div id="chPeakHours"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Repeat Senders</h4>
+      <p class="sub-t">Senders who have submitted multiple inquiries</p>
+      @if(count($INQ['repeat_sender_list']))
+        <div class="tw">
+          <table>
+            <thead><tr><th>Email</th><th style="text-align:right">Inquiries</th></tr></thead>
+            <tbody>
+              @foreach($INQ['repeat_sender_list'] as $rs)
+                <tr>
+                  <td><div class="t">{{ $rs['email'] }}</div></td>
+                  <td style="text-align:right"><span class="bdg pr">{{ number_format($rs['count']) }}</span></td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @else
+        <div class="empty" style="padding:18px 10px">No repeat senders recorded yet.</div>
+      @endif
+    </div>
+  </div>
 @endif
 @endsection
 
@@ -600,6 +791,20 @@
       { name: 'Rejected', vals: (ED.editor_performance || []).map(function (e) { return e.rejected; }), color: '#dc2626' }
     ]);
     NH.funnel(document.getElementById('chApprovalFunnel'), ED.funnel || []);
+  } else if (sec === 'subscribers') {
+    var SUB = @json($SUB ?? []);
+    NH.multi(document.getElementById('chSubGrowth'), SUB.day_labels || [], [
+      { name: 'Total Subscribers', vals: SUB.cumulative_growth || [], color: '#2563eb' },
+      { name: 'New Daily Signups', vals: SUB.daily_new || [], color: '#16a34a' }
+    ], { dots: (SUB.day_labels || []).length <= 15 });
+    NH.hbars(document.getElementById('chSubInterests'), (SUB.interest_breakdown || []).map(function (i) { return [i.label, i.count]; }), { color: 'linear-gradient(90deg, #2563eb, #38bdf8)', suffix: ' active', empty: 'No confirmed subscribers yet.' });
+  } else if (sec === 'inquiries') {
+    var INQ = @json($INQ ?? []);
+    NH.inquiryRing(document.getElementById('chInquiryRing'), INQ.status_segments || []);
+    NH.hbars(document.getElementById('chAdminPerf'), (INQ.admin_performance || []).map(function (a) { return [a.name, a.handled]; }), { color: 'linear-gradient(90deg, #16a34a, #4ade80)', suffix: ' answered', empty: 'No administrator replies recorded yet.' });
+    NH.hbars(document.getElementById('chInquirySources'), (INQ.sources || []).map(function (s) { return [s.label, s.count]; }), { color: 'linear-gradient(90deg, #2563eb, #60a5fa)', empty: 'No inquiry sources logged yet.' });
+    NH.hbars(document.getElementById('chPeakDays'), (INQ.peak_days || []).map(function (d) { return [d.label, d.count]; }), { color: 'linear-gradient(90deg, #d91c24, #f97316)', empty: 'No inquiry timing data yet.' });
+    NH.hbars(document.getElementById('chPeakHours'), (INQ.peak_hours || []).map(function (h) { return [h.label + ' hrs', h.count]; }), { color: 'linear-gradient(90deg, #7c3aed, #a855f7)', empty: 'No hourly inquiry data yet.' });
   }
 })();
 </script>

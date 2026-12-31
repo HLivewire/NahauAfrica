@@ -34,6 +34,8 @@
 <link rel="icon" type="image/png" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6"><link rel="shortcut icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=6">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="{{ asset('adminassets/css/nahau-admin.css') }}?v={{ @filemtime(public_path('adminassets/css/nahau-admin.css')) }}">
 <script>try{var t=localStorage.getItem('nh_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
 </head>
@@ -65,7 +67,18 @@
             <form method="post" action="{{ route('account.notifications.clear') }}" style="margin-left:auto">@csrf<button type="submit" style="border:0;background:none;color:var(--red);font-weight:700;font-size:12px">Clear all</button></form>
           @endif
         </div>
-        <div class="nlist">@forelse(array_slice($allNotes, 0, 8) as $n)<a class="nrow{{ $n['unread'] ? ' un' : '' }}" href="{{ $n['url'] }}"><span class="av" style="background:var(--pri-soft);color:var(--pri);display:grid;place-items:center">{!! Icons::svg($n['icon'], 'sm') !!}</span><div><b>{{ $n['title'] }}</b><span>{{ $n['body'] }}</span><small>{{ $n['label'] }} · {{ $n['at']->locale('en')->diffForHumans() }}</small></div></a>@empty<div class="empty">No new notifications</div>@endforelse</div>
+        <div class="nlist">@forelse(array_slice($allNotes, 0, 8) as $n)@php
+            $nType = $n['type'] ?? 'story';
+            [$faIcon, $nBg, $nCol] = match ($nType) {
+                'editorial' => ['fa-bullhorn', 'rgba(220,38,38,.12)', '#dc2626'],
+                'story' => ['fa-book-open', 'rgba(37,99,235,.12)', '#2563eb'],
+                'hero' => ['fa-crown', 'rgba(217,119,6,.14)', '#d97706'],
+                'mine' => ['fa-paper-plane', 'rgba(124,58,237,.12)', '#7c3aed'],
+                'job' => ['fa-briefcase', 'rgba(22,163,74,.12)', '#16a34a'],
+                'opp' => ['fa-flag', 'rgba(8,145,178,.12)', '#0891b2'],
+                default => ['fa-bell', 'rgba(37,99,235,.12)', '#2563eb'],
+            };
+        @endphp<a class="nrow{{ $n['unread'] ? ' un' : '' }}" href="{{ $n['url'] }}"><span class="av" style="background:{{ $nBg }};color:{{ $nCol }};display:inline-flex;align-items:center;justify-content:center;font-size:14px"><i class="fas {{ $faIcon }}" aria-hidden="true"></i></span><div class="nrow-body"><b>{{ $n['title'] }}</b><span>{{ $n['body'] }}</span><small>{{ $n['label'] }} · {{ $n['at']->locale('en')->diffForHumans() }}</small></div></a>@empty<div class="empty">No new notifications</div>@endforelse</div>
         <div class="dd-f"><a href="{{ route('account.notifications') }}">All notifications</a></div>
       </div></div>
     <div class="dwrap hide-m"><button class="ib hide-m" data-dd="ddA" aria-label="Shortcuts" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></svg></button>

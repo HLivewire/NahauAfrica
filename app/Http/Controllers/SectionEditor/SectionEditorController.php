@@ -916,8 +916,8 @@ class SectionEditorController extends Controller
                 'max:1200',
                 function (string $attribute, mixed $value, \Closure $fail) {
                     $words = preg_split('/\s+/u', trim((string) $value), -1, PREG_SPLIT_NO_EMPTY);
-                    if (is_array($words) && count($words) > 68) {
-                        $fail('The Attractive Book Description must not exceed 68 words (currently ' . count($words) . ' words).');
+                    if (is_array($words) && count($words) > 50) {
+                        $fail('The Attractive Book Description must not exceed 50 words (currently ' . count($words) . ' words).');
                     }
                 },
             ],

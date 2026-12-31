@@ -22,7 +22,7 @@
         .'</button>';
 @endphp
 <div class="nahau-overlay" id="nahauOverlay" aria-hidden="true"></div>
-<aside class="nahau-drawer" id="nahauDrawer" role="dialog" aria-modal="true" aria-label="{{ __('Account') }}" aria-hidden="true" @if($nahauStart) data-nahau-start="{{ $nahauStart }}" @elseif($nahauAlert || $nahauNotice || $nahauHasLockout) data-nahau-start="login" @endif>
+<aside class="nahau-drawer" id="nahauDrawer" role="dialog" aria-modal="true" aria-label="{{ __('Account') }}" aria-hidden="true" @if($nahauStart) data-nahau-start="{{ $nahauStart }}" @elseif($nahauAlert || $nahauHasLockout) data-nahau-start="login" @endif>
     <button type="button" class="nahau-drawer-close" data-nahau-close="drawer" aria-label="{{ __('Close') }}">&times;</button>
     <div class="nahau-drawer-body">
         <a class="nahau-d-logo" href="{{ URL('/') }}"><img src="{{ asset('uploads/images/logo/broadcast_logo_footer.png') }}" alt="{{ config('app.name') }}"></a>
@@ -32,19 +32,9 @@
             <h3 class="nahau-d-item" style="--i:1">{{ __('Welcome back') }}</h3>
             <p class="nahau-sub nahau-d-item" style="--i:2">{{ __('Sign in to continue') }}</p>
             @php
-                $initFillPct = $nahauHasLockout ? min(100, max(3, round(((300 - $initRemSec) / 300) * 100, 1))) : 3;
+                $initBarPct = $nahauHasLockout ? min(100, max(0, round(($initRemSec / 300) * 100, 1))) : 100;
             @endphp
             <div class="nahau-lockout-box" id="nahauLockoutBox" role="alert" aria-live="polite" @unless($nahauHasLockout) hidden @endunless>
-                <div class="nahau-liquid-stage" aria-hidden="true">
-                    <div class="nahau-liquid-fill" id="nahauLockoutLiquid" style="height:{{ $initFillPct }}%">
-                        <svg class="nahau-wave-layer nahau-wave-back" viewBox="0 0 240 24" preserveAspectRatio="none">
-                            <path d="M0,12 C30,2 60,22 90,12 C120,2 150,22 180,12 C210,2 225,18 240,12 L240,24 L0,24 Z"/>
-                        </svg>
-                        <svg class="nahau-wave-layer nahau-wave-front" viewBox="0 0 240 24" preserveAspectRatio="none">
-                            <path d="M0,14 C35,24 65,4 100,14 C135,24 165,4 200,14 C220,20 232,12 240,14 L240,24 L0,24 Z"/>
-                        </svg>
-                    </div>
-                </div>
                 <div class="nahau-lockout-content">
                     <div class="nahau-lockout-hd">
                         <span class="nahau-lockout-ic" aria-hidden="true">
@@ -55,6 +45,9 @@
                             <span id="nahauLockoutEmail">{{ $nahauHasLockout ? ($nahauLockout['email'] ?? '') : '' }}</span>
                         </div>
                         <span class="nahau-lockout-clock" id="nahauLockoutClock">{{ $nahauHasLockout ? $initMMSS : '05:00' }}</span>
+                    </div>
+                    <div class="nahau-lockout-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ (int) round($initBarPct) }}">
+                        <div class="nahau-lockout-bar" id="nahauLockoutBar" style="width:{{ $initBarPct }}%"></div>
                     </div>
                 </div>
             </div>
@@ -205,69 +198,17 @@
 }
 .nahau-lockout-box {
     position: relative;
-    overflow: hidden;
-    background: linear-gradient(180deg, #fffafa 0%, #fff5f5 100%);
+    background: linear-gradient(180deg, #fff8f8 0%, #fef2f2 100%);
     border: 1.5px solid rgba(220, 38, 38, .28);
     border-radius: 14px;
-    padding: 18px 15px;
-    min-height: 78px;
+    padding: 15px 15px 14px;
     margin-bottom: 16px;
     color: #7f1d1d;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 6px 20px rgba(220, 38, 38, .08);
-    display: flex;
-    align-items: center;
+    box-shadow: 0 4px 16px rgba(220, 38, 38, .08);
 }
 .nahau-lockout-box[hidden] { display: none !important; }
-.nahau-liquid-stage {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 1;
-}
-.nahau-liquid-fill {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 3%;
-    background: linear-gradient(180deg, rgba(239, 68, 68, .26) 0%, rgba(220, 38, 38, .40) 100%);
-    transition: height .85s linear;
-    will-change: height;
-}
-.nahau-wave-layer {
-    position: absolute;
-    left: 0;
-    width: 200%;
-    height: 18px;
-    top: -15px;
-    display: block;
-    pointer-events: none;
-}
-.nahau-wave-back {
-    fill: rgba(248, 113, 113, .30);
-    animation: nahauWaveSlideRev 6.4s linear infinite;
-    top: -16px;
-}
-.nahau-wave-front {
-    fill: rgba(220, 38, 38, .32);
-    animation: nahauWaveSlide 3.8s linear infinite;
-    top: -13px;
-}
-.nahau-lockout-box.is-wave-stopped .nahau-wave-layer {
-    animation-play-state: paused !important;
-}
-@keyframes nahauWaveSlide {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
-}
-@keyframes nahauWaveSlideRev {
-    0% { transform: translateX(-50%); }
-    100% { transform: translateX(0); }
-}
 .nahau-lockout-content {
     position: relative;
-    z-index: 3;
     width: 100%;
 }
 .nahau-lockout-hd {
@@ -279,23 +220,17 @@
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, .86);
-    backdrop-filter: blur(4px);
+    background: rgba(220, 38, 38, .12);
     color: #dc2626;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    box-shadow: 0 2px 8px rgba(220, 38, 38, .12);
 }
 .nahau-lockout-title {
     flex: 1;
     min-width: 0;
     line-height: 1.3;
-    background: rgba(255, 255, 255, .62);
-    backdrop-filter: blur(4px);
-    padding: 4px 8px;
-    border-radius: 8px;
 }
 .nahau-lockout-title strong {
     display: block;
@@ -315,7 +250,7 @@
 .nahau-lockout-clock {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 800;
     letter-spacing: .04em;
     background: #dc2626;
@@ -323,7 +258,23 @@
     padding: 6px 11px;
     border-radius: 9px;
     flex: none;
-    box-shadow: 0 4px 12px rgba(220, 38, 38, .32);
+    box-shadow: 0 3px 10px rgba(220, 38, 38, .28);
+}
+.nahau-lockout-track {
+    margin-top: 12px;
+    width: 100%;
+    height: 7px;
+    background: rgba(220, 38, 38, .14);
+    border-radius: 999px;
+    overflow: hidden;
+}
+.nahau-lockout-bar {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
+    transition: width .24s linear;
+    will-change: width;
 }
 .nahau-form input:disabled,
 .nahau-login-btn:disabled {
@@ -415,7 +366,7 @@
         var box = document.getElementById(cfg.boxId);
         var clockEl = document.getElementById(cfg.clockId);
         var emailLbl = document.getElementById(cfg.emailLblId);
-        var liquidEl = document.getElementById(cfg.liquidId);
+        var barEl = document.getElementById(cfg.barId);
         var noticeEl = cfg.noticeId ? document.getElementById(cfg.noticeId) : null;
         var alertEl = cfg.alertId ? document.getElementById(cfg.alertId) : null;
 
@@ -438,7 +389,7 @@
             stopTimer();
             activeEmail = null;
             activeUntilMs = null;
-            box.classList.add('is-wave-stopped');
+            if (barEl) barEl.style.width = '0%';
             box.hidden = true;
             if (emailInp) emailInp.disabled = false;
             if (passInp) passInp.disabled = false;
@@ -460,19 +411,21 @@
             var remMs = activeUntilMs - nowServerMs();
             if (remMs <= 0) {
                 clockEl.textContent = '00:00';
-                if (liquidEl) liquidEl.style.height = '100%';
-                box.classList.add('is-wave-stopped');
+                if (barEl) {
+                    barEl.style.width = '0%';
+                    if (barEl.parentElement) barEl.parentElement.setAttribute('aria-valuenow', '0');
+                }
                 setLock(activeEmail, null);
                 unlockForm(true);
                 return;
             }
             var remSec = Math.ceil(remMs / 1000);
             clockEl.textContent = fmtMMSS(remSec);
-            if (liquidEl) {
-                // Smooth bottom-to-top liquid fill: ~3% at 05:00 rising steadily to 100% at 00:00
-                var elapsedMs = Math.max(0, (LOCKOUT_SECONDS * 1000) - remMs);
-                var fillPct = Math.min(100, Math.max(3, (elapsedMs / (LOCKOUT_SECONDS * 1000)) * 100));
-                liquidEl.style.height = fillPct.toFixed(2) + '%';
+            if (barEl) {
+                // Smoothly decreasing red progress bar: 100% at 05:00 shrinking to 0% at 00:00
+                var pct = Math.min(100, Math.max(0, (remMs / (LOCKOUT_SECONDS * 1000)) * 100));
+                barEl.style.width = pct.toFixed(2) + '%';
+                if (barEl.parentElement) barEl.parentElement.setAttribute('aria-valuenow', String(Math.round(pct)));
             }
         }
 
@@ -487,7 +440,6 @@
             if (emailLbl) emailLbl.textContent = k;
             if (alertEl) alertEl.style.display = 'none';
             if (noticeEl) noticeEl.hidden = true;
-            box.classList.remove('is-wave-stopped');
             box.hidden = false;
             if (emailInp) emailInp.disabled = true;
             if (passInp) passInp.disabled = true;
@@ -614,7 +566,7 @@
             boxId: 'nahauLockoutBox',
             clockId: 'nahauLockoutClock',
             emailLblId: 'nahauLockoutEmail',
-            liquidId: 'nahauLockoutLiquid',
+            barId: 'nahauLockoutBar',
             noticeId: 'nahauLoginNotice',
             alertId: 'nahauLoginAlert'
         });
@@ -625,7 +577,7 @@
             boxId: 'nhModalLockoutBox',
             clockId: 'nhModalLockoutClock',
             emailLblId: 'nhModalLockoutEmail',
-            liquidId: 'nhModalLockoutLiquid'
+            barId: 'nhModalLockoutBar'
         });
     }
 

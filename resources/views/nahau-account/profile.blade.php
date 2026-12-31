@@ -172,7 +172,9 @@
             @foreach($myPublishedStories as $st)
                 @php
                     $isFeatured = in_array((string)$st->id, array_map('strval', $featuredIds), true);
-                    $cImg = nimage($st);
+                    $cImg = $st->display_cover ?? nimage($st);
+                    $cTitle = $st->display_title ?? $st->title;
+                    $cChaps = (int) ($st->chapter_count ?? 1);
                 @endphp
                 <label style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card-bg, #fff);border:1.5px solid {{ $isFeatured ? 'var(--pri)' : 'var(--border-col, #E5E7EB)' }};border-radius:10px;cursor:pointer;transition:border-color .2s">
                     <input type="checkbox" name="featured_stories[]" value="{{ $st->id }}" @checked($isFeatured) style="accent-color:var(--pri);width:17px;height:17px">
@@ -184,8 +186,8 @@
                         </div>
                     @endif
                     <div style="min-width:0;flex:1">
-                        <b style="font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ $st->title }}</b>
-                        <small style="color:var(--mut)">{{ number_format((int)($st->viewers ?? 0)) }} views</small>
+                        <b style="font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ $cTitle }}</b>
+                        <small style="color:var(--mut)">{{ number_format((int)($st->viewers ?? 0)) }} views @if($cChaps > 1)· {{ $cChaps }} chapters @endif</small>
                     </div>
                 </label>
             @endforeach

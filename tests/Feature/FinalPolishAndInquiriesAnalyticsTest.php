@@ -1,0 +1,373 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Maanuser;
+use App\Models\NahauAuthor;
+use App\Models\NahauMessage;
+use App\Models\NahauSeries;
+use App\Models\NahauStoryMeta;
+use App\Models\NahauSubscriber;
+use App\Models\News;
+use App\Models\Newscategory;
+use App\Models\Newssubcategory;
+use App\Models\Role;
+use App\Models\User;
+use App\Nahau\AdminAnalytics;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class FinalPolishAndInquiriesAnalyticsTest extends TestCase
+{
+    private function makeStaff(string $roleSlug, string $emailPrefix): User
+    {
+        $role = Role::firstOrCreate(['slug' => $roleSlug], ['name' => ucfirst($roleSlug)]);
+        $email = $emailPrefix . '.' . Str::lower(Str::random(6)) . '@nahau.test';
+        $u = new User;
+        $u->forceFill([
+            'first_name' => ucfirst($emailPrefix),
+            'last_name' => 'Staff',
+            'user_name' => Str::slug($emailPrefix . Str::random(5)),
+            'email' => $email,
+            'password' => Hash::make('StrongPass#2026!'),
+            'user_type' => $roleSlug === 'super-admin' ? '4' : '2',
+            'is_active' => 1,
+            'is_approve' => 1,
+            'password_changed_at' => now(),
+        ])->save();
+        $u->roles()->sync([$role->id]);
+
+        return $u;
+    }
+
+    public function test_subscribe_flow_asks_gmail_confirmation_no_auto_drawer_and_preferences_notice(): void
+    {
+        Mail::fake();
+        $email = 'reader.' . Str::lower(Str::random(6)) . '@gmail.com';
+
+        $res = $this->post(route('nahau.newsletter'), [
+            'email' => $email,
+            'language' => 'en',
+            'interests' => ['fiction'],
+        ]);
+        $res->assertRedirect();
+        $res->assertSessionHas('nahau_subscribed', true);
+
+        // Home renders Gmail confirmation prompt, NOT "You're on the list"
+        $home = $this->withSession(['nahau_subscribed' => true])->get('/');
+        $home->assertOk();
+        $home->assertSee('Check your Gmail inbox to confirm!', false);
+        $home->assertDontSee("Asante! You're on the list", false);
+
+        // Confirm link redirects home with banner and does NOT auto-open login drawer
+        $sub = NahauSubscriber::where('email', $email)->firstOrFail();
+        $this->assertNull($sub->confirmed_at);
+
+        // Saving preferences BEFORE confirmation tells reader to return to Gmail
+        $prefRes = $this->post(route('nahau.newsletter.preferences.update', $sub->manage_token), [
+            'interests' => ['fiction', 'african-heroes'],
+            'language' => 'en',
+        ]);
+        $prefRes->assertRedirect();
+        $prefRes->assertSessionHas('nahau_pref_saved');
+        $this->assertStringContainsString('Gmail', (string) session('nahau_pref_saved'));
+
+        // Now confirm subscription
+        $confirmRes = $this->followingRedirects()->get(route('nahau.newsletter.confirm', $sub->token));
+        $confirmRes->assertOk();
+        $confirmRes->assertSee("Asante! You&#039;re on the list", false);
+        $confirmRes->assertDontSee('data-nahau-start="login"', false);
+
+        $sub->delete();
+    }
+
+    public function test_section_editor_owns_newsletter_sending_and_50_word_limit_and_subscriber_analytics(): void
+    {
+        Mail::fake();
+        $admin = $this->makeStaff('super-admin', 'subadmin');
+        $se = $this->makeStaff('section-editor', 'subse');
+
+        $sub = NahauSubscriber::create([
+            'email' => 'active.' . Str::lower(Str::random(6)) . '@gmail.com',
+            'language' => 'en',
+            'interests' => ['fiction'],
+            'token' => Str::random(40),
+            'manage_token' => Str::random(40),
+            'confirmed_at' => now(),
+        ]);
+
+        try {
+            // Admin directory works, does NOT show composer, and Admin has Subscriber & Newsletter Analytics
+            $this->actingAs($admin)->get(route('admin.subscribers.index'))
+                ->assertOk()
+                ->assertDontSee('Send Story Alert');
+
+            $this->actingAs($admin)->get(route('admin.analytics', 'subscribers'))
+                ->assertOk()
+                ->assertSee('Subscriber &amp; Newsletter Analytics', false)
+                ->assertSee('Newsletter Open Rate')
+                ->assertSee('Newsletter Click Rate')
+                ->assertSee('Subscriber Story Views');
+
+            // Section Editor gets Subscribers Hub with Analytics + Composer
+            $this->actingAs($se)->get(route('sectioneditor.subscribers.index'))
+                ->assertOk()
+                ->assertSee('Send New Story Alert')
+                ->assertSee('Newsletter Open Rate');
+
+            // Section Editor sends newsletter -> campaign + tracking works
+            $sendRes = $this->actingAs($se)->post(route('sectioneditor.subscribers.send'), [
+                'subject' => 'Fresh Story Alert Test',
+                'section' => 'fiction',
+                'body' => 'Discover an unforgettable new chapter tonight.',
+            ]);
+            $sendRes->assertRedirect(route('sectioneditor.subscribers.index'));
+
+            $camp = DB::table('nahau_newsletter_campaigns')->where('subject', 'Fresh Story Alert Test')->latest('id')->first();
+            $this->assertNotNull($camp);
+
+            // Track open & click events
+            $this->get(route('nahau.newsletter.track.open', ['campaign' => $camp->id, 'sub' => $sub->id]))
+                ->assertOk()
+                ->assertHeader('Content-Type', 'image/gif');
+
+            $this->get(route('nahau.newsletter.track.click', ['campaign' => $camp->id, 'sub' => $sub->id, 'u' => url('/')]))
+                ->assertRedirect(url('/'));
+
+            $an = AdminAnalytics::subscriberAnalytics(30);
+            $this->assertGreaterThan(0, $an['unique_opens']);
+            $this->assertGreaterThan(0, $an['unique_clicks']);
+            $this->assertGreaterThan(0, $an['subscriber_story_views']);
+
+            // 50-word limit enforced on New Story Chapters description
+            $fiftyOneWords = implode(' ', array_fill(0, 51, 'story'));
+            $this->actingAs($se)->post(route('sectioneditor.newchapters.store'), [
+                'story_key' => 'nonexistent',
+                'description' => $fiftyOneWords,
+                'chapter_ids' => [1],
+            ])->assertSessionHasErrors('description');
+
+            DB::table('nahau_newsletter_events')->where('campaign_id', $camp->id)->delete();
+            DB::table('nahau_newsletter_campaigns')->where('id', $camp->id)->delete();
+        } finally {
+            $sub->delete();
+            $admin->delete();
+            $se->delete();
+        }
+    }
+
+    public function test_lockout_uses_shrinking_progress_bar_not_liquid_wave(): void
+    {
+        $res = $this->get('/');
+        $res->assertOk();
+        $res->assertSee('nahauLockoutBar', false);
+        $res->assertSee('nahau-lockout-track', false);
+        $res->assertDontSee('nahau-liquid-stage', false);
+        $res->assertDontSee('nahau-wave-front', false);
+    }
+
+    public function test_editor_in_chief_uses_editor_urls_and_no_profile_for_admin_or_eic(): void
+    {
+        $admin = $this->makeStaff('super-admin', 'noprofadm');
+        $eic = $this->makeStaff('editor', 'noprofeic');
+
+        try {
+            // EIC hitting /admin or /admin/stories redirects cleanly to /editor*
+            $this->actingAs($eic)->get('/admin')->assertRedirect(route('editor.dashboard'));
+            $this->actingAs($eic)->get('/admin/stories')->assertRedirect(route('editor.stories'));
+
+            // EIC dashboard & stories work on /editor/* and hide "My profile" / "Wasifu wangu"
+            $this->actingAs($eic)->get(route('editor.dashboard'))
+                ->assertOk()
+                ->assertDontSee('Wasifu wangu');
+
+            $this->actingAs($eic)->get(route('editor.stories'))
+                ->assertOk();
+
+            // Admin dashboard hides "Wasifu wangu" and homepage dropdown hides "Profile" for Admin & EIC
+            $this->actingAs($admin)->get(route('admin.dashboard'))
+                ->assertOk()
+                ->assertDontSee('Wasifu wangu');
+
+            $this->actingAs($admin)->get('/')
+                ->assertOk()
+                ->assertDontSee('<span class="nh-rd-link-icon nh-rd-icon--profile">', false);
+
+            $this->actingAs($eic)->get('/')
+                ->assertOk()
+                ->assertDontSee('<span class="nh-rd-link-icon nh-rd-icon--profile">', false);
+        } finally {
+            $admin->delete();
+            $eic->delete();
+        }
+    }
+
+    public function test_profile_deduplicates_multi_chapter_series_to_one_story_entry(): void
+    {
+        $cat = Newscategory::where('slug', 'fiction')->first();
+        $sub = $cat ? Newssubcategory::where('category_id', $cat->id)->first() : null;
+        if (! $cat || ! $sub) {
+            $this->markTestSkipped('Fiction category not seeded.');
+        }
+
+        $email = 'author.' . Str::lower(Str::random(6)) . '@nahau.test';
+        $reader = new Maanuser;
+        $reader->forceFill([
+            'first_name' => 'Amina',
+            'last_name' => 'Kondo',
+            'email' => $email,
+            'password' => Hash::make('ReaderPass123!'),
+            'email_verified_at' => now(),
+        ])->save();
+
+        $author = NahauAuthor::create([
+            'name' => 'Amina Kondo',
+            'slug' => 'amina-kondo-' . Str::lower(Str::random(5)),
+            'email' => $email,
+            'role' => 'Author',
+        ]);
+
+        $series = NahauSeries::create([
+            'title' => 'River of Stars QA',
+            'slug' => 'river-of-stars-qa-' . Str::lower(Str::random(5)),
+            'author_id' => $author->id,
+        ]);
+
+        $specId = (int) (DB::table('newsspecialities')->value('id') ?: 1);
+        $repId = 1;
+        $uid = (int) (User::value('id') ?: 1);
+        $n1 = new News;
+        $n1->forceFill([
+            'subcategory_id' => $sub->id,
+            'speciality_id' => $specId,
+            'reporter_id' => $repId,
+            'user_id' => $uid,
+            'title' => 'Chapter One: Dawn',
+            'summary' => 'Ch 1',
+            'description' => '<p>Body 1</p>',
+            'status' => 1,
+            'date' => now(),
+            'viewers' => 12,
+        ])->save();
+        NahauStoryMeta::updateOrCreate(
+            ['news_id' => $n1->id],
+            ['slug' => 'ros-ch1-' . $n1->id, 'author_id' => $author->id, 'series_id' => $series->id, 'chapter_no' => 1, 'language' => 'en', 'visible' => 1]
+        );
+
+        $n2 = new News;
+        $n2->forceFill([
+            'subcategory_id' => $sub->id,
+            'speciality_id' => $specId,
+            'reporter_id' => $repId,
+            'user_id' => $uid,
+            'title' => 'Chapter Two: Dusk',
+            'summary' => 'Ch 2',
+            'description' => '<p>Body 2</p>',
+            'status' => 1,
+            'date' => now(),
+            'viewers' => 8,
+        ])->save();
+        NahauStoryMeta::updateOrCreate(
+            ['news_id' => $n2->id],
+            ['slug' => 'ros-ch2-' . $n2->id, 'author_id' => $author->id, 'series_id' => $series->id, 'chapter_no' => 2, 'language' => 'en', 'visible' => 1]
+        );
+
+        try {
+            $res = $this->actingAs($reader, 'maanuser')->get(route('account.profile'));
+            $res->assertOk();
+            $res->assertSee('River of Stars QA');
+            $res->assertSee('2 chapters');
+            $res->assertDontSee('Chapter Two: Dusk');
+        } finally {
+            NahauStoryMeta::whereIn('news_id', [$n1->id, $n2->id])->delete();
+            News::whereIn('id', [$n1->id, $n2->id])->delete();
+            $series->delete();
+            $author->delete();
+            $reader->delete();
+        }
+    }
+
+    public function test_contact_form_cleanup_admin_view_reply_and_inquiries_analytics(): void
+    {
+        Mail::fake();
+        $admin = $this->makeStaff('super-admin', 'inqadm');
+
+        // Contact page no longer renders Page address or Privacy notice inside the form
+        $contactPage = $this->get('/contact');
+        $contactPage->assertOk();
+        $contactPage->assertDontSee('Page address (if about a story or advert)');
+        $contactPage->assertDontSee('name="page_url"', false);
+
+        // Submit an inquiry
+        $senderEmail = 'partner.' . Str::lower(Str::random(6)) . '@example.com';
+        $this->post(route('nahau.contact.store'), [
+            'name' => 'Juma Ally',
+            'email' => $senderEmail,
+            'reason' => config('nahau.contact_reasons')[0],
+            'message' => 'I would like to collaborate with Nahau Africa.',
+        ])->assertRedirect();
+
+        $msg = NahauMessage::where('email', $senderEmail)->firstOrFail();
+        try {
+            // Admin Messages page shows View & Reply (not Open) and Unanswered status
+            $this->actingAs($admin)->get(route('admin.nahau.index', 'messages'))
+                ->assertOk()
+                ->assertSee('Unanswered')
+                ->assertSee('View')
+                ->assertSee('Reply');
+
+            // View marks viewed_at -> clears unread notification
+            $this->actingAs($admin)->getJson(route('admin.nahau.messages.view', $msg->id))
+                ->assertOk()
+                ->assertJsonPath('message.status', 'Unanswered');
+            $this->assertNotNull($msg->fresh()->viewed_at);
+
+            // Reply sends branded email & updates status to Answered
+            $this->actingAs($admin)->postJson(route('admin.nahau.messages.reply', $msg->id), [
+                'reply_body' => 'Asante Juma! We would love to partner with you.',
+            ])->assertOk()->assertJsonPath('status', 'Answered');
+
+            $fresh = $msg->fresh();
+            $this->assertSame('answered', $fresh->status);
+            $this->assertSame($admin->id, (int) $fresh->replied_by);
+            $this->assertNotNull($fresh->feedback_token);
+
+            // Reader clicks helpful feedback link -> recorded for satisfaction analytics
+            $this->get(route('nahau.inquiry.feedback', ['token' => $fresh->feedback_token, 'rating' => 5]))
+                ->assertRedirect();
+            $this->assertSame(5, (int) $fresh->fresh()->satisfaction_rating);
+
+            // Inquiries Analytics page loads with all 12 metrics & interactive segmented ring chart
+            $this->actingAs($admin)->get(route('admin.analytics', 'inquiries'))
+                ->assertOk()
+                ->assertSee('Inquiries Analytics')
+                ->assertSee('Unanswered Inquiries')
+                ->assertSee('Overdue Inquiries')
+                ->assertSee('Repeat Senders')
+                ->assertSee('Inquiry Satisfaction')
+                ->assertSee('Spam Inquiries')
+                ->assertSee('NH.inquiryRing', false);
+        } finally {
+            $msg->delete();
+            $admin->delete();
+        }
+    }
+
+    public function test_ai_assistant_has_bouncing_dots_and_real_time_response(): void
+    {
+        $home = $this->get('/');
+        $home->assertOk();
+        $home->assertSee('nx-ai-dots', false);
+
+        $res = $this->postJson(route('nahau.assistant'), [
+            'message' => 'How do I subscribe?',
+            'lang' => 'en',
+        ]);
+        $res->assertOk();
+        $res->assertJsonStructure(['reply', 'links']);
+        $this->assertStringContainsString('Gmail', (string) $res->json('reply'));
+    }
+}

@@ -64,6 +64,11 @@ class Panel
         return self::letter($u) === 'A';
     }
 
+    public static function isEditorInChief(?User $u = null): bool
+    {
+        return self::letter($u) === 'E';
+    }
+
     public static function isSectionEditor(?User $u = null): bool
     {
         return self::letter($u) === 'S';
@@ -81,6 +86,9 @@ class Panel
         }
         if (self::isTranslator($u)) {
             return route('translator.dashboard');
+        }
+        if (self::isEditorInChief($u)) {
+            return route('editor.dashboard');
         }
 
         return route('admin.dashboard');
@@ -117,6 +125,8 @@ class Panel
                 ['icon' => 'bell', 'label' => 'Notifications', 'url' => route('sectioneditor.notifications.index'), 'key' => 'se-notifications', 'badge' => $seUnread],
                 ['section' => 'Jobs'],
                 ['icon' => 'briefcase', 'label' => 'Opportunities', 'url' => route('sectioneditor.opportunities.index'), 'key' => 'se-opportunities'],
+                ['section' => 'Audience'],
+                ['icon' => 'mail', 'label' => 'Subscribers', 'url' => route('sectioneditor.subscribers.index'), 'key' => 'se-subscribers'],
                 ['section' => 'Site'],
                 ['icon' => 'globe', 'label' => 'Site', 'kids' => [
                     ['Explore Sections', route('sectioneditor.explore.edit'), 'S', 'se-explore'],
@@ -147,10 +157,14 @@ class Panel
             ];
         }
 
-        $n = fn ($r) => route('admin.nahau.index', $r);
-        $badge = fn ($m, $w) => $m::where($w[0], $w[1])->count();
+        $isEic = $l === 'E';
+        $n = fn ($r) => route($isEic ? 'editor.nahau.index' : 'admin.nahau.index', $r);
+        $unreadMsgs = \App\Models\NahauMessage::where('status', 'new')
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'viewed_at'), fn ($q) => $q->whereNull('viewed_at'))
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'is_spam'), fn ($q) => $q->where('is_spam', false))
+            ->count();
         $new = \App\Models\NahauSubmission::where('status', 'new')->count()
-            + \App\Models\NahauMessage::where('status', 'new')->count()
+            + $unreadMsgs
             + \App\Models\NahauOpportunitySubmission::where('status', 'new')->count();
 
         $tree = [
@@ -161,15 +175,17 @@ class Panel
                 ['Reader Engagement', route('admin.analytics', 'readers'), 'A', 'an-readers'],
                 ['Authors & Contributors', route('admin.analytics', 'authors'), 'A', 'an-authors'],
                 ['Translation & Audio', route('admin.analytics', 'translation'), 'A', 'an-translation'],
+                ['Subscriber & Newsletter', route('admin.analytics', 'subscribers'), 'A', 'an-subscribers'],
+                ['Inquiries Analytics', route('admin.analytics', 'inquiries'), 'A', 'an-inquiries'],
                 ['Technical Monitoring', route('admin.analytics', 'technical'), 'A', 'an-technical'],
                 ['Editorial Workflow', route('admin.analytics', 'editorial'), 'A', 'an-editorial'],
             ]],
-            ['home', 'Dashboard', route('admin.dashboard'), 'ETWC', 'dashboard'],
+            ['home', 'Dashboard', $isEic ? route('editor.dashboard') : route('admin.dashboard'), 'ETWC', 'dashboard'],
             ['s' => 'Content'],
             ['file', 'Stories', [
-                ['Hadithi zote', route('admin.stories'), 'AETWC', 'news'],
+                ['Hadithi zote', $isEic ? route('editor.stories') : route('admin.stories'), 'AETWC', 'news'],
             ]],
-            ['headphones', 'Translations & Audio', route('admin.translations.index'), 'AE', 'translations'],
+            ['headphones', 'Translations & Audio', $isEic ? route('editor.translations.index') : route('admin.translations.index'), 'AE', 'translations'],
             ['star', 'Carousel', [
                 ['Carousel ya Home', $n('carousel'), 'AE', 'carousel'],
             ], \App\Models\NahauSlide::expiring()->count()],

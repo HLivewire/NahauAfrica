@@ -11,16 +11,25 @@
         foreach ($it['kids'] ?? [] as $c) { $flat[] = [$c[0], $c[1], 'k:'.$c[3]]; }
     }
     $homeUrl = Panel::homeRoute($u);
+    $isEic = Panel::isEditorInChief($u);
+    $nahauIndexRoute = $isEic ? 'editor.nahau.index' : 'admin.nahau.index';
     foreach ($flat as $f) {
-        $m = ($f[1] === $homeUrl || $f[1] === route('admin.dashboard') || $f[1] === route('sectioneditor.dashboard') || $f[1] === route('translator.dashboard'))
+        $m = ($f[1] === $homeUrl || $f[1] === route('admin.dashboard') || $f[1] === route('editor.dashboard') || $f[1] === route('sectioneditor.dashboard') || $f[1] === route('translator.dashboard'))
             ? ($cur === $f[1])
             : ($cur === $f[1] || str_starts_with($cur, $f[1].'/'));
         if ($m && strlen($f[1]) > $bestLen) { $best = $f[2]; $bestLen = strlen($f[1]); }
     }
+    $newMsgsQuery = \App\Models\NahauMessage::where('status', 'new');
+    if (\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'viewed_at')) {
+        $newMsgsQuery->whereNull('viewed_at');
+    }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'is_spam')) {
+        $newMsgsQuery->where('is_spam', false);
+    }
     $new = [
-        ['submissions', \App\Models\NahauSubmission::where('status', 'new')->latest()->take(4)->get(), fn ($r) => $r->section === 'african-heroes' ? [(\App\Nahau\AdminLang::current() === 'en' ? 'Hero story · ' : 'Hero story · ').$r->name, (\App\Nahau\AdminLang::current() === 'en' ? 'sent the hero story "'.$r->title.'". Preview it, then reject or publish.' : 'ametuma hero story "'.$r->title.'". Ikague, kisha ikatae au uichapishe.')] : [$r->name, 'Ametuma hadithi "'.$r->title.'"']],
-        ['messages', \App\Models\NahauMessage::where('status', 'new')->latest()->take(3)->get(), fn ($r) => [$r->name, 'Ujumbe: '.\Illuminate\Support\Str::limit($r->message, 60)]],
-        ['opportunity-submissions', \App\Models\NahauOpportunitySubmission::where('status', 'new')->latest()->take(3)->get(), fn ($r) => [$r->organisation, 'Fursa mpya: '.$r->title]],
+        ['submissions', \App\Models\NahauSubmission::where('status', 'new')->latest()->take(4)->get(), fn ($r) => $r->section === 'african-heroes' ? [(\App\Nahau\AdminLang::current() === 'en' ? 'Hero story · ' : 'Hero story · ').$r->name, (\App\Nahau\AdminLang::current() === 'en' ? 'sent the hero story "'.$r->title.'". Preview it, then reject or publish.' : 'ametuma hero story "'.$r->title.'". Ikague, kisha ikatae au uichapishe.')] : [$r->name, 'Ametuma hadithi "'.$r->title.'"'], 'fa-book-open', 'rgba(37,99,235,.12)', '#2563eb'],
+        ['messages', $newMsgsQuery->latest()->take(3)->get(), fn ($r) => [$r->name, 'Inquiry: '.\Illuminate\Support\Str::limit($r->message, 60)], 'fa-envelope', 'rgba(220,38,38,.12)', '#dc2626'],
+        ['opportunity-submissions', \App\Models\NahauOpportunitySubmission::where('status', 'new')->latest()->take(3)->get(), fn ($r) => [$r->organisation, 'New opportunity: '.$r->title], 'fa-briefcase', 'rgba(22,163,74,.12)', '#16a34a'],
     ];
     $notes = [];
     if (Panel::isTranslator($u)) {
@@ -31,6 +40,9 @@
                 $al['title'] . ' (' . strtoupper($al['language']) . ')' . ($al['reason'] ? ' — ' . \Illuminate\Support\Str::limit($al['reason'], 55) : ''),
                 trim(($al['days_label'] ?? '') . (!empty($al['exact_datetime']) ? ' · ' . $al['exact_datetime'] : '')) ?: 'Just now',
                 $al['studio_url'],
+                $al['kind'] === 'audio_hidden' ? 'fa-volume-xmark' : 'fa-eye-slash',
+                'rgba(220,38,38,.12)',
+                '#dc2626',
             ];
         }
         foreach (\App\Http\Controllers\Translator\TranslatorController::unreadNotificationsForUser((int) $u->id)->take(4) as $tn) {
@@ -39,6 +51,9 @@
                 $tn['title'] . ' — ready for translation',
                 trim(($tn['days_label'] ?? '') . (!empty($tn['exact_datetime']) ? ' · ' . $tn['exact_datetime'] : '')) ?: 'Published',
                 route('translator.stories.show', ['news' => $tn['book_id'], 'from_notif' => 1]),
+                'fa-language',
+                'rgba(37,99,235,.12)',
+                '#2563eb',
             ];
         }
     } elseif (Panel::isSectionEditor($u)) {
@@ -49,17 +64,20 @@
                 $sg['title'] . ' — ' . $cnt . ' new ' . ($cnt === 1 ? 'chapter' : 'chapters'),
                 $sg['latest_human'] ?? 'Published',
                 route('sectioneditor.notifications.index'),
+                'fa-layer-group',
+                'rgba(124,58,237,.12)',
+                '#7c3aed',
             ];
         }
     } else {
-        foreach ($new as [$res, $rows, $fmt]) { if (!Panel::canRes($res)) continue; foreach ($rows as $r) { [$a, $b] = $fmt($r); $notes[] = [$a, $b, $r->created_at?->diffForHumans(), route('admin.nahau.index', $res)]; } }
+        foreach ($new as [$res, $rows, $fmt, $faIco, $faBg, $faCol]) { if (!Panel::canRes($res)) continue; foreach ($rows as $r) { [$a, $b] = $fmt($r); $notes[] = [$a, $b, $r->created_at?->diffForHumans(), route($nahauIndexRoute, $res), $faIco, $faBg, $faCol]; } }
     }
     if (Panel::canRes('carousel')) {
         foreach (\App\Models\NahauSlide::expiring()->orderBy('ends_at')->get() as $sl) {
             $en = \App\Nahau\AdminLang::current() === 'en';
             $notes[] = [$sl->expired() ? ($en ? 'Slide expired' : 'Slide imeisha') : ($en ? 'Slide ending soon' : 'Slide inaisha karibu'),
                 $sl->title.' · '.($en ? ($sl->expired() ? 'removed from Home' : $sl->daysLeft().' day(s) left').'. Add days or remove it.' : ($sl->expired() ? 'imeondoka kwenye Home' : 'siku '.$sl->daysLeft().' zimebaki').'. Ongeza siku au iondoe.'),
-                $sl->ends_at?->locale($en ? 'en' : 'sw')->diffForHumans(), route('admin.nahau.index', 'carousel')];
+                $sl->ends_at?->locale($en ? 'en' : 'sw')->diffForHumans(), route($nahauIndexRoute, 'carousel'), 'fa-clock', 'rgba(217,119,6,.14)', '#d97706'];
         }
     }
 @endphp
@@ -101,20 +119,22 @@
     <div class="dwrap"><button class="ib" data-dd="ddN" aria-label="Arifa" aria-haspopup="true">{!! Icons::svg('bell') !!}@if(count($notes))<span class="dot"></span>@endif</button>
       <div class="dd dd-n" id="ddN" role="menu">
         <div class="dd-h"><b>Arifa</b>@if(count($notes))<span class="dd-cnt">{{ count($notes) }}</span>@endif</div>
-        <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av" aria-hidden="true">{{ strtoupper(mb_substr($n[0], 0, 1)) }}</span><div class="nrow-body"><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
+        <div class="nlist">@forelse($notes as $n)<a class="nrow un" href="{{ $n[3] }}"><span class="av" aria-hidden="true" style="background:{{ $n[5] ?? 'rgba(37,99,235,.12)' }};color:{{ $n[6] ?? '#2563eb' }};display:inline-flex;align-items:center;justify-content:center;font-size:14px"><i class="fas {{ $n[4] ?? 'fa-bell' }}"></i></span><div class="nrow-body"><b>{{ $n[0] }}</b><span>{{ $n[1] }}</span><small>{{ $n[2] }}</small></div></a>@empty<div class="empty">Hakuna arifa mpya</div>@endforelse</div>
         @if(Panel::isTranslator($u))
           <div class="dd-f"><a href="{{ route('translator.notifications.index') }}">View all notifications</a></div>
         @elseif(Panel::isSectionEditor($u))
           <div class="dd-f"><a href="{{ route('sectioneditor.notifications.index') }}">View all chapter notifications</a></div>
-        @elseif(Panel::canRes('submissions'))
-          <div class="dd-f"><a href="{{ route('admin.nahau.index', 'submissions') }}">Fungua Inbox</a></div>
+        @elseif(Panel::canRes('messages'))
+          <div class="dd-f"><a href="{{ route($nahauIndexRoute, 'messages') }}">Fungua Inbox</a></div>
         @endif
       </div></div>
     <div class="dwrap"><button class="ib" data-dd="ddP" aria-label="Akaunti yangu" aria-haspopup="true"><span class="av">{{ $initials }}</span></button>
       <div class="dd dd-p" id="ddP" role="menu">
         <div class="pcard"><span class="av lgv">{{ $initials }}</span><b>{{ trim(($u->first_name ?? '').' '.($u->last_name ?? '')) ?: $u->email }}</b><span class="chip">{{ Panel::roleName() }}</span></div>
         <div class="pm" style="margin-top:8px">
-          <button data-modal="{{ route('admin.panel.profile') }}">{!! Icons::svg('user') !!}Wasifu wangu</button>
+          @unless(Panel::isAdmin($u) || Panel::isEditorInChief($u))
+            <button data-modal="{{ route('admin.panel.profile') }}">{!! Icons::svg('user') !!}Wasifu wangu</button>
+          @endunless
           <a class="pmx" href="{{ $homeUrl }}">{!! Icons::svg('home') !!}Dashboard</a>
           <a class="pmx js-theme only-s" href="#" role="button">{!! Icons::svg('sun') !!}Badilisha mwonekano</a>
           <button data-modal="{{ route('admin.panel.password') }}">{!! Icons::svg('shield') !!}Usalama na nenosiri</button>

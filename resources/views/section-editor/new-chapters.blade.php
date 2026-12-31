@@ -149,14 +149,14 @@
 
             <div class="fg" style="margin-top:14px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <label for="nscDesc">2. Attractive Book Description * <span style="font-weight:600;color:var(--mut)">(Max 68 words)</span></label>
+                    <label for="nscDesc">2. Attractive Book Description * <span style="font-weight:600;color:var(--mut)">(Max 50 words)</span></label>
                     <div style="display:flex;align-items:center;gap:8px">
-                        <span class="bdg pr" id="nscWordBadge">0 / 68 words</span>
+                        <span class="bdg pr" id="nscWordBadge">0 / 50 words</span>
                         <button type="button" class="btn sm sec" id="nscUseDefaultDesc">Use story summary</button>
                     </div>
                 </div>
-                <textarea id="nscDesc" name="description" rows="4" maxlength="1200" required placeholder="Write an intriguing, persuasive hook (up to 68 words) that convinces readers to click and read the new chapters...">{{ $initDesc }}</textarea>
-                <small id="nscWordHint">Maximum <strong>68 words</strong>. Appears right below the story title on the homepage.</small>
+                <textarea id="nscDesc" name="description" rows="4" maxlength="1200" required placeholder="Write an intriguing, persuasive hook (up to 50 words) that convinces readers to click and read the new chapters...">{{ $initDesc }}</textarea>
+                <small id="nscWordHint">Maximum <strong>50 words</strong>. Appears right below the story title on the homepage.</small>
                 <div class="err" id="nscWordErr" style="display:none"></div>
                 @error('description')<div class="err">{{ $message }}</div>@enderror
             </div>
@@ -515,7 +515,7 @@
     var wordErr = document.getElementById('nscWordErr');
     var saveBtn = document.getElementById('nscSaveBtn');
     var nscForm = document.getElementById('nscForm');
-    var MAX_WORDS = 68;
+    var MAX_WORDS = 50;
 
     function countWords(txt) {
         var cleaned = String(txt || '').trim();

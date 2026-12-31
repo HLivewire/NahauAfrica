@@ -85,13 +85,13 @@ class MasterAdminAndUxFeaturesTest extends TestCase
             ->get('/admin/stories/create')
             ->assertStatus(403);
 
-        // 2. Editor-in-Chief has NO Site access and read-only Contributors directory
+        // 2. Editor-in-Chief has NO Site access and read-only Contributors directory (under /editor/*)
         $this->actingAs($eic, 'web')->withSession(['nahau_last_activity' => time()])
-            ->get('/admin/nahau/pages')
+            ->get('/editor/nahau/pages')
             ->assertStatus(403);
 
         $eicAuth = $this->actingAs($eic, 'web')->withSession(['nahau_last_activity' => time()])
-            ->get('/admin/nahau/authors');
+            ->get('/editor/nahau/authors');
         $eicAuth->assertOk();
         $eicAuth->assertSee('Read-only directory');
         $eicAuth->assertDontSee('data-block-toggle', false);
@@ -280,19 +280,20 @@ class MasterAdminAndUxFeaturesTest extends TestCase
         $sub->refresh();
         $this->assertSame(['fiction'], $sub->activeInterests());
 
-        // Stage 2: Admin views Subscribers & dispatches Fiction newsletter
+        // Stage 2: Admin views Subscribers directory, while Section Editor dispatches Fiction newsletter
         $admin = $this->makeStaff('admin');
+        $se = $this->makeStaff('section-editor');
         $this->actingAs($admin, 'web')->withSession(['nahau_last_activity' => time()])
             ->get(route('admin.subscribers.index'))
             ->assertOk()
             ->assertSee($email);
 
-        $this->actingAs($admin, 'web')->withSession(['nahau_last_activity' => time()])
-            ->post(route('admin.subscribers.send'), [
+        $this->actingAs($se, 'web')->withSession(['nahau_last_activity' => time()])
+            ->post(route('sectioneditor.subscribers.send'), [
                 'subject' => 'QA Fiction Alert',
                 'section' => 'fiction',
                 'body' => 'Fresh fiction chapter just went live!',
-            ])->assertRedirect(route('admin.subscribers.index'));
+            ])->assertRedirect(route('sectioneditor.subscribers.index'));
 
         $this->assertDatabaseHas('nahau_newsletter_campaigns', ['subject' => 'QA Fiction Alert', 'section' => 'fiction']);
     }
@@ -301,10 +302,10 @@ class MasterAdminAndUxFeaturesTest extends TestCase
     {
         $home = $this->get('/');
         $home->assertOk()
-            ->assertSee('nahau-wave-back', false)
-            ->assertSee('nahau-wave-front', false)
-            ->assertSee('id="nahauLockoutLiquid"', false)
-            ->assertDontSee('nahau-lockout-bar', false)
+            ->assertSee('nahau-lockout-bar', false)
+            ->assertSee('id="nahauLockoutBar"', false)
+            ->assertDontSee('nahau-wave-back', false)
+            ->assertDontSee('nahau-wave-front', false)
             ->assertDontSee('Too many consecutive failed login attempts (3/3)');
 
         // Wrong login attempt shows clean simple "Invalid email or password."

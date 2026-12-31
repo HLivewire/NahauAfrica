@@ -87,6 +87,9 @@ class StoriesAdminController extends Controller
 
     public function index(Request $r)
     {
+        if (Panel::isEditorInChief() && $r->is('admin/stories')) {
+            return redirect()->route('editor.stories', $r->query());
+        }
         $q = $this->base();
         if ($s = trim((string) $r->query('q'))) {
             $q->where(function ($w) use ($s) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\NahauSubscriber;
+use App\Nahau\AdminAnalytics;
 use App\Nahau\Audit;
 use App\Nahau\Panel;
 use App\Nahau\Stories;
@@ -14,17 +15,16 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Administrator 3-Stage Subscribers & Newsletter Manager:
- * - View & filter Confirmed, Pending, and Unsubscribed readers + their chosen interests
- * - Compose & send New Story Alerts / Newsletters filtered by reader interest (Fiction, Relationships, African Heroes)
- * - Track sent newsletter campaign logs
+ * 3-Stage Subscribers & Newsletter Manager:
+ * - Section Editor (/sectioneditor/subscribers): full subscriber management, live Subscriber & Newsletter Analytics,
+ *   and New Story Alert / Newsletter composer (with story cover image + open/click/view tracking).
+ * - Administrator (/admin/subscribers): subscriber directory + delete + sent campaign log + link to Subscriber Analytics
+ *   (no newsletter composer — sending story alerts belongs to Section Editor).
  */
 class SubscribersAdminController extends Controller
 {
-    public function index(Request $r)
+    protected function buildViewData(Request $r, bool $canCompose): array
     {
-        abort_unless(Panel::isAdmin(), 403);
-
         $status = (string) $r->query('status', '');
         $interest = (string) $r->query('interest', '');
         $q = NahauSubscriber::query();
@@ -56,30 +56,60 @@ class SubscribersAdminController extends Controller
             'unsubscribed' => NahauSubscriber::whereNotNull('unsubscribed_at')->count(),
         ];
 
-        $publishedStories = Stories::inCatalog()
-            ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
-            ->reorder()
-            ->orderByDesc('news.id')
-            ->limit(25)
-            ->get()
-            ->map(fn ($s) => [
-                'id' => (int) $s->id,
-                'title' => (string) ($s->series_title ?: $s->title),
-                'section' => (string) $s->section,
-                'excerpt' => Str::limit(strip_tags((string) ($s->series_description ?: ($s->dek ?: $s->summary))), 240),
-                'url' => Stories::url($s),
-            ])->all();
+        $publishedStories = [];
+        if ($canCompose) {
+            $publishedStories = Stories::inCatalog()
+                ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
+                ->reorder()
+                ->orderByDesc('news.id')
+                ->limit(30)
+                ->get()
+                ->map(function ($s) {
+                    $cover = ! empty($s->series_cover) ? media_url($s->series_cover) : nimage($s);
+                    $summary = trim(strip_tags((string) ($s->series_description ?: ($s->dek ?: $s->summary))));
+                    $short = Str::words($summary, 32, '...');
+
+                    return [
+                        'id' => (int) $s->id,
+                        'title' => (string) ($s->series_title ?: $s->title),
+                        'section' => (string) $s->section,
+                        'excerpt' => $short,
+                        'cover' => $cover ? (str_starts_with($cover, 'http') ? $cover : url($cover)) : '',
+                        'url' => Stories::url($s),
+                    ];
+                })->all();
+        }
 
         $campaigns = Schema::hasTable('nahau_newsletter_campaigns')
-            ? DB::table('nahau_newsletter_campaigns')->orderByDesc('id')->limit(10)->get()
+            ? DB::table('nahau_newsletter_campaigns')->orderByDesc('id')->limit(12)->get()
             : collect();
 
-        return view('nahau-admin.subscribers', compact('rows', 'counts', 'publishedStories', 'campaigns', 'status', 'interest', 'search'));
+        $rangeDays = max(7, min(90, (int) $r->query('range', 30)));
+        $subAnalytics = AdminAnalytics::subscriberAnalytics($rangeDays);
+
+        return compact('rows', 'counts', 'publishedStories', 'campaigns', 'status', 'interest', 'search', 'canCompose', 'subAnalytics', 'rangeDays');
     }
 
-    public function send(Request $r)
+    /** Administrator read-only directory & campaign log (no send composer). */
+    public function index(Request $r)
     {
         abort_unless(Panel::isAdmin(), 403);
+
+        return view('nahau-admin.subscribers', $this->buildViewData($r, false));
+    }
+
+    /** Section Editor full Subscribers & Newsletter Hub (analytics + story alert composer + directory). */
+    public function sectionEditorIndex(Request $r)
+    {
+        abort_unless(Panel::isSectionEditor(), 403);
+
+        return view('nahau-admin.subscribers', $this->buildViewData($r, true));
+    }
+
+    /** Send New Story Alert / Newsletter — exclusively for Section Editor. */
+    public function send(Request $r)
+    {
+        abort_unless(Panel::isSectionEditor(), 403);
 
         $d = $r->validate([
             'subject' => 'required|string|max:180',
@@ -90,10 +120,18 @@ class SubscribersAdminController extends Controller
 
         $section = $d['section'];
         $storyUrl = null;
+        $coverUrl = null;
+        $storyTitle = null;
+
         if (! empty($d['story_id'])) {
             $st = Stories::query(true)->where('news.id', (int) $d['story_id'])->first();
             if ($st) {
                 $storyUrl = Stories::url($st);
+                $storyTitle = (string) ($st->series_title ?: $st->title);
+                $rawCover = ! empty($st->series_cover) ? media_url($st->series_cover) : nimage($st);
+                if ($rawCover) {
+                    $coverUrl = str_starts_with($rawCover, 'http') ? $rawCover : url($rawCover);
+                }
             }
         }
 
@@ -110,6 +148,24 @@ class SubscribersAdminController extends Controller
             })
             ->values();
 
+        // Create campaign row first so we have a campaign ID for open/click/view tracking
+        $campaignId = null;
+        if (Schema::hasTable('nahau_newsletter_campaigns')) {
+            $campaignId = DB::table('nahau_newsletter_campaigns')->insertGetId([
+                'subject' => $d['subject'],
+                'section' => $section,
+                'story_id' => $d['story_id'] ?? null,
+                'body' => $d['body'],
+                'recipients_count' => $recipients->count(),
+                'sent_count' => 0,
+                'failed_count' => 0,
+                'sent_by' => auth()->id(),
+                'sent_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         $sent = 0;
         $failed = 0;
         $sectionLabel = $section === 'all' ? 'New from Nahau Africa' : (NahauSubscriber::INTEREST_OPTIONS[$section] ?? 'Nahau Africa');
@@ -120,12 +176,29 @@ class SubscribersAdminController extends Controller
                 $sub->manage_token = Str::random(40);
                 $sub->save();
             }
+
+            $trackedStoryUrl = $storyUrl;
+            $openTrackUrl = null;
+            if ($campaignId) {
+                $openTrackUrl = route('nahau.newsletter.track.open', ['campaign' => $campaignId, 'sub' => $sub->id]);
+                if ($storyUrl) {
+                    $trackedStoryUrl = route('nahau.newsletter.track.click', [
+                        'campaign' => $campaignId,
+                        'sub' => $sub->id,
+                        'u' => $storyUrl,
+                    ]);
+                }
+            }
+
             try {
                 Mail::send('emails.nahau-newsletter', [
                     'subjectLine' => $d['subject'],
+                    'storyTitle' => $storyTitle ?: $d['subject'],
                     'sectionLabel' => $sectionLabel,
+                    'coverUrl' => $coverUrl,
                     'bodyText' => $d['body'],
-                    'storyUrl' => $storyUrl,
+                    'storyUrl' => $trackedStoryUrl,
+                    'openTrackUrl' => $openTrackUrl,
                     'preferencesUrl' => route('nahau.newsletter.preferences', $sub->manage_token),
                     'unsubscribeUrl' => route('nahau.newsletter.unsubscribe', $sub->token),
                 ], function ($m) use ($sub, $d, $replyTo) {
@@ -140,36 +213,32 @@ class SubscribersAdminController extends Controller
             }
         }
 
-        if (Schema::hasTable('nahau_newsletter_campaigns')) {
-            DB::table('nahau_newsletter_campaigns')->insert([
-                'subject' => $d['subject'],
-                'section' => $section,
-                'story_id' => $d['story_id'] ?? null,
-                'body' => $d['body'],
-                'recipients_count' => $recipients->count(),
-                'sent_count' => $sent,
-                'failed_count' => $failed,
-                'sent_by' => auth()->id(),
-                'sent_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        if ($campaignId && Schema::hasTable('nahau_newsletter_campaigns')) {
+            DB::table('nahau_newsletter_campaigns')
+                ->where('id', $campaignId)
+                ->update([
+                    'sent_count' => $sent,
+                    'failed_count' => $failed,
+                    'updated_at' => now(),
+                ]);
         }
 
-        Audit::log('newsletter_sent', null, "Sent newsletter '{$d['subject']}' to {$sent}/{$recipients->count()} subscriber(s) [{$section}]");
+        Audit::log('newsletter_sent', null, "Section Editor sent newsletter '{$d['subject']}' to {$sent}/{$recipients->count()} subscriber(s) [{$section}]");
 
-        return redirect()->route('admin.subscribers.index')
-            ->with('success', "Newsletter dispatched to {$sent} matching subscriber(s)" . ($failed ? " ({$failed} failed)." : '.'));
+        return redirect()->route('sectioneditor.subscribers.index')
+            ->with('success', "Story alert dispatched to {$sent} matching subscriber(s)" . ($failed ? " ({$failed} failed)." : '.'));
     }
 
     public function destroy(int $id)
     {
-        abort_unless(Panel::isAdmin(), 403);
+        abort_unless(Panel::isAdmin() || Panel::isSectionEditor(), 403);
         $sub = NahauSubscriber::findOrFail($id);
         $email = $sub->email;
         $sub->delete();
         Audit::log('subscriber_deleted', null, 'Removed subscriber: ' . $email);
 
-        return redirect()->route('admin.subscribers.index')->with('success', 'Subscriber removed.');
+        $route = Panel::isSectionEditor() ? 'sectioneditor.subscribers.index' : 'admin.subscribers.index';
+
+        return redirect()->route($route)->with('success', 'Subscriber removed.');
     }
 }

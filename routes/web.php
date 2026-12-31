@@ -186,6 +186,53 @@ Route::prefix('sectioneditor')->middleware(['auth', 'adminlang', 'admin.pw_fresh
 
     // Opportunities (overview ready for next job-creation phase)
     Route::get('opportunities', 'opportunitiesIndex')->name('opportunities.index');
+
+    // Subscribers & New Story Alerts (moved from Admin to Section Editor)
+    Route::get('subscribers', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'sectionEditorIndex'])->name('subscribers.index');
+    Route::post('subscribers/send', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'send'])->name('subscribers.send');
+    Route::delete('subscribers/{id}', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'destroy'])->whereNumber('id')->name('subscribers.destroy');
+});
+
+// Editor-in-Chief dedicated workspace (/editor/*)
+Route::prefix('editor')->middleware(['auth', 'adminlang', 'admin.pw_fresh', 'role:editor,super-admin,admin'])->name('editor.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PanelController::class, 'dashboard'])->name('dashboard');
+    Route::get('/dashboard', [\App\Http\Controllers\Admin\PanelController::class, 'dashboard']);
+
+    Route::prefix('stories')->name('stories')->controller(\App\Http\Controllers\Admin\StoriesAdminController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::patch('{id}/visibility', 'toggleVisibility')->whereNumber('id')->name('.visibility');
+        Route::post('{id}/approve', 'approve')->whereNumber('id')->name('.approve');
+        Route::post('{id}/reject', 'reject')->whereNumber('id')->name('.reject');
+        Route::post('alerts/{alert}/notify-author', 'forwardAlertToAuthor')->whereNumber('alert')->name('.alerts.notifyAuthor');
+        Route::post('alerts/{alert}/dismiss', 'dismissAlert')->whereNumber('alert')->name('.alerts.dismiss');
+        Route::get('{id}/preview', 'preview')->whereNumber('id')->name('.preview');
+    });
+
+    Route::prefix('translations')->name('translations.')->controller(\App\Http\Controllers\Admin\TranslationModerationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('preview/{news}', 'preview')->whereNumber('news')->name('preview');
+        Route::patch('{translation}/visibility', 'toggleTranslation')->whereNumber('translation')->name('visibility');
+        Route::patch('audios/{audio}/visibility', 'toggleAudio')->whereNumber('audio')->name('audios.visibility');
+    });
+
+    Route::prefix('nahau')->name('nahau.')->controller(\App\Http\Controllers\Admin\NahauAdminController::class)->group(function () {
+        Route::get('/', fn () => redirect()->route('editor.dashboard'))->name('dashboard');
+        Route::get('messages/{id}/view', 'messageView')->whereNumber('id')->name('messages.view');
+        Route::post('messages/{id}/reply', 'messageReply')->whereNumber('id')->name('messages.reply');
+        Route::get('{res}', 'index')->name('index');
+        Route::get('{res}/create', 'create')->name('create');
+        Route::post('{res}', 'store')->name('store');
+        Route::get('{res}/{id}/edit', 'edit')->whereNumber('id')->name('edit');
+        Route::put('{res}/{id}', 'update')->whereNumber('id')->name('update');
+        Route::patch('{res}/{id}/toggle/{field}', 'toggle')->whereNumber('id')->name('toggle');
+        Route::post('carousel/{id}/extend', 'extendSlide')->whereNumber('id')->name('carousel.extend');
+        Route::get('heroes/{id}/preview', 'heroPreview')->whereNumber('id')->name('hero.preview');
+        Route::post('heroes/{id}/activate', 'heroActivate')->whereNumber('id')->name('hero.activate');
+        Route::get('submissions/{id}/preview', 'submissionPreview')->whereNumber('id')->name('submission.preview');
+        Route::get('submissions/{id}/file', 'submissionFile')->whereNumber('id')->name('submission.file');
+        Route::post('submissions/{id}/decide', 'submissionDecide')->whereNumber('id')->name('submission.decide');
+        Route::delete('{res}/{id}', 'destroy')->whereNumber('id')->name('destroy');
+    });
 });
 
 // Translator dedicated workspace (/translator/*) — translations & chapter audio studio
@@ -219,7 +266,7 @@ Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->nam
     Route::get('/dashboard',[\App\Http\Controllers\Admin\PanelController::class,'dashboard']);
     Route::get('/analytics/{section}', [\App\Http\Controllers\Admin\PanelController::class, 'analyticsSection'])
         ->middleware('role:super-admin,admin')
-        ->whereIn('section', ['content', 'readers', 'authors', 'translation', 'technical', 'editorial'])
+        ->whereIn('section', ['content', 'readers', 'authors', 'translation', 'subscribers', 'inquiries', 'technical', 'editorial'])
         ->name('analytics');
 
     // NahauAfrica panel: my profile and password (everybody), users and roles (Administrator only)
@@ -292,12 +339,13 @@ Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->nam
         Route::patch('/site-sections/{key}/toggle', [\App\Http\Controllers\Admin\SiteSectionsAdminController::class, 'toggle'])->name('site-sections.toggle');
 
         Route::get('/subscribers', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'index'])->name('subscribers.index');
-        Route::post('/subscribers/send', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'send'])->name('subscribers.send');
         Route::delete('/subscribers/{id}', [\App\Http\Controllers\Admin\SubscribersAdminController::class, 'destroy'])->whereNumber('id')->name('subscribers.destroy');
     });
 
     Route::prefix('nahau')->name('nahau.')->middleware('role:super-admin,admin,editor,section-editor,translator')->controller(\App\Http\Controllers\Admin\NahauAdminController::class)->group(function () {
         Route::get('/','dashboard')->name('dashboard');
+        Route::get('messages/{id}/view','messageView')->whereNumber('id')->name('messages.view');
+        Route::post('messages/{id}/reply','messageReply')->whereNumber('id')->name('messages.reply');
         Route::get('authors/invite','authorInviteForm')->name('authors.inviteForm');
         Route::post('authors/invite','authorInviteStore')->name('authors.inviteStore');
         Route::patch('authors/{id}/block','authorToggleBlock')->whereNumber('id')->name('authors.block');
@@ -525,6 +573,9 @@ Route::prefix('admin')->middleware(['auth', 'adminlang', 'admin.pw_fresh'])->nam
 Route::post('/presence/ping',[\App\Http\Controllers\Nahau\EngageController::class,'presencePing'])->middleware('throttle:60,1')->name('presence.ping');
 Route::get('/subscribe/preferences/{token}',[\App\Http\Controllers\Nahau\FormController::class,'preferencesForm'])->name('nahau.newsletter.preferences');
 Route::post('/subscribe/preferences/{token}',[\App\Http\Controllers\Nahau\FormController::class,'preferencesUpdate'])->middleware('throttle:15,1')->name('nahau.newsletter.preferences.update');
+Route::get('/newsletter/track/open/{campaign}/{sub}',[\App\Http\Controllers\Nahau\FormController::class,'newsletterTrackOpen'])->whereNumber(['campaign','sub'])->name('nahau.newsletter.track.open');
+Route::get('/newsletter/track/click/{campaign}/{sub}',[\App\Http\Controllers\Nahau\FormController::class,'newsletterTrackClick'])->whereNumber(['campaign','sub'])->name('nahau.newsletter.track.click');
+Route::get('/inquiry/feedback/{token}/{rating}',[\App\Http\Controllers\Nahau\FormController::class,'inquiryFeedback'])->whereNumber('rating')->name('nahau.inquiry.feedback');
 Route::post('/engage/{news}/beat',[\App\Http\Controllers\Nahau\EngageController::class,'beat'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.beat');
 Route::post('/engage/{news}/audio',[\App\Http\Controllers\Nahau\EngageController::class,'audioEvent'])->whereNumber('news')->middleware('throttle:60,1')->name('engage.audio');
 Route::post('/engage/{news}/review',[\App\Http\Controllers\Nahau\EngageController::class,'review'])->whereNumber('news')->middleware(['auth:maanuser','throttle:20,1'])->name('engage.review');

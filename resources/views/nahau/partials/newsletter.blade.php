@@ -1,9 +1,9 @@
 <div class="nx-sec nx-news" id="newsletter">
     <div class="nx-wrap">
         @if(session('nahau_subscribed'))
-            <div role="status">
-                <h2>{{ __("Asante! You're almost on the list.") }}</h2>
-                <p>{{ __('Please check your inbox and click the confirmation link to activate your Nahau Africa story alerts.') }}</p>
+            <div role="status" style="max-width:560px;margin:0 auto">
+                <h2 style="margin-bottom:10px">{{ __('Check your Gmail inbox to confirm!') }}</h2>
+                <p style="margin:0;opacity:.95">{{ __('We have sent a confirmation link to your email address. Please open your Gmail inbox and click the link to confirm your subscription and start receiving Nahau Africa stories.') }}</p>
             </div>
         @else
             <h2>{{ $title ?? __('A good story is worth making time for.') }}</h2>

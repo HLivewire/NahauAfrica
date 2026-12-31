@@ -20,7 +20,7 @@
     @endif
 </div>
 
-<form class="tools rise" method="GET" action="{{ route('admin.stories') }}">
+<form class="tools rise" method="GET" action="{{ $isEic ? route('editor.stories') : route('admin.stories') }}">
     <input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Search title or contributor…" aria-label="Search">
     <select name="section" onchange="this.form.submit()">
         <option value="">All sections</option>
@@ -99,12 +99,14 @@
                     </td>
                     <td>{{ $r->author_name ?: '—' }}</td>
                     <td>
-                        @if($isPublished)
-                            <span class="bdg ok">Approved &amp; Live</span>
+                        @if(!$isVisible)
+                            <span class="bdg er" data-story-status-badge data-pub="{{ $isPublished ? '1' : '0' }}" data-rej="{{ $isRejected ? '1' : '0' }}">Hidden</span>
+                        @elseif($isPublished)
+                            <span class="bdg ok" data-story-status-badge data-pub="1" data-rej="0">Approved &amp; Live</span>
                         @elseif($isRejected)
-                            <span class="bdg er">Revisions Requested</span>
+                            <span class="bdg er" data-story-status-badge data-pub="0" data-rej="1">Revisions Requested</span>
                         @else
-                            <span class="bdg wr">Waiting Approval</span>
+                            <span class="bdg wr" data-story-status-badge data-pub="0" data-rej="0">Waiting Approval</span>
                         @endif
                     </td>
                     <td style="white-space:nowrap">{{ $pubDate ? \Illuminate\Support\Carbon::parse($pubDate)->format('d M Y') : '—' }}</td>
@@ -186,6 +188,23 @@
         .then(function (res) { if (!res.ok) throw res; return res.json(); })
         .then(function (data) {
             if (lbl) lbl.textContent = data.visible ? 'Visible' : 'Hidden';
+            var tr = inp.closest('tr');
+            var sBdg = tr ? tr.querySelector('[data-story-status-badge]') : null;
+            if (sBdg) {
+                if (!data.visible) {
+                    sBdg.className = 'bdg er';
+                    sBdg.textContent = 'Hidden';
+                } else if (sBdg.getAttribute('data-pub') === '1') {
+                    sBdg.className = 'bdg ok';
+                    sBdg.textContent = 'Approved & Live';
+                } else if (sBdg.getAttribute('data-rej') === '1') {
+                    sBdg.className = 'bdg er';
+                    sBdg.textContent = 'Revisions Requested';
+                } else {
+                    sBdg.className = 'bdg wr';
+                    sBdg.textContent = 'Waiting Approval';
+                }
+            }
             if (window.Swal) {
                 Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message || 'Updated', showConfirmButton: false, timer: 2200 });
             }

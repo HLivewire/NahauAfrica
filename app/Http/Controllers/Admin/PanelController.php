@@ -33,6 +33,10 @@ class PanelController extends Controller
         $role = Panel::letter();
         $u = auth()->user();
 
+        if ($role === 'E' && ($r->is('admin') || $r->is('admin/dashboard'))) {
+            return redirect()->route('editor.dashboard');
+        }
+
         // 1. Writer Studio Dashboard ([W] and legacy [C])
         if (in_array($role, ['W', 'C'], true)) {
             $author = \App\Models\NahauAuthor::where('email', $u->email)->first();
@@ -316,6 +320,24 @@ class PanelController extends Controller
                 'bg' => 'rgba(8,145,178,.12)',
                 'cta_label' => 'Moderate Translations & Audio',
                 'cta_url' => route('admin.translations.index'),
+            ],
+            'subscribers' => [
+                'title' => 'Subscriber & Newsletter Analytics',
+                'subtitle' => 'Total & active subscribers, growth rate, unsubscribes, newsletter open & click rates, and subscriber story views.',
+                'icon' => 'fa-envelope-open-text',
+                'color' => '#2563eb',
+                'bg' => 'rgba(37,99,235,.12)',
+                'cta_label' => 'View Subscribers Directory',
+                'cta_url' => route('admin.subscribers.index'),
+            ],
+            'inquiries' => [
+                'title' => 'Inquiries Analytics',
+                'subtitle' => 'Unanswered & overdue inquiries, response & resolution rates, admin handling performance, repeat senders, peak hours, and spam protection.',
+                'icon' => 'fa-comments',
+                'color' => '#d91c24',
+                'bg' => 'rgba(217,28,36,.12)',
+                'cta_label' => 'Open Contact Messages',
+                'cta_url' => route('admin.nahau.index', 'messages'),
             ],
             'technical' => [
                 'title' => 'Website Traffic & Technical Monitoring',

@@ -10,10 +10,10 @@
         <p>{{ $en ? 'Submissions review queue, unverified opportunities, carousel slides and editorial approvals.' : 'Foleni ya mapitio ya hadithi (submissions), uhakiki wa fursa, na uidhinishaji wa machapisho.' }}</p>
     </div>
     <div class="sp"></div>
-    <a href="{{ route('admin.nahau.index', 'submissions') }}" class="btn sec">
+    <a href="{{ route('editor.nahau.index', 'submissions') }}" class="btn sec">
         {!! Icons::svg('inbox') !!}{{ $en ? 'All Submissions' : 'Submissions Zote' }}
     </a>
-    <button class="btn sec" data-modal="{{ route('admin.nahau.create', 'opportunities') }}">
+    <button class="btn sec" data-modal="{{ route('editor.nahau.create', 'opportunities') }}">
         {!! Icons::svg('briefcase') !!}{{ $en ? 'New Opportunity' : 'Fursa Mpya' }}
     </button>
 </div>

@@ -1050,7 +1050,20 @@ class AccountController extends Controller
             return $a;
         })->filter()->values();
 
-        $myPublishedStories = Stories::query(false)->where('m.author_id', $author->id)->get();
+        $rawPublished = Stories::query(false)->where('m.author_id', $author->id)->get();
+        $myPublishedStories = $rawPublished
+            ->groupBy(fn ($row) => ! empty($row->series_id) ? ('series:' . $row->series_id) : ('story:' . $row->id))
+            ->map(function ($group) {
+                $sorted = $group->sortBy(fn ($r) => [(int) ($r->chapter_no ?? 9999), (int) $r->id])->values();
+                $first = clone $sorted->first();
+                $first->display_title = (string) ($first->series_title ?: $first->title);
+                $first->display_cover = ! empty($first->series_cover) ? media_url($first->series_cover) : nimage($first);
+                $first->chapter_count = $sorted->count();
+                $first->viewers = (int) $sorted->sum('viewers');
+
+                return $first;
+            })
+            ->values();
         $countries = [
             'Tanzania', 'Kenya', 'Uganda', 'Rwanda', 'Burundi', 'DR Congo',
             'South Sudan', 'Somalia', 'Nigeria', 'Ghana', 'South Africa',

@@ -10,7 +10,7 @@
         $rInitials = strtoupper(mb_substr($ru->first_name ?: $ru->email, 0, 1) . mb_substr($ru->last_name ?? '', 0, 1)) ?: 'M';
         $rFullName = trim(($ru->first_name ?? '') . ' ' . ($ru->last_name ?? '')) ?: $ru->email;
         $isStaff = $ru instanceof \App\Models\User;
-        $isSectionEditor = $isStaff && \App\Nahau\Panel::isSectionEditor($ru);
+        $hideProfileLink = $isStaff && in_array(\App\Nahau\Panel::letter($ru), ['A', 'E', 'S'], true);
 
         // Find or link public profile (/profile/{slug})
         $author = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $ru->email)])->first();
@@ -57,9 +57,9 @@
 
         <div class="nh-rd-divider"></div>
 
-        <!-- Links: Profile (hidden for Section Editor only), Dashboard, Log Out -->
+        <!-- Links: Profile (hidden for Administrator, Editor-in-Chief, Section Editor), Dashboard, Log Out -->
         <div class="nh-rd-links">
-            @unless($isSectionEditor)
+            @unless($hideProfileLink)
                 <a href="{{ $profileUrl }}" class="nh-rd-link" role="menuitem">
                     <span class="nh-rd-link-icon nh-rd-icon--profile">
                         <i class="fas fa-user-circle" aria-hidden="true"></i>

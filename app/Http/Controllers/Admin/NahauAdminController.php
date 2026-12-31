@@ -123,8 +123,22 @@ class NahauAdminController extends Controller
 
     public function index(string $res)
     {
+        if (\App\Nahau\Panel::isEditorInChief() && request()->is('admin/nahau/*')) {
+            return redirect()->route('editor.nahau.index', ['res' => $res] + request()->query());
+        }
+
         $d = $this->def($res);
         $q = $d['model']::query();
+
+        if ($res === 'messages') {
+            $mq = \App\Models\NahauMessage::query();
+            if (\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'is_spam')) {
+                $mq->where('is_spam', false);
+            }
+            $rows = $mq->orderByDesc('id')->paginate(20);
+
+            return view('nahau-admin.messages', compact('d', 'res', 'rows'));
+        }
 
         if ($res === 'carousel') {
             $rows = \App\Models\NahauSlide::with('hero')->orderBy('slot')->orderByDesc('id')->paginate(15);
@@ -815,5 +829,104 @@ class NahauAdminController extends Controller
         }
 
         return redirect()->route('admin.nahau.index', 'authors')->with('success', $name . ' deleted.');
+    }
+
+    /** View a single contact message (marks viewed_at so notification badge clears automatically). */
+    public function messageView(Request $r, int $id)
+    {
+        abort_unless(\App\Nahau\Panel::canRes('messages'), 403);
+        $msg = \App\Models\NahauMessage::findOrFail($id);
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'viewed_at') && ! $msg->viewed_at) {
+            $msg->update(['viewed_at' => now()]);
+        }
+
+        $isAnswered = in_array(strtolower((string) $msg->status), ['answered', 'closed', 'resolved'], true)
+            || ! empty($msg->replied_at);
+
+        return response()->json([
+            'ok' => true,
+            'message' => [
+                'id' => $msg->id,
+                'name' => $msg->name,
+                'email' => $msg->email,
+                'reason' => $msg->reason,
+                'body' => $msg->message,
+                'status' => $isAnswered ? 'Answered' : 'Unanswered',
+                'is_answered' => $isAnswered,
+                'reply_body' => $msg->reply_body ?? null,
+                'replied_at' => $msg->replied_at ? \Illuminate\Support\Carbon::parse($msg->replied_at)->format('d M Y, H:i') : null,
+                'created_at' => $msg->created_at?->format('d M Y, H:i'),
+            ],
+        ]);
+    }
+
+    /** Reply to a contact inquiry by branded email (with Nahau Africa logo) and mark status as Answered. */
+    public function messageReply(Request $r, int $id)
+    {
+        abort_unless(\App\Nahau\Panel::canRes('messages'), 403);
+        $msg = \App\Models\NahauMessage::findOrFail($id);
+
+        $d = $r->validate([
+            'reply_body' => 'required|string|max:5000',
+        ]);
+
+        $replyText = trim($d['reply_body']);
+        $token = $msg->feedback_token ?: Str::random(40);
+        $replyTo = config('nahau.contact_email', 'nahauafrica@gmail.com');
+
+        try {
+            \Illuminate\Support\Facades\Mail::send('emails.nahau-inquiry-reply', [
+                'recipientName' => $msg->name,
+                'reason' => $msg->reason ?: 'Your inquiry',
+                'replyBody' => $replyText,
+                'originalMessage' => $msg->message,
+                'helpfulUrl' => route('nahau.inquiry.feedback', ['token' => $token, 'rating' => 5]),
+                'notHelpfulUrl' => route('nahau.inquiry.feedback', ['token' => $token, 'rating' => 2]),
+            ], function ($m) use ($msg, $replyTo) {
+                $m->to($msg->email, $msg->name)
+                    ->replyTo($replyTo, 'Nahau Africa')
+                    ->subject('Re: ' . ($msg->reason ?: 'Your message') . ' — Nahau Africa');
+            });
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $updates = ['status' => 'answered'];
+        $schema = \Illuminate\Support\Facades\Schema::class;
+        if ($schema::hasColumn('nahau_messages', 'viewed_at')) {
+            $updates['viewed_at'] = $msg->viewed_at ?: now();
+        }
+        if ($schema::hasColumn('nahau_messages', 'replied_at')) {
+            $updates['replied_at'] = now();
+        }
+        if ($schema::hasColumn('nahau_messages', 'replied_by')) {
+            $updates['replied_by'] = auth()->id();
+        }
+        if ($schema::hasColumn('nahau_messages', 'reply_body')) {
+            $updates['reply_body'] = $replyText;
+        }
+        if ($schema::hasColumn('nahau_messages', 'resolved_at')) {
+            $updates['resolved_at'] = now();
+        }
+        if ($schema::hasColumn('nahau_messages', 'feedback_token')) {
+            $updates['feedback_token'] = $token;
+        }
+
+        $msg->update($updates);
+
+        \App\Nahau\Audit::log('inquiry_answered', null, "Replied to inquiry #{$msg->id} from {$msg->email}");
+
+        if ($r->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'status' => 'Answered',
+                'message' => 'Reply sent to ' . $msg->email . ' and marked as Answered.',
+            ]);
+        }
+
+        $idxRoute = \App\Nahau\Panel::isEditorInChief() ? 'editor.nahau.index' : 'admin.nahau.index';
+
+        return redirect()->route($idxRoute, 'messages')->with('success', 'Reply sent to ' . $msg->email . ' and status updated to Answered.');
     }
 }

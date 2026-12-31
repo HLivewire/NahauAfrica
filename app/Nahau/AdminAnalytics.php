@@ -36,7 +36,7 @@ class AdminAnalytics
 
     public static function build(int $rangeDays = 30): array
     {
-        return self::buildForSections(['content', 'readers', 'authors', 'translation', 'technical', 'editorial'], $rangeDays);
+        return self::buildForSections(['content', 'readers', 'authors', 'translation', 'subscribers', 'inquiries', 'technical', 'editorial'], $rangeDays);
     }
 
     public static function buildSection(string $section, int $rangeDays = 30): array
@@ -67,6 +67,8 @@ class AdminAnalytics
             'translation_audio' => $want('translation') ? self::translationAndAudioAnalytics() : null,
             'technical' => $want('technical') ? self::technicalMonitoring($since, $dayKeys, $dayLabels) : null,
             'editorial' => $want('editorial') ? self::editorialWorkflowAnalytics() : null,
+            'subscribers' => $want('subscribers') ? self::subscriberAnalytics($rangeDays) : null,
+            'inquiries' => $want('inquiries') ? self::inquiriesAnalytics($rangeDays) : null,
             // Backwards-compatible headline counts for overview widgets
             'subs' => Schema::hasTable('nahau_subscribers')
                 ? NahauSubscriber::whereNotNull('confirmed_at')->whereNull('unsubscribed_at')->count()
@@ -74,7 +76,12 @@ class AdminAnalytics
             'opps' => Schema::hasTable('nahau_opportunities') ? NahauOpportunity::open()->count() : 0,
             'oppsUnverified' => Schema::hasTable('nahau_opportunities') ? NahauOpportunity::whereNull('verified_by')->count() : 0,
             'newSubs' => Schema::hasTable('nahau_submissions') ? NahauSubmission::where('status', 'new')->count() : 0,
-            'newMsgs' => Schema::hasTable('nahau_messages') ? NahauMessage::where('status', 'new')->count() : 0,
+            'newMsgs' => Schema::hasTable('nahau_messages')
+                ? NahauMessage::where('status', 'new')
+                    ->when(Schema::hasColumn('nahau_messages', 'viewed_at'), fn ($q) => $q->whereNull('viewed_at'))
+                    ->when(Schema::hasColumn('nahau_messages', 'is_spam'), fn ($q) => $q->where('is_spam', false))
+                    ->count()
+                : 0,
             'newOpp' => Schema::hasTable('nahau_opportunity_submissions') ? NahauOpportunitySubmission::where('status', 'new')->count() : 0,
         ];
     }
@@ -1066,6 +1073,354 @@ class AdminAnalytics
             'overdue_reviews' => $overdueReviews,
             'editor_performance' => $editorPerf,
             'funnel' => $funnel,
+        ];
+    }
+
+    /**
+     * 7. Subscriber & Newsletter Analytics (Shared by Administrator & Section Editor)
+     */
+    public static function subscriberAnalytics(int $rangeDays = 30): array
+    {
+        $rangeDays = in_array($rangeDays, [7, 14, 30, 90], true) ? $rangeDays : 30;
+        $since = now()->subDays($rangeDays - 1)->startOfDay();
+        $dayKeys = [];
+        $dayLabels = [];
+        for ($i = $rangeDays - 1; $i >= 0; $i--) {
+            $d = now()->subDays($i);
+            $dayKeys[] = $d->toDateString();
+            $dayLabels[] = $d->format($rangeDays <= 14 ? 'D d' : 'M j');
+        }
+
+        $hasSubs = Schema::hasTable('nahau_subscribers');
+        $hasCampaigns = Schema::hasTable('nahau_newsletter_campaigns');
+        $hasEvents = Schema::hasTable('nahau_newsletter_events');
+
+        $totalSubscribers = $hasSubs ? NahauSubscriber::count() : 0;
+        $newSubscribers = $hasSubs ? NahauSubscriber::where('created_at', '>=', $since)->count() : 0;
+        $unsubscribedUsers = $hasSubs ? NahauSubscriber::whereNotNull('unsubscribed_at')->count() : 0;
+        $activeSubscribers = $hasSubs ? NahauSubscriber::whereNotNull('confirmed_at')->whereNull('unsubscribed_at')->count() : 0;
+        $pendingSubscribers = $hasSubs ? NahauSubscriber::whereNull('confirmed_at')->whereNull('unsubscribed_at')->count() : 0;
+
+        // Subscription Growth over time (daily new signups + cumulative)
+        $dailyNew = array_fill_keys($dayKeys, 0);
+        if ($hasSubs) {
+            $rows = DB::table('nahau_subscribers')
+                ->where('created_at', '>=', $since)
+                ->selectRaw('DATE(created_at) as d, COUNT(*) as cnt')
+                ->groupBy('d')
+                ->get();
+            foreach ($rows as $row) {
+                $k = (string) $row->d;
+                if (array_key_exists($k, $dailyNew)) {
+                    $dailyNew[$k] = (int) $row->cnt;
+                }
+            }
+        }
+        $beforeCount = $hasSubs ? NahauSubscriber::where('created_at', '<', $since)->count() : 0;
+        $cumulativeGrowth = [];
+        $running = $beforeCount;
+        foreach ($dayKeys as $dk) {
+            $running += $dailyNew[$dk];
+            $cumulativeGrowth[] = $running;
+        }
+        $growthPct = $beforeCount > 0
+            ? round((($totalSubscribers - $beforeCount) / $beforeCount) * 100, 1)
+            : ($newSubscribers > 0 ? 100.0 : 0.0);
+
+        // Interest breakdown among active subscribers
+        $interestBreakdown = [];
+        foreach (NahauSubscriber::INTEREST_OPTIONS as $ik => $ilbl) {
+            $cnt = $hasSubs
+                ? NahauSubscriber::whereNotNull('confirmed_at')
+                    ->whereNull('unsubscribed_at')
+                    ->where(fn ($w) => $w->whereNull('interests')->orWhereJsonContains('interests', $ik))
+                    ->count()
+                : 0;
+            $interestBreakdown[] = ['key' => $ik, 'label' => $ilbl, 'count' => $cnt];
+        }
+
+        // Newsletter Open Rate, Click Rate & Subscriber Story Views
+        $totalSentEmails = $hasCampaigns ? (int) DB::table('nahau_newsletter_campaigns')->sum('sent_count') : 0;
+        $totalCampaigns = $hasCampaigns ? (int) DB::table('nahau_newsletter_campaigns')->count() : 0;
+        $uniqueOpens = 0;
+        $uniqueClicks = 0;
+        $subscriberStoryViews = 0;
+        $campaignPerformance = [];
+
+        if ($hasEvents) {
+            $uniqueOpens = (int) DB::table('nahau_newsletter_events')
+                ->where('event_type', 'open')
+                ->selectRaw('COUNT(DISTINCT CONCAT(COALESCE(campaign_id,0), ":", COALESCE(subscriber_id,0))) as c')
+                ->value('c');
+            $uniqueClicks = (int) DB::table('nahau_newsletter_events')
+                ->where('event_type', 'click')
+                ->selectRaw('COUNT(DISTINCT CONCAT(COALESCE(campaign_id,0), ":", COALESCE(subscriber_id,0))) as c')
+                ->value('c');
+            $subscriberStoryViews = (int) DB::table('nahau_newsletter_events')
+                ->where('event_type', 'story_view')
+                ->count();
+        }
+
+        $openRate = $totalSentEmails > 0 ? min(100.0, round(($uniqueOpens / $totalSentEmails) * 100, 1)) : 0.0;
+        $clickRate = $totalSentEmails > 0 ? min(100.0, round(($uniqueClicks / $totalSentEmails) * 100, 1)) : 0.0;
+
+        if ($hasCampaigns) {
+            $recentCamps = DB::table('nahau_newsletter_campaigns')->orderByDesc('id')->limit(10)->get();
+            foreach ($recentCamps as $c) {
+                $cOpens = $hasEvents
+                    ? (int) DB::table('nahau_newsletter_events')
+                        ->where('campaign_id', $c->id)->where('event_type', 'open')
+                        ->distinct('subscriber_id')->count('subscriber_id')
+                    : 0;
+                $cClicks = $hasEvents
+                    ? (int) DB::table('nahau_newsletter_events')
+                        ->where('campaign_id', $c->id)->where('event_type', 'click')
+                        ->distinct('subscriber_id')->count('subscriber_id')
+                    : 0;
+                $cViews = $hasEvents
+                    ? (int) DB::table('nahau_newsletter_events')
+                        ->where('campaign_id', $c->id)->where('event_type', 'story_view')
+                        ->count()
+                    : 0;
+                $sent = max(0, (int) $c->sent_count);
+                $campaignPerformance[] = [
+                    'id' => (int) $c->id,
+                    'subject' => (string) $c->subject,
+                    'section' => (string) $c->section,
+                    'sent' => $sent,
+                    'opens' => $cOpens,
+                    'clicks' => $cClicks,
+                    'story_views' => $cViews,
+                    'open_rate' => $sent > 0 ? min(100.0, round(($cOpens / $sent) * 100, 1)) : 0.0,
+                    'click_rate' => $sent > 0 ? min(100.0, round(($cClicks / $sent) * 100, 1)) : 0.0,
+                    'sent_at' => $c->sent_at ? Carbon::parse($c->sent_at)->format('d M Y, H:i') : '—',
+                ];
+            }
+        }
+
+        return [
+            'total_subscribers' => $totalSubscribers,
+            'new_subscribers' => $newSubscribers,
+            'unsubscribed_users' => $unsubscribedUsers,
+            'active_subscribers' => $activeSubscribers,
+            'pending_subscribers' => $pendingSubscribers,
+            'growth_pct' => $growthPct,
+            'total_campaigns' => $totalCampaigns,
+            'total_sent_emails' => $totalSentEmails,
+            'unique_opens' => $uniqueOpens,
+            'unique_clicks' => $uniqueClicks,
+            'open_rate' => $openRate,
+            'click_rate' => $clickRate,
+            'subscriber_story_views' => $subscriberStoryViews,
+            'day_labels' => $dayLabels,
+            'daily_new' => array_values($dailyNew),
+            'cumulative_growth' => $cumulativeGrowth,
+            'interest_breakdown' => $interestBreakdown,
+            'campaign_performance' => $campaignPerformance,
+        ];
+    }
+
+    /**
+     * 8. Inquiries Analytics (Contact Messages & Support Telemetry)
+     */
+    public static function inquiriesAnalytics(int $rangeDays = 30): array
+    {
+        $rangeDays = in_array($rangeDays, [7, 14, 30, 90], true) ? $rangeDays : 30;
+        $hasTable = Schema::hasTable('nahau_messages');
+
+        if (! $hasTable) {
+            return [
+                'total' => 0, 'unanswered' => 0, 'answered' => 0, 'overdue' => 0,
+                'repeat_senders' => 0, 'response_rate' => 0.0, 'resolution_rate' => 0.0,
+                'avg_resolution_hours' => 0.0, 'reopened' => 0, 'satisfaction_pct' => 0.0,
+                'satisfaction_avg' => 0.0, 'satisfaction_count' => 0, 'spam' => 0,
+                'status_segments' => [], 'admin_performance' => [], 'sources' => [],
+                'peak_days' => [], 'peak_hours' => [], 'repeat_sender_list' => [],
+            ];
+        }
+
+        $hasSpamCol = Schema::hasColumn('nahau_messages', 'is_spam');
+        $hasRepliedAt = Schema::hasColumn('nahau_messages', 'replied_at');
+        $hasResolvedAt = Schema::hasColumn('nahau_messages', 'resolved_at');
+        $hasRepliedBy = Schema::hasColumn('nahau_messages', 'replied_by');
+        $hasReopened = Schema::hasColumn('nahau_messages', 'reopened_count');
+        $hasSat = Schema::hasColumn('nahau_messages', 'satisfaction_rating');
+        $hasSource = Schema::hasColumn('nahau_messages', 'source');
+
+        $all = DB::table('nahau_messages')->get();
+        $spam = 0;
+        $valid = collect();
+        foreach ($all as $m) {
+            $isSpam = ($hasSpamCol && ! empty($m->is_spam)) || strtolower((string) $m->status) === 'spam';
+            if ($isSpam) {
+                $spam++;
+            } else {
+                $valid->push($m);
+            }
+        }
+
+        $totalValid = $valid->count();
+        $totalAll = $all->count();
+        $overdueCutoff = now()->subHours(24);
+
+        $unanswered = 0;
+        $overdue = 0;
+        $answered = 0;
+        $resolved = 0;
+        $reopened = 0;
+        $resolutionHours = [];
+        $satScores = [];
+        $emailCounts = [];
+        $sourceCounts = [];
+        $dayCounts = ['Mon' => 0, 'Tue' => 0, 'Wed' => 0, 'Thu' => 0, 'Fri' => 0, 'Sat' => 0, 'Sun' => 0];
+        $hourCounts = array_fill(0, 24, 0);
+        $adminCounts = [];
+
+        foreach ($valid as $m) {
+            $st = strtolower((string) ($m->status ?: 'new'));
+            $isAnswered = in_array($st, ['answered', 'closed', 'resolved'], true) || ($hasRepliedAt && ! empty($m->replied_at));
+            $isResolved = in_array($st, ['answered', 'closed', 'resolved'], true) || ($hasResolvedAt && ! empty($m->resolved_at));
+            $isReopened = ($st === 'reopened') || ($hasReopened && (int) ($m->reopened_count ?? 0) > 0);
+            $created = $m->created_at ? Carbon::parse($m->created_at) : now();
+
+            if ($isReopened) {
+                $reopened++;
+            }
+
+            if ($isAnswered) {
+                $answered++;
+            } else {
+                $unanswered++;
+                if ($created->lte($overdueCutoff)) {
+                    $overdue++;
+                }
+            }
+
+            if ($isResolved) {
+                $resolved++;
+                $endTs = ($hasResolvedAt && ! empty($m->resolved_at))
+                    ? Carbon::parse($m->resolved_at)
+                    : (($hasRepliedAt && ! empty($m->replied_at)) ? Carbon::parse($m->replied_at) : ($m->updated_at ? Carbon::parse($m->updated_at) : null));
+                if ($endTs && $endTs->gte($created)) {
+                    $resolutionHours[] = round($created->diffInMinutes($endTs) / 60, 2);
+                }
+            }
+
+            if ($hasSat && ! empty($m->satisfaction_rating)) {
+                $satScores[] = (int) $m->satisfaction_rating;
+            }
+
+            $em = strtolower(trim((string) ($m->email ?? '')));
+            if ($em !== '') {
+                $emailCounts[$em] = ($emailCounts[$em] ?? 0) + 1;
+            }
+
+            $src = ($hasSource && ! empty($m->source)) ? (string) $m->source : 'contact_form';
+            $sourceCounts[$src] = ($sourceCounts[$src] ?? 0) + 1;
+
+            $dKey = $created->format('D');
+            if (isset($dayCounts[$dKey])) {
+                $dayCounts[$dKey]++;
+            }
+            $hKey = (int) $created->format('G');
+            if (isset($hourCounts[$hKey])) {
+                $hourCounts[$hKey]++;
+            }
+
+            if ($hasRepliedBy && ! empty($m->replied_by)) {
+                $aid = (int) $m->replied_by;
+                $adminCounts[$aid] = ($adminCounts[$aid] ?? 0) + 1;
+            }
+        }
+
+        $repeatSenderList = [];
+        foreach ($emailCounts as $em => $cnt) {
+            if ($cnt >= 2) {
+                $repeatSenderList[] = ['email' => $em, 'count' => $cnt];
+            }
+        }
+        usort($repeatSenderList, fn ($a, $b) => $b['count'] <=> $a['count']);
+        $repeatSenders = count($repeatSenderList);
+
+        $responseRate = $totalValid > 0 ? round(($answered / $totalValid) * 100, 1) : 0.0;
+        $resolutionRate = $totalValid > 0 ? round(($resolved / $totalValid) * 100, 1) : 0.0;
+        $avgResolutionHours = count($resolutionHours) > 0 ? round(array_sum($resolutionHours) / count($resolutionHours), 1) : 0.0;
+
+        $satCount = count($satScores);
+        $satAvg = $satCount > 0 ? round(array_sum($satScores) / $satCount, 1) : 0.0;
+        $satPct = $satCount > 0 ? round((count(array_filter($satScores, fn ($s) => $s >= 4)) / $satCount) * 100, 1) : 0.0;
+
+        // Admin Performance
+        $adminPerformance = [];
+        if (! empty($adminCounts)) {
+            $users = User::whereIn('id', array_keys($adminCounts))->get()->keyBy('id');
+            foreach ($adminCounts as $aid => $cnt) {
+                $u = $users->get($aid);
+                $name = $u ? (trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: $u->email) : ('Admin #' . $aid);
+                $adminPerformance[] = ['name' => $name, 'handled' => $cnt];
+            }
+            usort($adminPerformance, fn ($a, $b) => $b['handled'] <=> $a['handled']);
+        }
+
+        // Sources formatted
+        $sourceLabels = [
+            'contact_form' => 'Contact Form',
+            'about_page' => 'About Us Form',
+            'email' => 'Direct Email',
+            'other' => 'Other Channels',
+        ];
+        $sources = [];
+        foreach ($sourceCounts as $sk => $sv) {
+            $sources[] = ['key' => $sk, 'label' => $sourceLabels[$sk] ?? ucfirst(str_replace('_', ' ', $sk)), 'count' => $sv];
+        }
+        usort($sources, fn ($a, $b) => $b['count'] <=> $a['count']);
+
+        // Peak Inquiry Periods
+        $peakDays = [];
+        foreach ($dayCounts as $dl => $dc) {
+            $peakDays[] = ['label' => $dl, 'count' => $dc];
+        }
+        $peakHours = [];
+        foreach ([
+            ['00–05', array_sum(array_slice($hourCounts, 0, 6))],
+            ['06–11', array_sum(array_slice($hourCounts, 6, 6))],
+            ['12–17', array_sum(array_slice($hourCounts, 12, 6))],
+            ['18–23', array_sum(array_slice($hourCounts, 18, 6))],
+        ] as [$hl, $hc]) {
+            $peakHours[] = ['label' => $hl, 'count' => $hc];
+        }
+
+        // Segmented Ring Chart Data (distinct vibrant colors for each status)
+        $freshUnanswered = max(0, $unanswered - $overdue);
+        $statusSegments = [
+            ['key' => 'answered', 'label' => 'Answered & Resolved', 'value' => $answered, 'color' => '#2563EB'],
+            ['key' => 'unanswered', 'label' => 'Unanswered (<24h)', 'value' => $freshUnanswered, 'color' => '#38BDF8'],
+            ['key' => 'overdue', 'label' => 'Overdue (>24h)', 'value' => $overdue, 'color' => '#F97316'],
+            ['key' => 'reopened', 'label' => 'Reopened', 'value' => $reopened, 'color' => '#8B5CF6'],
+            ['key' => 'spam', 'label' => 'Spam Blocked', 'value' => $spam, 'color' => '#EF4444'],
+        ];
+
+        return [
+            'total' => $totalAll,
+            'total_valid' => $totalValid,
+            'unanswered' => $unanswered,
+            'answered' => $answered,
+            'overdue' => $overdue,
+            'repeat_senders' => $repeatSenders,
+            'repeat_sender_list' => array_slice($repeatSenderList, 0, 6),
+            'response_rate' => $responseRate,
+            'resolution_rate' => $resolutionRate,
+            'avg_resolution_hours' => $avgResolutionHours,
+            'reopened' => $reopened,
+            'satisfaction_pct' => $satPct,
+            'satisfaction_avg' => $satAvg,
+            'satisfaction_count' => $satCount,
+            'spam' => $spam,
+            'status_segments' => $statusSegments,
+            'admin_performance' => $adminPerformance,
+            'sources' => $sources,
+            'peak_days' => $peakDays,
+            'peak_hours' => $peakHours,
         ];
     }
 

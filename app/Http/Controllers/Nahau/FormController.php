@@ -81,19 +81,45 @@ class FormController extends Controller
 
     public function contact(Request $r)
     {
+        $source = in_array((string) $r->input('source'), ['contact_form', 'about_page', 'email', 'other'], true)
+            ? (string) $r->input('source')
+            : (str_contains((string) $r->headers->get('referer', ''), '/about') ? 'about_page' : 'contact_form');
+
         if ($this->isBot($r)) {
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'is_spam')) {
+                    NahauMessage::create([
+                        'name' => Str::limit((string) ($r->input('name') ?: 'Spam Bot'), 120, ''),
+                        'email' => Str::limit((string) ($r->input('email') ?: 'spam@unknown.local'), 160, ''),
+                        'reason' => 'Spam / Automated submission',
+                        'message' => Str::limit((string) ($r->input('message') ?: '[Honeypot triggered]'), 1000, ''),
+                        'status' => 'spam',
+                        'source' => $source,
+                        'is_spam' => true,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
             return back()->with('nahau_ok', true);
         }
         $data = $r->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:160',
             'reason' => 'required|in:'.implode(',', config('nahau.contact_reasons')),
-            'page_url' => 'nullable|url|max:300',
             'message' => 'required|string|max:5000',
         ], $this->messages());
 
-        NahauMessage::create($data);
-        $this->mail(config('nahau.contact_email'), '['.$data['reason'].'] from '.$data['name'], $data['message']."\n\n".($data['page_url'] ?? '')."\nReply to: ".$data['email']);
+        $payload = $data;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('nahau_messages', 'source')) {
+            $payload['source'] = $source;
+            $payload['is_spam'] = false;
+            $payload['feedback_token'] = Str::random(40);
+        }
+
+        NahauMessage::create($payload);
+        $this->mail(config('nahau.contact_email'), '['.$data['reason'].'] from '.$data['name'], $data['message']."\n\nReply to: ".$data['email']);
         $this->mail($data['email'], 'We received your message — Nahau Africa', "Hello {$data['name']},\n\nThank you for writing to Nahau Africa. We read every message and will reply soon.");
 
         return back()->with('nahau_ok', true);
@@ -262,7 +288,11 @@ class FormController extends Controller
             'unsubscribed_at' => null,
         ]);
 
-        return back()->with('nahau_pref_saved', __('Your story alert preferences have been updated!'));
+        $msg = $sub->confirmed_at
+            ? __('Your story alert preferences have been updated!')
+            : __('Your story interests have been saved! Please return to your Gmail inbox and click the confirmation link to complete your confirmation so you can receive stories.');
+
+        return back()->with('nahau_pref_saved', $msg);
     }
 
     public function unsubscribe(string $token)
@@ -272,5 +302,83 @@ class FormController extends Controller
         $loc = in_array($sub->language, ['en', 'sw'], true) ? $sub->language : 'en';
 
         return redirect(nroute('home', [], $loc))->with('nahau_notice', __('You have been unsubscribed.'));
+    }
+
+    /** 1x1 tracking pixel for newsletter opens. */
+    public function newsletterTrackOpen(Request $r, int $campaign, int $sub)
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('nahau_newsletter_events')) {
+                $camp = \Illuminate\Support\Facades\DB::table('nahau_newsletter_campaigns')->where('id', $campaign)->first();
+                \Illuminate\Support\Facades\DB::table('nahau_newsletter_events')->insert([
+                    'campaign_id' => $campaign,
+                    'subscriber_id' => $sub,
+                    'story_id' => $camp?->story_id,
+                    'event_type' => 'open',
+                    'ip_hash' => hash('sha256', (string) $r->ip()),
+                    'created_at' => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $gif = base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+
+        return response($gif, 200, [
+            'Content-Type' => 'image/gif',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        ]);
+    }
+
+    /** Tracked redirect for newsletter story clicks + subscriber story views. */
+    public function newsletterTrackClick(Request $r, int $campaign, int $sub)
+    {
+        $target = (string) $r->query('u', url('/'));
+        $host = parse_url($target, PHP_URL_HOST);
+        $appHost = parse_url(url('/'), PHP_URL_HOST);
+        if (! $target || ($host && $appHost && strtolower($host) !== strtolower($appHost))) {
+            $target = url('/');
+        }
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('nahau_newsletter_events')) {
+                $camp = \Illuminate\Support\Facades\DB::table('nahau_newsletter_campaigns')->where('id', $campaign)->first();
+                $ipHash = hash('sha256', (string) $r->ip());
+                $now = now();
+                \Illuminate\Support\Facades\DB::table('nahau_newsletter_events')->insert([
+                    [
+                        'campaign_id' => $campaign,
+                        'subscriber_id' => $sub,
+                        'story_id' => $camp?->story_id,
+                        'event_type' => 'click',
+                        'ip_hash' => $ipHash,
+                        'created_at' => $now,
+                    ],
+                    [
+                        'campaign_id' => $campaign,
+                        'subscriber_id' => $sub,
+                        'story_id' => $camp?->story_id,
+                        'event_type' => 'story_view',
+                        'ip_hash' => $ipHash,
+                        'created_at' => $now,
+                    ],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return redirect()->to($target);
+    }
+
+    /** 1-click reader satisfaction rating from inquiry reply email. */
+    public function inquiryFeedback(string $token, int $rating)
+    {
+        $msg = NahauMessage::where('feedback_token', $token)->firstOrFail();
+        $score = max(1, min(5, $rating));
+        $msg->update(['satisfaction_rating' => $score]);
+
+        return redirect(nroute('home'))->with('nahau_notice', __('Thank you for your feedback! It helps us improve Nahau Africa support.'));
     }
 }

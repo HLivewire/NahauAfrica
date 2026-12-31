@@ -30,16 +30,6 @@
             </div>
 
             <div class="nahau-lockout-box" id="nhModalLockoutBox" role="alert" aria-live="polite" hidden>
-                <div class="nahau-liquid-stage" aria-hidden="true">
-                    <div class="nahau-liquid-fill" id="nhModalLockoutLiquid" style="height:3%">
-                        <svg class="nahau-wave-layer nahau-wave-back" viewBox="0 0 240 24" preserveAspectRatio="none">
-                            <path d="M0,12 C30,2 60,22 90,12 C120,2 150,22 180,12 C210,2 225,18 240,12 L240,24 L0,24 Z"/>
-                        </svg>
-                        <svg class="nahau-wave-layer nahau-wave-front" viewBox="0 0 240 24" preserveAspectRatio="none">
-                            <path d="M0,14 C35,24 65,4 100,14 C135,24 165,4 200,14 C220,20 232,12 240,14 L240,24 L0,24 Z"/>
-                        </svg>
-                    </div>
-                </div>
                 <div class="nahau-lockout-content">
                     <div class="nahau-lockout-hd">
                         <span class="nahau-lockout-ic" aria-hidden="true">
@@ -50,6 +40,9 @@
                             <span id="nhModalLockoutEmail"></span>
                         </div>
                         <span class="nahau-lockout-clock" id="nhModalLockoutClock">05:00</span>
+                    </div>
+                    <div class="nahau-lockout-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                        <div class="nahau-lockout-bar" id="nhModalLockoutBar" style="width:100%"></div>
                     </div>
                 </div>
             </div>

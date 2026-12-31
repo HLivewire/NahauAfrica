@@ -1,7 +1,7 @@
 @extends('nahau.layout')
 @section('nx_title'){{ __('Manage Your Story Alerts') }}@endsection
 @section('nx')
-<div class="nx-sec" style="padding:72px 0">
+<div class="nx-sec" style="padding:112px 0 72px">
     <div class="nx-wrap" style="max-width:580px">
         <div class="nx-formbox">
             <p class="nx-eyebrow" style="color:var(--nx-red-text);margin-bottom:8px">{{ __('Nahau Africa Newsletter') }}</p>
@@ -9,7 +9,11 @@
             <p class="nx-meta" style="margin-bottom:24px">{{ __('Subscribed email:') }} <strong>{{ $sub->email }}</strong></p>
 
             @if(session('nahau_pref_saved'))
-                <div class="nx-ok" role="status" style="margin-bottom:20px">{{ session('nahau_pref_saved') }}</div>
+                <div class="nx-ok" role="status" style="margin-bottom:20px;line-height:1.6">{{ session('nahau_pref_saved') }}</div>
+            @elseif(!$sub->confirmed_at)
+                <div style="margin-bottom:20px;padding:14px 16px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:14px;line-height:1.55">
+                    <strong>{{ __('Action required:') }}</strong> {{ __('Your email is not confirmed yet. After saving your interests, please return to your Gmail inbox and click the confirmation link so you can receive Nahau Africa stories.') }}
+                </div>
             @endif
 
             <form method="POST" action="{{ route('nahau.newsletter.preferences.update', $sub->manage_token ?: $sub->token) }}" class="nx-form">

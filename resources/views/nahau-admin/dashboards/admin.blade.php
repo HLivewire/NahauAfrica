@@ -6,6 +6,8 @@
     $R = $A['readers'];
     $AU = $A['authors'];
     $TA = $A['translation_audio'];
+    $SUB = $A['subscribers'] ?? \App\Nahau\AdminAnalytics::subscriberAnalytics($A['range'] ?? 30);
+    $INQ = $A['inquiries'] ?? \App\Nahau\AdminAnalytics::inquiriesAnalytics($A['range'] ?? 30);
     $T = $A['technical'];
     $ED = $A['editorial'];
     $pwMins = (int) config('nahau.admin_password_max_age_minutes', 5);
@@ -51,6 +53,26 @@
             'big' => number_format($TA['completed_translations']),
             'unit' => 'translations',
             'sub' => number_format($TA['audio_stories']) . ' audio stories · ' . number_format($TA['audio_plays']) . ' plays · ' . number_format($TA['languages_count']) . ' langs',
+        ],
+        [
+            'title' => 'Subscriber & Newsletter',
+            'href' => route('admin.analytics', 'subscribers'),
+            'icon' => 'fa-envelope-open-text',
+            'color' => '#2563eb',
+            'bg' => 'rgba(37,99,235,.12)',
+            'big' => number_format($SUB['active_subscribers']),
+            'unit' => 'active',
+            'sub' => number_format($SUB['total_subscribers']) . ' total · ' . number_format($SUB['open_rate'], 1) . '% open · ' . number_format($SUB['click_rate'], 1) . '% click',
+        ],
+        [
+            'title' => 'Inquiries Analytics',
+            'href' => route('admin.analytics', 'inquiries'),
+            'icon' => 'fa-comments',
+            'color' => '#d91c24',
+            'bg' => 'rgba(217,28,36,.12)',
+            'big' => number_format($INQ['unanswered']),
+            'unit' => 'unanswered',
+            'sub' => number_format($INQ['response_rate'], 1) . '% response · ' . number_format($INQ['overdue']) . ' overdue · ' . number_format($INQ['spam']) . ' spam',
         ],
         [
             'title' => 'Technical Monitoring',
