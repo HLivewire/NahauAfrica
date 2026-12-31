@@ -152,7 +152,7 @@
                     <span id="nhMrOrigText"></span>
                 </div>
                 <div class="fg">
-                    <label for="nhMrTextarea" style="font-weight:700">Your Answer (emailed with Nahau Africa logo) *</label>
+                    <label for="nhMrTextarea" style="font-weight:700">Your Answer *</label>
                     <textarea id="nhMrTextarea" name="reply_body" rows="5" required placeholder="Write a helpful, clear answer to the sender..." style="width:100%;margin-top:6px"></textarea>
                 </div>
             </div>

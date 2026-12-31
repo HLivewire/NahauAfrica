@@ -5,14 +5,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Remove stories created by Administrators (super-admin / admin) and any carousel slides
- * pointing to them, because Administrators do not create stories.
+ * Remove ONLY stories whose Author (nahau_authors) is an Administrator / Super-Admin
+ * (e.g., Wangari Maathai & Barack Hussein Obama II authored by super-admin), along with
+ * any carousel slides pointing to them.
+ *
+ * IMPORTANT: Never filter by news.user_id because normal contributors (Maanuser) create
+ * stories with news.user_id = 1 while their true ownership is stored in nahau_story_meta.author_id
+ * and nahau_series.author_id.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasTable('users') || ! Schema::hasTable('news')) {
+        if (! Schema::hasTable('users') || ! Schema::hasTable('news') || ! Schema::hasTable('nahau_authors')) {
             return;
         }
 
@@ -49,81 +54,45 @@ return new class extends Migration
             return;
         }
 
-        // Find NahauAuthor rows that belong to Administrator users
-        $adminAuthorIds = [];
-        if (Schema::hasTable('nahau_authors')) {
-            $adminAuthorIds = DB::table('nahau_authors')
-                ->where(function ($q) use ($adminUserIds, $adminEmails) {
-                    if (! empty($adminUserIds) && Schema::hasColumn('nahau_authors', 'user_id')) {
-                        $q->whereIn('user_id', $adminUserIds);
-                    }
-                    if (! empty($adminEmails)) {
-                        $q->orWhereIn(DB::raw('LOWER(email)'), $adminEmails);
-                    }
-                })
-                ->pluck('id')
-                ->map(fn ($v) => (int) $v)
-                ->unique()
-                ->values()
-                ->all();
+        // Strictly find NahauAuthor rows whose linked user or email belongs to an Administrator / Super-Admin
+        $adminAuthorIds = DB::table('nahau_authors')
+            ->where(function ($q) use ($adminUserIds, $adminEmails) {
+                if (! empty($adminUserIds) && Schema::hasColumn('nahau_authors', 'user_id')) {
+                    $q->whereIn('user_id', $adminUserIds);
+                }
+                if (! empty($adminEmails)) {
+                    $q->orWhereIn(DB::raw('LOWER(email)'), $adminEmails);
+                }
+            })
+            ->pluck('id')
+            ->map(fn ($v) => (int) $v)
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($adminAuthorIds)) {
+            return;
         }
 
-        // Find all stories/chapters created by Administrators (either via news.user_id or author_id)
-        // Preserve legacy contributor-less "A boy From Butiama" if it has no admin author record attached.
-        $protectedSeriesIds = Schema::hasTable('nahau_series')
-            ? DB::table('nahau_series')
-                ->whereRaw('LOWER(title) = ?', ['a boy from butiama'])
-                ->where(function ($q) use ($adminAuthorIds) {
-                    $q->whereNull('author_id');
-                    if (! empty($adminAuthorIds)) {
-                        $q->orWhereNotIn('author_id', $adminAuthorIds);
-                    }
-                })
-                ->pluck('id')
-                ->map(fn ($v) => (int) $v)
-                ->all()
-            : [];
-
-        $protectedNewsIds = (! empty($protectedSeriesIds) && Schema::hasTable('nahau_story_meta'))
+        // Find ONLY stories/chapters whose Author (author_id) is a Super-Admin / Admin
+        $storyNewsIds = Schema::hasTable('nahau_story_meta')
             ? DB::table('nahau_story_meta')
-                ->whereIn('series_id', $protectedSeriesIds)
+                ->whereIn('author_id', $adminAuthorIds)
                 ->pluck('news_id')
                 ->map(fn ($v) => (int) $v)
+                ->unique()
+                ->values()
                 ->all()
             : [];
 
-        $newsIdsFromUser = ! empty($adminUserIds)
-            ? DB::table('news')->whereIn('user_id', $adminUserIds)->pluck('id')->map(fn ($v) => (int) $v)->all()
-            : [];
-
-        $newsIdsFromAuthor = (! empty($adminAuthorIds) && Schema::hasTable('nahau_story_meta'))
-            ? DB::table('nahau_story_meta')->whereIn('author_id', $adminAuthorIds)->pluck('news_id')->map(fn ($v) => (int) $v)->all()
-            : [];
-
-        $storyNewsIds = array_values(array_diff(
-            array_unique(array_merge($newsIdsFromUser, $newsIdsFromAuthor)),
-            $protectedNewsIds
-        ));
-
-        // Also find series created by admin authors
         $affectedSeriesIds = [];
-        if (Schema::hasTable('nahau_story_meta') && ! empty($storyNewsIds)) {
-            $affectedSeriesIds = DB::table('nahau_story_meta')
-                ->whereIn('news_id', $storyNewsIds)
-                ->whereNotNull('series_id')
-                ->pluck('series_id')
-                ->map(fn ($v) => (int) $v)
-                ->unique()
-                ->values()
-                ->all();
-        }
-        if (Schema::hasTable('nahau_series') && ! empty($adminAuthorIds)) {
+        if (Schema::hasTable('nahau_series')) {
             $adminSeriesIds = DB::table('nahau_series')
                 ->whereIn('author_id', $adminAuthorIds)
                 ->pluck('id')
                 ->map(fn ($v) => (int) $v)
                 ->all();
-            $affectedSeriesIds = array_values(array_unique(array_merge($affectedSeriesIds, $adminSeriesIds)));
+            $affectedSeriesIds = array_values(array_unique($adminSeriesIds));
 
             if (! empty($adminSeriesIds) && Schema::hasTable('nahau_story_meta')) {
                 $moreNewsIds = DB::table('nahau_story_meta')
@@ -135,11 +104,21 @@ return new class extends Migration
             }
         }
 
+        if (Schema::hasTable('nahau_story_meta') && ! empty($storyNewsIds)) {
+            $metaSeriesIds = DB::table('nahau_story_meta')
+                ->whereIn('news_id', $storyNewsIds)
+                ->whereNotNull('series_id')
+                ->pluck('series_id')
+                ->map(fn ($v) => (int) $v)
+                ->all();
+            $affectedSeriesIds = array_values(array_unique(array_merge($affectedSeriesIds, $metaSeriesIds)));
+        }
+
         if (empty($storyNewsIds) && empty($affectedSeriesIds)) {
             return;
         }
 
-        // 1. Remove heroes & carousel slides pointing to those stories/heroes
+        // 1. Remove heroes & carousel slides pointing ONLY to those admin-authored stories
         $heroIds = [];
         if (Schema::hasTable('nahau_heroes') && ! empty($storyNewsIds) && Schema::hasColumn('nahau_heroes', 'news_id')) {
             $heroIds = DB::table('nahau_heroes')->whereIn('news_id', $storyNewsIds)->pluck('id')->map(fn ($v) => (int) $v)->all();
@@ -162,7 +141,7 @@ return new class extends Migration
             DB::table('nahau_heroes')->whereIn('id', $heroIds)->delete();
         }
 
-        // 2. Clean dependent tables
+        // 2. Clean dependent tables for those admin-authored stories ONLY
         if (! empty($storyNewsIds)) {
             foreach ([
                 'nahau_reads' => 'news_id',
@@ -181,7 +160,7 @@ return new class extends Migration
             DB::table('news')->whereIn('id', $storyNewsIds)->delete();
         }
 
-        // 3. Remove orphaned series whose chapters were deleted
+        // 3. Remove orphaned series whose admin-authored chapters were deleted
         if (! empty($affectedSeriesIds) && Schema::hasTable('nahau_series')) {
             foreach ($affectedSeriesIds as $sid) {
                 $remaining = Schema::hasTable('nahau_story_meta')

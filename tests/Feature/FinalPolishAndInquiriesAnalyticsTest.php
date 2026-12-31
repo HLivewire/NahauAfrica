@@ -312,12 +312,13 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
 
         $msg = NahauMessage::where('email', $senderEmail)->firstOrFail();
         try {
-            // Admin Messages page shows View & Reply (not Open) and Unanswered status
+            // Admin Messages page shows View & Reply (not Open), Unanswered status, and clean Reply label
             $this->actingAs($admin)->get(route('admin.nahau.index', 'messages'))
                 ->assertOk()
                 ->assertSee('Unanswered')
                 ->assertSee('View')
-                ->assertSee('Reply');
+                ->assertSee('Reply')
+                ->assertDontSee('(emailed with Nahau Africa logo)');
 
             // View marks viewed_at -> clears unread notification
             $this->actingAs($admin)->getJson(route('admin.nahau.messages.view', $msg->id))
