@@ -151,10 +151,18 @@
                 </thead>
                 <tbody>
                     @foreach($pendingStories as $ps)
-                        @php $pTitle = $ps->series_title ?: $ps->title; @endphp
+                        @php
+                            $pTitle = $ps->series_title ?: $ps->title;
+                            $chapBadge = !empty($ps->series_id)
+                                ? ('Ch ' . ((int) ($ps->chapter_no ?: 1)) . ': ' . Str::limit($ps->title, 42))
+                                : null;
+                        @endphp
                         <tr>
                             <td>
                                 <div class="t">{{ Str::limit($pTitle, 52) }}</div>
+                                @if($chapBadge)
+                                    <div style="font-size:12px;font-weight:700;color:var(--pri);margin-top:2px">{{ $chapBadge }}</div>
+                                @endif
                                 <small style="color:var(--mut)">{{ $ps->updated_at ? \Illuminate\Support\Carbon::parse($ps->updated_at)->diffForHumans() : '' }}</small>
                             </td>
                             <td>
@@ -169,15 +177,15 @@
                             </td>
                             <td style="text-align:right;white-space:nowrap">
                                 <div class="act" style="justify-content:flex-end;gap:6px">
-                                    <a href="{{ route('admin.stories.preview', $ps->id) }}" target="_blank" class="btn sm sec">Preview</a>
+                                    <a href="{{ route('editor.stories.preview', $ps->id) }}" target="_blank" class="btn sm sec">Preview</a>
                                     <button type="button" class="btn sm" style="background:var(--grn);color:#fff"
-                                            data-eic-approve="{{ route('admin.stories.approve', $ps->id) }}"
-                                            data-story-title="{{ $pTitle }}">
+                                            data-eic-approve="{{ route('editor.stories.approve', $ps->id) }}"
+                                            data-story-title="{{ $chapBadge ? ($pTitle . ' — ' . $chapBadge) : $pTitle }}">
                                         Approve
                                     </button>
                                     <button type="button" class="btn sm dng"
-                                            data-eic-reject="{{ route('admin.stories.reject', $ps->id) }}"
-                                            data-story-title="{{ $pTitle }}">
+                                            data-eic-reject="{{ route('editor.stories.reject', $ps->id) }}"
+                                            data-story-title="{{ $chapBadge ? ($pTitle . ' — ' . $chapBadge) : $pTitle }}">
                                         Reject
                                     </button>
                                 </div>

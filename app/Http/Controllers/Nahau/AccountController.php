@@ -256,20 +256,180 @@ class AccountController extends Controller
         $u = $this->me();
         $subs = NahauSubmission::where('email', $u->email)->get();
         $author = $this->getOrCreateAuthor($u);
-        $authoredSeriesCount = NahauSeries::where('author_id', $author->id)->count();
-        $publishedCount = $subs->whereIn('status', ['accepted'])->count()
-            + NahauSeries::where('author_id', $author->id)->whereNotNull('published_at')->count();
-        $totalWorks = $subs->count() + $authoredSeriesCount;
         $notes = ReaderNotes::for($u, 12);
         $readLaterAll = static::readLaterItems($u);
+
+        // Build live per-story contributor analytics (series + standalone stories owned by this author)
+        $seriesList = NahauSeries::where('author_id', $author->id)->orderByDesc('updated_at')->get();
+        $allMetaRows = DB::table('nahau_story_meta as m')
+            ->join('news as n', 'n.id', '=', 'm.news_id')
+            ->where(function ($w) use ($author, $seriesList) {
+                $w->where('m.author_id', $author->id);
+                if ($seriesList->isNotEmpty()) {
+                    $w->orWhereIn('m.series_id', $seriesList->pluck('id')->all());
+                }
+            })
+            ->select([
+                'n.id as news_id', 'n.title', 'n.status', 'n.viewers',
+                'm.series_id', 'm.chapter_no', 'm.visible', 'm.editorial_status', 'm.published_at',
+            ])
+            ->get();
+
+        $allNewsIds = $allMetaRows->pluck('news_id')->unique()->values()->all();
+
+        $commentsByNews = (! empty($allNewsIds) && Schema::hasTable('newscomments'))
+            ? DB::table('newscomments')
+                ->whereIn('news_id', $allNewsIds)
+                ->selectRaw('news_id, COUNT(*) as cnt')
+                ->groupBy('news_id')
+                ->pluck('cnt', 'news_id')
+                ->all()
+            : [];
+
+        $reviewStarsByNews = (! empty($allNewsIds) && Schema::hasTable('nahau_reviews'))
+            ? DB::table('nahau_reviews')
+                ->whereIn('news_id', $allNewsIds)
+                ->where('hidden', 0)
+                ->selectRaw('news_id, SUM(stars) as s_sum')
+                ->groupBy('news_id')
+                ->pluck('s_sum', 'news_id')
+                ->all()
+            : [];
+
+        $favsByNews = (! empty($allNewsIds) && Schema::hasTable('nahau_favorites'))
+            ? DB::table('nahau_favorites')
+                ->whereIn('news_id', $allNewsIds)
+                ->selectRaw('news_id, COUNT(*) as cnt')
+                ->groupBy('news_id')
+                ->pluck('cnt', 'news_id')
+                ->all()
+            : [];
+
+        $metaBySeries = $allMetaRows->whereNotNull('series_id')->groupBy('series_id');
+        $standaloneMetas = $allMetaRows->whereNull('series_id');
+
+        $storyMetrics = [];
+
+        foreach ($seriesList as $ser) {
+            $chaps = $metaBySeries->get($ser->id, collect());
+            $cIds = $chaps->pluck('news_id')->map(fn ($v) => (int) $v)->values()->all();
+            $chapCount = $chaps->count();
+
+            $hasLiveVisible = $chaps->contains(fn ($c) => (int) $c->status === 1 && (int) ($c->visible ?? 1) === 1);
+            $hasBlockedOrHidden = $chaps->contains(fn ($c) => ((int) $c->status === 1 && (int) ($c->visible ?? 1) === 0) || ($c->editorial_status === 'rejected'));
+            $hasWaiting = $chaps->contains(fn ($c) => (int) $c->status === 0 && ($c->editorial_status === 'pending_approval' || ! empty($c->published_at)));
+
+            if ($hasBlockedOrHidden && ! $hasLiveVisible) {
+                $stKey = 'blocked';
+            } elseif ($hasLiveVisible) {
+                $stKey = 'verified';
+            } elseif ($hasWaiting) {
+                $stKey = 'waiting';
+            } else {
+                $stKey = 'draft';
+            }
+
+            $views = ! empty($cIds)
+                ? \App\Nahau\Reads::storyViewersCount($cIds[0], (int) $ser->id)
+                : 0;
+            $comments = 0;
+            $stars = 0;
+            foreach ($cIds as $cid) {
+                $comments += (int) ($commentsByNews[$cid] ?? 0);
+                $stars += (int) ($reviewStarsByNews[$cid] ?? 0) + (int) ($favsByNews[$cid] ?? 0);
+            }
+
+            $storyMetrics[] = [
+                'id' => (int) $ser->id,
+                'title' => (string) ($ser->title ?: 'Untitled Story'),
+                'status' => $stKey,
+                'has_pending_chapter' => $hasWaiting,
+                'progression' => ($ser->progression === 'completed') ? 'completed' : 'ongoing',
+                'chapters' => $chapCount,
+                'views' => $views,
+                'stars' => $stars,
+                'comments' => $comments,
+                'manage_url' => route('account.story.edit', ['id' => $ser->id, 'tab' => 'contents']),
+            ];
+        }
+
+        foreach ($standaloneMetas as $sm) {
+            $cid = (int) $sm->news_id;
+            $isLiveVisible = (int) $sm->status === 1 && (int) ($sm->visible ?? 1) === 1;
+            $isBlocked = ((int) $sm->status === 1 && (int) ($sm->visible ?? 1) === 0) || ($sm->editorial_status === 'rejected');
+            $isWaiting = (int) $sm->status === 0 && ($sm->editorial_status === 'pending_approval' || ! empty($sm->published_at));
+
+            $stKey = $isBlocked ? 'blocked' : ($isLiveVisible ? 'verified' : ($isWaiting ? 'waiting' : 'draft'));
+            $views = \App\Nahau\Reads::storyViewersCount($cid, null);
+            $comments = (int) ($commentsByNews[$cid] ?? 0);
+            $stars = (int) ($reviewStarsByNews[$cid] ?? 0) + (int) ($favsByNews[$cid] ?? 0);
+
+            $storyMetrics[] = [
+                'id' => $cid,
+                'title' => (string) ($sm->title ?: 'Untitled Story'),
+                'status' => $stKey,
+                'has_pending_chapter' => $isWaiting,
+                'progression' => 'completed',
+                'chapters' => 1,
+                'views' => $views,
+                'stars' => $stars,
+                'comments' => $comments,
+                'manage_url' => route('account.mine'),
+            ];
+        }
+
+        // Also count legacy NahauSubmission entries into status totals
+        $legacyVerified = $subs->where('status', 'accepted')->count();
+        $legacyBlocked = $subs->whereIn('status', ['declined', 'revisions'])->count();
+        $legacyWaiting = $subs->whereIn('status', ['new', 'under_review'])->count();
+
+        $metricsCol = collect($storyMetrics);
+        $verifiedCount = $metricsCol->where('status', 'verified')->count() + $legacyVerified;
+        $waitingCount = $metricsCol->where('status', 'waiting')->count() + $legacyWaiting;
+        $blockedCount = $metricsCol->where('status', 'blocked')->count() + $legacyBlocked;
+        $draftCount = $metricsCol->where('status', 'draft')->count();
+        $ongoingCount = $metricsCol->where('progression', 'ongoing')->count();
+        $completedCount = $metricsCol->where('progression', 'completed')->count() + $legacyVerified;
+
+        $totalWorks = $subs->count() + $metricsCol->count();
+        $totalChapters = (int) $metricsCol->sum('chapters');
+        $totalViews = (int) $metricsCol->sum('views');
+        $totalStars = (int) $metricsCol->sum('stars');
+        $totalComments = (int) $metricsCol->sum('comments');
+
+        $contribAnalytics = [
+            'total_stories' => $totalWorks,
+            'verified_count' => $verifiedCount,
+            'waiting_count' => $waitingCount,
+            'blocked_count' => $blockedCount,
+            'draft_count' => $draftCount,
+            'ongoing_count' => $ongoingCount,
+            'completed_count' => $completedCount,
+            'total_chapters' => $totalChapters,
+            'total_views' => $totalViews,
+            'total_stars' => $totalStars,
+            'total_comments' => $totalComments,
+            'status_donut' => [
+                ['label' => 'Verified & Live', 'value' => $verifiedCount],
+                ['label' => 'Waiting Approval', 'value' => $waitingCount],
+                ['label' => 'Blocked / Revisions', 'value' => $blockedCount],
+                ['label' => 'Draft', 'value' => $draftCount],
+            ],
+            'progression_donut' => [
+                ['Ongoing Stories', $ongoingCount],
+                ['Complete Stories', $completedCount],
+            ],
+            'stories' => $storyMetrics,
+        ];
 
         return view('nahau-account.dashboard', [
             'u' => $u,
             'later' => $readLaterAll->count(),
             'readLaterItems' => $readLaterAll->take(5),
             'subsTotal' => $totalWorks,
-            'subsOk' => $publishedCount,
-            'subsOpen' => $subs->whereIn('status', ['new', 'under_review', 'revisions'])->count(),
+            'subsOk' => $verifiedCount,
+            'subsOpen' => $waitingCount,
+            'contribAnalytics' => $contribAnalytics,
             'notes' => $notes,
             'unread' => ReaderNotes::unread($notes),
         ]);
@@ -772,7 +932,7 @@ class AccountController extends Controller
             }
         }
 
-        $msg = 'Submitted for Editor-in-Chief approval! Your story will go live on the site once approved.';
+        $msg = 'Chapter submitted! Your chapter is waiting for approval and will go live once approved.';
         if ($r->expectsJson()) {
             return response()->json([
                 'status' => 'pending_approval',

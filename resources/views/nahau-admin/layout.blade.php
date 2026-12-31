@@ -70,7 +70,7 @@
             ];
         }
     } else {
-        // Editor-in-Chief & Administrator: surface pending stories awaiting approval right at the top of the bell!
+        // Editor-in-Chief & Administrator: surface EVERY pending chapter awaiting approval (including new chapters of ongoing stories)
         if (Panel::isEditorInChief($u) || Panel::isAdmin($u)) {
             $pendingApprovalRows = \App\Models\News::query()
                 ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
@@ -82,29 +82,35 @@
                 ->where('news.status', 0)
                 ->where(function ($w) {
                     $w->where('m.editorial_status', 'pending_approval')
-                        ->orWhereNotNull('m.published_at');
-                })
-                ->where(function ($w) {
-                    $w->whereNull('m.series_id')
-                        ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                        ->orWhere(function ($s) {
+                            $s->whereNotNull('m.published_at')
+                                ->where(function ($x) {
+                                    $x->whereNull('m.editorial_status')
+                                        ->orWhere('m.editorial_status', '!=', 'rejected');
+                                });
+                        });
                 })
                 ->select([
                     'news.id', 'news.title', 'news.updated_at',
                     'newscategories.name as section_name',
+                    'm.chapter_no', 'm.series_id',
                     'ser.title as series_title',
                     'a.name as author_name',
                 ])
                 ->orderByDesc('news.updated_at')
-                ->limit(6)
+                ->limit(8)
                 ->get();
 
             $approveUrl = $isEic ? route('editor.dashboard') : route('admin.stories', ['status' => 0]);
             foreach ($pendingApprovalRows as $pr) {
-                $stTitle = $pr->series_title ?: $pr->title;
+                $bookTitle = $pr->series_title ?: $pr->title;
+                $chapPart = $pr->series_id
+                    ? (' (Ch ' . ((int) ($pr->chapter_no ?: 1)) . ': ' . \Illuminate\Support\Str::limit($pr->title, 28) . ')')
+                    : '';
                 $byTxt = $pr->author_name ? (' by ' . $pr->author_name) : '';
                 $notes[] = [
-                    'Story Awaiting Approval · ' . ($pr->section_name ?: 'Story'),
-                    '"' . \Illuminate\Support\Str::limit($stTitle, 44) . '"' . $byTxt . ' — review & approve',
+                    'Chapter Awaiting Approval · ' . ($pr->section_name ?: 'Story'),
+                    '"' . \Illuminate\Support\Str::limit($bookTitle, 34) . '"' . $chapPart . $byTxt,
                     $pr->updated_at ? \Illuminate\Support\Carbon::parse($pr->updated_at)->diffForHumans() : 'Just now',
                     $approveUrl,
                     'fa-file-signature',

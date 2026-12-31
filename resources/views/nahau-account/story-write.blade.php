@@ -1232,7 +1232,7 @@
             </div>
 
             <div style="background:rgba(230,0,0,0.05);border:1px solid rgba(230,0,0,0.22);border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:12.5px;color:#7F1D1D">
-                <b>Publication Notice:</b> Submitting this chapter sends it to the Editor-in-Chief for review and approval before going live on Nahau Africa.
+                <b>Publication Notice:</b> After submitting, your chapter will wait for approval before going live on Nahau Africa.
             </div>
 
             <div style="display:flex;justify-content:flex-end;gap:10px">

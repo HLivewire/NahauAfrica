@@ -246,41 +246,42 @@ class StoriesAdminController extends Controller
             $approvalMeta['approved_by'] = auth()->id();
         }
 
+        // Approve THIS specific chapter (never auto-publish unfinished draft chapters of an ongoing series)
+        $news->forceFill(['status' => 1, 'date' => $now->toDateString()])->save();
+        $meta->forceFill($approvalMeta)->save();
         if ($meta->series_id) {
-            $chapterIds = NahauStoryMeta::where('series_id', $meta->series_id)->pluck('news_id')->all();
-            News::whereIn('id', $chapterIds)->update(['status' => 1, 'date' => $now->toDateString()]);
-            NahauStoryMeta::where('series_id', $meta->series_id)->update($approvalMeta);
             NahauSeries::whereKey($meta->series_id)->whereNull('published_at')->update(['published_at' => $now]);
-        } else {
-            $news->forceFill(['status' => 1, 'date' => $now->toDateString()])->save();
-            $meta->forceFill($approvalMeta)->save();
         }
 
         $info = $this->storyAlertMeta($news, $meta);
+        $labelTitle = $meta->series_id
+            ? ($info['title'] . ' — Ch ' . ((int) ($meta->chapter_no ?: 1)) . ': ' . $news->title)
+            : $info['title'];
+
         if (Schema::hasTable('nahau_editorial_alerts') && $info['email']) {
             NahauEditorialAlert::create([
                 'news_id' => $news->id,
                 'series_id' => $info['series_id'],
-                'story_title' => $info['title'],
+                'story_title' => $labelTitle,
                 'audience' => NahauEditorialAlert::AUDIENCE_AUTHOR,
                 'recipient_email' => $info['email'],
                 'kind' => NahauEditorialAlert::KIND_EIC_APPROVED,
-                'reason' => 'Your story has been approved by the Editor-in-Chief and is now live on Nahau Africa!',
+                'reason' => 'Your chapter has been approved and is now live on Nahau Africa!',
                 'sent_by' => auth()->id(),
             ]);
         }
 
-        Audit::log('story_approved', $news, 'Editor-in-Chief approved: ' . $info['title']);
+        Audit::log('story_approved', $news, 'Approved chapter: ' . $labelTitle);
 
         if ($r->expectsJson()) {
-            return response()->json(['ok' => true, 'message' => 'Story approved and published live on the site!']);
+            return response()->json(['ok' => true, 'message' => 'Chapter approved and published live on the site!']);
         }
 
-        return back()->with('ok', 'Story approved and published live on the site!');
+        return back()->with('ok', 'Chapter approved and published live on the site!');
     }
 
     /**
-     * Editor-in-Chief rejects a pending story with a reason and notifies the author to revise.
+     * Editor-in-Chief rejects a pending chapter with a reason and notifies the author to revise.
      */
     public function reject(Request $r, int $id)
     {
@@ -291,20 +292,12 @@ class StoriesAdminController extends Controller
         $news = News::findOrFail($id);
         $meta = Stories::ensureMeta($news);
 
-        if ($meta->series_id) {
-            $chapterIds = NahauStoryMeta::where('series_id', $meta->series_id)->pluck('news_id')->all();
-            News::whereIn('id', $chapterIds)->update(['status' => 0]);
-            NahauStoryMeta::where('series_id', $meta->series_id)->update([
-                'editorial_status' => 'rejected',
-                'editorial_note' => $reason,
-            ]);
-        } else {
-            $news->forceFill(['status' => 0])->save();
-            $meta->forceFill([
-                'editorial_status' => 'rejected',
-                'editorial_note' => $reason,
-            ])->save();
-        }
+        // Reject THIS specific chapter only (keep already-approved chapters of ongoing stories live)
+        $news->forceFill(['status' => 0])->save();
+        $meta->forceFill([
+            'editorial_status' => 'rejected',
+            'editorial_note' => $reason,
+        ])->save();
 
         $info = $this->storyAlertMeta($news, $meta);
         if (Schema::hasTable('nahau_editorial_alerts') && $info['email']) {

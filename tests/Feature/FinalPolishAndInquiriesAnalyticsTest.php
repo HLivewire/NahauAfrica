@@ -452,11 +452,13 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
         );
 
         try {
-            // 1. Writer studio renders SweetAlert2 delete (no native confirm) + 30 fonts + Bold/Italic bar
+            // 1. Writer studio renders SweetAlert2 delete (no native confirm) + 30 fonts + Bold/Italic bar + generic approval notice
             $writeView = $this->actingAs($reader, 'maanuser')->get(route('account.story.partWrite', [$series->id, $part->id]));
             $writeView->assertOk()
                 ->assertDontSee('return confirm(', false)
                 ->assertSee('sweetalert2.all.min.js', false)
+                ->assertSee('wait for approval')
+                ->assertDontSee('sends it to the Editor-in-Chief')
                 ->assertSee('id="btnFmtBold"', false)
                 ->assertSee('id="btnFmtItalic"', false)
                 ->assertSee('id="btnFontPicker"', false)
@@ -478,18 +480,82 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
             $this->assertStringContainsString('<strong>Hello</strong>', $savedDesc);
             $this->assertStringContainsString('<em>Zanzibar</em>', $savedDesc);
 
-            // 3. Contributor submits/publishes -> Editor-in-Chief bell immediately shows pending-approval notification!
-            $this->actingAs($reader, 'maanuser')->post(route('account.story.partPublish', $part->id), [
+            // 3. Contributor submits Chapter 1 -> Editor-in-Chief approves Chapter 1 -> Contributor submits Chapter 2 on ongoing story -> EIC bell shows Chapter 2!
+            $pubCh1 = $this->actingAs($reader, 'maanuser')->post(route('account.story.partPublish', $part->id), [
                 'title' => 'Chapter One: Harbour Breeze',
                 'description' => $styledHtml,
                 'progression' => 'ongoing',
+            ]);
+            $pubCh1->assertRedirect();
+            $this->assertStringContainsString('waiting for approval', strtolower((string) session('ok')));
+            $this->assertStringNotContainsString('editor-in-chief', strtolower((string) session('ok')));
+
+            $this->actingAs($eic)->get(route('editor.dashboard'))
+                ->assertOk()
+                ->assertSee('Chapter Awaiting Approval')
+                ->assertSee('Sunset Over Zanzibar QA')
+                ->assertSee('<span class="dot"></span>', false);
+
+            // Approve Chapter 1
+            $this->actingAs($eic)->postJson(route('editor.stories.approve', $part->id))->assertOk();
+            $this->assertSame(1, (int) $part->fresh()->status);
+
+            // Now add Chapter 2 (submitted for approval) + Chapter 3 (still unfinished draft)
+            $part2 = new News;
+            $part2->forceFill([
+                'subcategory_id' => $sub->id, 'speciality_id' => $specId, 'reporter_id' => 1, 'user_id' => 1,
+                'title' => 'Chapter Two: Midnight Dhow', 'summary' => 'Ch 2', 'description' => '<p>Ch 2</p>',
+                'status' => 0, 'date' => now()->toDateString(), 'viewers' => 0,
+            ])->save();
+            NahauStoryMeta::updateOrCreate(['news_id' => $part2->id], [
+                'slug' => 'sunset-ch2-' . $part2->id, 'author_id' => $author->id, 'series_id' => $series->id,
+                'chapter_no' => 2, 'language' => 'en', 'visible' => 1,
+            ]);
+
+            $part3Draft = new News;
+            $part3Draft->forceFill([
+                'subcategory_id' => $sub->id, 'speciality_id' => $specId, 'reporter_id' => 1, 'user_id' => 1,
+                'title' => 'Chapter Three: Draft Only', 'summary' => 'Ch 3', 'description' => '<p>Draft</p>',
+                'status' => 0, 'date' => now()->toDateString(), 'viewers' => 0,
+            ])->save();
+            NahauStoryMeta::updateOrCreate(['news_id' => $part3Draft->id], [
+                'slug' => 'sunset-ch3-' . $part3Draft->id, 'author_id' => $author->id, 'series_id' => $series->id,
+                'chapter_no' => 3, 'language' => 'en', 'visible' => 1,
+            ]);
+
+            // Submit Chapter 2 -> EIC bell & dashboard MUST show Chapter 2 even though Chapter 1 is already live!
+            $this->actingAs($reader, 'maanuser')->post(route('account.story.partPublish', $part2->id), [
+                'title' => 'Chapter Two: Midnight Dhow', 'description' => '<p>Ch 2</p>', 'progression' => 'ongoing',
             ])->assertRedirect();
 
             $this->actingAs($eic)->get(route('editor.dashboard'))
                 ->assertOk()
-                ->assertSee('Story Awaiting Approval')
-                ->assertSee('Sunset Over Zanzibar QA')
-                ->assertSee('<span class="dot"></span>', false);
+                ->assertSee('Chapter Awaiting Approval')
+                ->assertSee('Chapter Two: Midnight Dhow');
+
+            // Approving Chapter 2 publishes Chapter 2 ONLY (unfinished draft Chapter 3 stays status 0)
+            $this->actingAs($eic)->postJson(route('editor.stories.approve', $part2->id))->assertOk();
+            $this->assertSame(1, (int) $part2->fresh()->status);
+            $this->assertSame(0, (int) $part3Draft->fresh()->status);
+
+            // 4. Contributor Dashboard renders all real-data analytics charts (Donut, Ongoing vs Complete, Views, Chapters, Stars & Comments)
+            $dash = $this->actingAs($reader, 'maanuser')->get(route('account.dashboard'));
+            $dash->assertOk()
+                ->assertSee('Submitted Stories Status')
+                ->assertSee('Ongoing vs Complete Stories')
+                ->assertSee('Readers Viewing Each Story')
+                ->assertSee('Chapters per Story')
+                ->assertSee('Stars &amp; Comments per Story', false)
+                ->assertSee('chContribStatusDonut', false)
+                ->assertSee('chContribProgDonut', false)
+                ->assertSee('chContribViews', false)
+                ->assertSee('chContribChapters', false)
+                ->assertSee('chContribEngagement', false)
+                ->assertSee('Sunset Over Zanzibar QA');
+
+            NahauStoryMeta::whereIn('news_id', [$part2->id, $part3Draft->id])->delete();
+            $part2->delete();
+            $part3Draft->delete();
         } finally {
             NahauStoryMeta::where('news_id', $part->id)->delete();
             $part->delete();

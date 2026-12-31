@@ -109,7 +109,7 @@ class PanelController extends Controller
             $recentReviews = \App\Models\NahauReview::latest()->take(6)->get();
             $allPublished = Stories::inCatalog()->count();
 
-            // Stories submitted/published by normal users, contributors, or admins awaiting Editor-in-Chief approval
+            // Every submitted/pending chapter awaiting approval (including new chapters added to ongoing stories)
             $pendingStories = News::query()
                 ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
                 ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
@@ -119,8 +119,9 @@ class PanelController extends Controller
                 ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
                 ->where('news.status', 0)
                 ->where(function ($w) {
-                    $w->whereNull('m.series_id')
-                        ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                    $w->where('m.editorial_status', 'pending_approval')
+                        ->orWhereNotNull('m.published_at')
+                        ->orWhere('m.editorial_status', 'rejected');
                 })
                 ->select(
                     'news.id',
@@ -133,12 +134,13 @@ class PanelController extends Controller
                     'm.editorial_status',
                     'm.editorial_note',
                     'm.series_id',
+                    'm.chapter_no',
                     'a.name as author_name',
                     'a.email as author_email',
                     'ser.title as series_title'
                 )
                 ->orderByDesc('news.updated_at')
-                ->limit(30)
+                ->limit(40)
                 ->get();
 
             $allDrafts = $pendingStories->count();
