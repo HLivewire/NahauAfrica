@@ -205,6 +205,14 @@ class FormController extends Controller
         $sub = NahauSubscriber::firstOrNew(['email' => $email]);
         $wasConfirmed = $sub->exists && $sub->confirmed_at && ! $sub->unsubscribed_at;
 
+        if ($wasConfirmed) {
+            $alreadyMsg = __('This email address is already registered and subscribed to Nahau Africa stories.');
+
+            return $r->expectsJson()
+                ? response()->json(['ok' => false, 'already_subscribed' => true, 'message' => $alreadyMsg], 200)
+                : back()->with('nahau_already_subscribed', $alreadyMsg)->withInput();
+        }
+
         $sub->language = $data['language'] ?? ($sub->language ?: nlocale());
         $sub->interests = $interests;
         if (! $sub->token) {
@@ -215,33 +223,29 @@ class FormController extends Controller
         }
         $sub->consent_text = 'I agree to receive stories and updates from Nahau Africa by email.';
 
-        if (! $wasConfirmed) {
-            $sub->token = Str::random(40);
-            $sub->unsubscribed_at = null;
-            $sub->save();
+        $sub->token = Str::random(40);
+        $sub->unsubscribed_at = null;
+        $sub->save();
 
-            $confirmUrl = route('nahau.newsletter.confirm', $sub->token);
-            $preferencesUrl = route('nahau.newsletter.preferences', $sub->manage_token);
-            $unsubscribeUrl = route('nahau.newsletter.unsubscribe', $sub->token);
-            $interestLabels = array_values(array_intersect_key(NahauSubscriber::INTEREST_OPTIONS, array_flip($interests)));
-            $replyTo = config('nahau.contact_email', 'nahauafrica@gmail.com');
+        $confirmUrl = route('nahau.newsletter.confirm', $sub->token);
+        $preferencesUrl = route('nahau.newsletter.preferences', $sub->manage_token);
+        $unsubscribeUrl = route('nahau.newsletter.unsubscribe', $sub->token);
+        $interestLabels = array_values(array_intersect_key(NahauSubscriber::INTEREST_OPTIONS, array_flip($interests)));
+        $replyTo = config('nahau.contact_email', 'nahauafrica@gmail.com');
 
-            try {
-                \Illuminate\Support\Facades\Mail::send('emails.nahau-subscriber-confirm', [
-                    'confirmUrl' => $confirmUrl,
-                    'preferencesUrl' => $preferencesUrl,
-                    'unsubscribeUrl' => $unsubscribeUrl,
-                    'interestLabels' => $interestLabels,
-                ], function ($m) use ($sub, $replyTo) {
-                    $m->to($sub->email)
-                        ->replyTo($replyTo, 'Nahau Africa')
-                        ->subject('Please confirm your subscription — Nahau Africa');
-                });
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        } else {
-            $sub->save();
+        try {
+            \Illuminate\Support\Facades\Mail::send('emails.nahau-subscriber-confirm', [
+                'confirmUrl' => $confirmUrl,
+                'preferencesUrl' => $preferencesUrl,
+                'unsubscribeUrl' => $unsubscribeUrl,
+                'interestLabels' => $interestLabels,
+            ], function ($m) use ($sub, $replyTo) {
+                $m->to($sub->email)
+                    ->replyTo($replyTo, 'Nahau Africa')
+                    ->subject('Please confirm your subscription — Nahau Africa');
+            });
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return $this->subscribed($r);

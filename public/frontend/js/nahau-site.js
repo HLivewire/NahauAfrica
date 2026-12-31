@@ -97,6 +97,13 @@
               err.textContent = msg;
               return;
             }
+            if (data && data.already_subscribed) {
+              err.textContent = data.message || (d.documentElement.lang === 'sw'
+                ? 'Barua pepe hii tayari imesajiliwa kupokea hadithi za Nahau Africa.'
+                : 'This email address is already registered and subscribed to Nahau Africa stories.');
+              email.focus();
+              return;
+            }
             var h = d.documentElement.lang === 'sw'
               ? 'Fungua Gmail yako kuthibitisha!'
               : 'Check your Gmail inbox to confirm!';

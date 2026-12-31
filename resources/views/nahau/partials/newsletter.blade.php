@@ -24,7 +24,7 @@
                         </label>
                     @endforeach
                 </div>
-                <div style="flex-basis:100%"><p class="nx-err" id="nl-err-{{ $uid ?? 'a' }}" role="alert" style="margin:6px 0 0">@error('email'){{ $message }}@enderror</p></div>
+                <div style="flex-basis:100%"><p class="nx-err" id="nl-err-{{ $uid ?? 'a' }}" role="alert" style="margin:6px 0 0">@error('email'){{ $message }}@enderror{{ session('nahau_already_subscribed') }}</p></div>
             </form>
             <p style="margin:14px auto 0;font-size:14px">{{ __('We only use your email to send Nahau Africa stories you care about.') }} <a href="{{ nroute('privacy') }}" style="text-decoration:underline;color:#fff">{{ __('Privacy notice') }}</a></p>
         @endif

@@ -492,15 +492,21 @@ class SectionEditorController extends Controller
             fn ($p) => $p !== ''
         ));
 
-        $fullEn = nclean((string) ($d['full_body_en'] ?? ''));
-        $fullSw = nclean((string) ($d['full_body_sw'] ?? ''));
+        $rawBody = trim(strip_tags((string) ($d['full_body_en'] ?? '')));
+        $paragraphs = array_values(array_filter(
+            array_map('trim', preg_split('/\R{2,}/', $rawBody) ?: []),
+            fn ($p) => $p !== ''
+        ));
+        $fullEn = ! empty($paragraphs)
+            ? implode("\n", array_map(fn ($p) => '<p>' . nl2br(e($p), false) . '</p>', $paragraphs))
+            : '<p>' . e(trim($d['intro'])) . '</p>';
 
         SiteContent::put('editorial_standards', [
             'title' => trim($d['title']),
             'intro' => trim($d['intro']),
             'points' => $points,
             'full_body_en' => $fullEn,
-            'full_body_sw' => $fullSw,
+            'full_body_sw' => '',
         ]);
 
         // Keep full /editorial-standards policy page in sync
@@ -509,8 +515,8 @@ class SectionEditorController extends Controller
             [
                 'title_en' => trim($d['title']),
                 'title_sw' => trim($d['title']),
-                'body_en' => $fullEn ?: '<p>' . e(trim($d['intro'])) . '</p>',
-                'body_sw' => $fullSw ?: ($fullEn ?: '<p>' . e(trim($d['intro'])) . '</p>'),
+                'body_en' => $fullEn,
+                'body_sw' => $fullEn,
                 'visible' => 1,
             ]
         );

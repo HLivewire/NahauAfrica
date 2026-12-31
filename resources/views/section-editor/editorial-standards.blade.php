@@ -51,16 +51,24 @@
 
         <hr style="border:0;border-top:1px solid var(--bd);margin:20px 0">
 
-        <div class="fg">
-            <label for="full_body_en">Full Editorial Standards Page Content (English — HTML or paragraphs)</label>
-            <textarea id="full_body_en" name="full_body_en" rows="10">{{ old('full_body_en', $standards['full_body_en']) }}</textarea>
-            @error('full_body_en')<div class="err">{{ $message }}</div>@enderror
-        </div>
+        @php
+            $rawEn = (string) old('full_body_en', $standards['full_body_en'] ?? '');
+            $plainEn = $rawEn;
+            if (preg_match('/<\s*(p|ul|ol|li|br|div|h[1-6])\b/i', $plainEn)) {
+                $plainEn = preg_replace('/<\s*br\s*\/?\s*>/i', "\n", $plainEn);
+                $plainEn = preg_replace('/<\s*\/(p|div|h[1-6]|ul|ol)\s*>/i', "\n\n", $plainEn);
+                $plainEn = preg_replace('/<\s*li[^>]*>/i', "• ", $plainEn);
+                $plainEn = preg_replace('/<\s*\/li\s*>/i', "\n", $plainEn);
+                $plainEn = html_entity_decode(strip_tags($plainEn), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $plainEn = preg_replace("/\n{3,}/", "\n\n", trim($plainEn));
+            }
+        @endphp
 
         <div class="fg">
-            <label for="full_body_sw">Full Editorial Standards Page Content (Kiswahili — optional)</label>
-            <textarea id="full_body_sw" name="full_body_sw" rows="8">{{ old('full_body_sw', $standards['full_body_sw']) }}</textarea>
-            @error('full_body_sw')<div class="err">{{ $message }}</div>@enderror
+            <label for="full_body_en">Full Editorial Standards Page Content (English)</label>
+            <textarea id="full_body_en" name="full_body_en" rows="10" placeholder="Write clean English paragraphs for the Editorial Standards page. Leave a blank line to start a new paragraph.">{{ $plainEn }}</textarea>
+            <small style="color:var(--mut)">Write in plain English paragraphs — no HTML required. Leave a blank line between paragraphs.</small>
+            @error('full_body_en')<div class="err">{{ $message }}</div>@enderror
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">

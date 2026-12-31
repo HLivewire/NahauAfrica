@@ -48,7 +48,7 @@
             <p class="sub-t">Cumulative subscriber growth and daily signups over the last {{ $rangeDays ?? 30 }} days</p>
         </div>
     </div>
-    <div class="cwrap" id="chSeSubGrowth" style="height:210px"></div>
+    <div class="cwrap" id="chSeSubGrowth" style="margin-top:8px;max-width:860px"></div>
 </div>
 @endif
 
@@ -278,7 +278,7 @@ document.addEventListener('DOMContentLoaded', function () {
         NH.multi(gEl, @json($S['day_labels'] ?? []), [
             { name: 'Total Subscribers', vals: @json($S['cumulative_growth'] ?? []), color: '#2563eb' },
             { name: 'Daily Signups', vals: @json($S['daily_new'] ?? []), color: '#16a34a' }
-        ]);
+        ], { h: 220, dots: @json(count($S['day_labels'] ?? []) <= 15) });
     }
     @endif
 });

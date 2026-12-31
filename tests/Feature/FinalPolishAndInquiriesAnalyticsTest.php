@@ -81,6 +81,17 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
         $confirmRes->assertSee("Asante! You&#039;re on the list", false);
         $confirmRes->assertDontSee('data-nahau-start="login"', false);
 
+        // Re-subscribing an ALREADY confirmed email returns a clear already_subscribed message
+        $dupJson = $this->postJson(route('nahau.newsletter'), [
+            'email' => $email,
+            'language' => 'en',
+            'interests' => ['fiction'],
+        ]);
+        $dupJson->assertOk()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('already_subscribed', true);
+        $this->assertStringContainsString('already registered', strtolower((string) $dupJson->json('message')));
+
         $sub->delete();
     }
 
@@ -112,11 +123,19 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
                 ->assertSee('Newsletter Click Rate')
                 ->assertSee('Subscriber Story Views');
 
-            // Section Editor gets Subscribers Hub with Analytics + Composer
+            // Section Editor gets Subscribers Hub with unclipped chart + Composer
             $this->actingAs($se)->get(route('sectioneditor.subscribers.index'))
                 ->assertOk()
                 ->assertSee('Send New Story Alert')
-                ->assertSee('Newsletter Open Rate');
+                ->assertSee('Newsletter Open Rate')
+                ->assertDontSee('style="height:210px"', false);
+
+            // Section Editor Editorial Standards uses plain English paragraphs (no HTML tags, no Kiswahili optional box)
+            $this->actingAs($se)->get(route('sectioneditor.standards.edit'))
+                ->assertOk()
+                ->assertDontSee('HTML or paragraphs')
+                ->assertDontSee('Kiswahili — optional')
+                ->assertDontSee('&lt;p&gt;Reader trust', false);
 
             // Section Editor sends newsletter -> campaign + tracking works
             $sendRes = $this->actingAs($se)->post(route('sectioneditor.subscribers.send'), [
