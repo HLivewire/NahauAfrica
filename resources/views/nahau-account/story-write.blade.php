@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Allura&family=Dancing+Script:wght@400;700&family=Great+Vibes&family=Lato:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&family=Montserrat:ital,wght@0,400;0,700;1,400;1,700&family=Nunito+Sans:wght@400;600;700;800&family=Nunito:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Pacifico&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:ital,wght@0,400;0,700;1,400;1,700&family=Raleway:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Slab:wght@400;700&family=Roboto:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('adminassets/css/nahau-admin.css') }}?v={{ @filemtime(public_path('adminassets/css/nahau-admin.css')) }}">
 
     <style>
@@ -673,6 +673,195 @@
         }
 
         /* =====================================================================
+           SLEEK STICKY TEXT FORMATTING BAR (Font Family 30 Fonts + Bold + Italic)
+           ===================================================================== */
+        .nx-fmt-bar-wrap {
+            position: sticky;
+            top: 64px;
+            z-index: 950;
+            display: flex;
+            justify-content: center;
+            padding: 10px 16px 6px;
+            pointer-events: none;
+        }
+        .nx-fmt-bar {
+            pointer-events: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--wr-border);
+            border-radius: 9999px;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+            max-width: 100%;
+            position: relative;
+        }
+        [data-theme="dark"] .nx-fmt-bar {
+            background: rgba(17, 24, 39, 0.94);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+        }
+        .nx-fmt-sep {
+            width: 1px;
+            height: 20px;
+            background: var(--wr-border);
+            margin: 0 2px;
+            flex-shrink: 0;
+        }
+        .nx-fmt-font-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 9999px;
+            border: 1px solid transparent;
+            background: var(--wr-soft);
+            color: var(--wr-fg);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all .16s ease;
+            max-width: 190px;
+        }
+        .nx-fmt-font-btn:hover,
+        .nx-fmt-font-btn[aria-expanded="true"] {
+            border-color: var(--wr-pri);
+            color: var(--wr-pri);
+            background: var(--wr-bg);
+        }
+        .nx-fmt-font-btn span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .nx-fmt-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--wr-fg);
+            font-family: Georgia, serif;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all .15s ease;
+            flex-shrink: 0;
+        }
+        .nx-fmt-btn:hover {
+            background: var(--wr-soft);
+            border-color: var(--wr-border);
+        }
+        .nx-fmt-btn.is-active {
+            background: #111827;
+            color: #FFFFFF;
+            border-color: #111827;
+        }
+        [data-theme="dark"] .nx-fmt-btn.is-active {
+            background: var(--wr-pri);
+            border-color: var(--wr-pri);
+        }
+        .nx-font-popover {
+            display: none;
+            position: absolute;
+            top: calc(100% + 10px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(520px, calc(100vw - 24px));
+            max-height: 360px;
+            overflow-y: auto;
+            background: var(--wr-bg);
+            border: 1.5px solid var(--wr-border);
+            border-radius: 16px;
+            box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+            padding: 12px;
+            z-index: 1200;
+        }
+        .nx-font-popover.is-open {
+            display: block;
+        }
+        .nx-font-pop-hd {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 2px 4px 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--wr-border);
+        }
+        .nx-font-pop-hd small {
+            font-size: 11.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--wr-mut);
+        }
+        .nx-font-reset-btn {
+            border: 1px solid var(--wr-border);
+            background: var(--wr-soft);
+            color: var(--wr-fg);
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            cursor: pointer;
+        }
+        .nx-font-reset-btn:hover {
+            border-color: var(--wr-pri);
+            color: var(--wr-pri);
+        }
+        .nx-font-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 7px;
+        }
+        .nx-font-opt {
+            border: 1px solid var(--wr-border);
+            background: var(--wr-bg);
+            color: var(--wr-fg);
+            border-radius: 10px;
+            padding: 9px 8px;
+            font-size: 14px;
+            line-height: 1.25;
+            text-align: center;
+            cursor: pointer;
+            transition: all .15s ease;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .nx-font-opt:hover {
+            border-color: var(--wr-pri);
+            background: rgba(230, 0, 0, 0.04);
+            color: var(--wr-pri);
+            transform: translateY(-1px);
+        }
+        .nx-font-opt.is-selected {
+            border-color: var(--wr-pri);
+            background: rgba(230, 0, 0, 0.09);
+            color: var(--wr-pri);
+            box-shadow: 0 0 0 1px var(--wr-pri);
+        }
+        @media (max-width: 768px) {
+            .nx-fmt-bar-wrap {
+                top: auto;
+                position: relative;
+                padding: 10px 12px 2px;
+            }
+            .nx-font-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .nx-font-popover {
+                max-height: 300px;
+            }
+        }
+
+        /* =====================================================================
            RESPONSIVE MOBILE & TABLET LAYOUT (Fixes overlapping header on mobile)
            ===================================================================== */
         @media (max-width: 860px) {
@@ -871,10 +1060,10 @@
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                     <span>Story Details</span>
                 </a>
-                <form method="post" action="{{ route($rPrefix . '.partDelete', $part->id) }}" onsubmit="return confirm('Are you sure you want to delete this chapter? This action cannot be undone.');">
+                <form method="post" action="{{ route($rPrefix . '.partDelete', $part->id) }}" id="formDeletePart">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" style="width:100%;text-align:left;background:none;border:none;display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:#DC2626;cursor:pointer">
+                    <button type="button" id="btnDeletePart" style="width:100%;text-align:left;background:none;border:none;display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:#DC2626;cursor:pointer">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         <span>Delete Part</span>
                     </button>
@@ -883,6 +1072,70 @@
         </div>
     </div>
 </header>
+
+{{-- Sleek Sticky Formatting Pill Bar: 30 Font Families + Bold + Italic --}}
+<div class="nx-fmt-bar-wrap" id="fmtBarWrap">
+    <div class="nx-fmt-bar" id="fmtBar" role="toolbar" aria-label="Text formatting">
+        <button type="button" class="nx-fmt-font-btn" id="btnFontPicker" aria-haspopup="true" aria-expanded="false" title="Choose font family">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            <span id="fmtFontLabel">Font Family</span>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <span class="nx-fmt-sep" aria-hidden="true"></span>
+
+        <button type="button" class="nx-fmt-btn" id="btnFmtBold" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed="false" style="font-weight:800">B</button>
+        <button type="button" class="nx-fmt-btn" id="btnFmtItalic" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed="false" style="font-style:italic;font-weight:700">I</button>
+
+        <div class="nx-font-popover" id="fontPopover" role="menu" aria-label="Select font family">
+            <div class="nx-font-pop-hd">
+                <small>Choose Font Family (30 Fonts)</small>
+                <button type="button" class="nx-font-reset-btn" id="btnResetFont">Default</button>
+            </div>
+            <div class="nx-font-grid" id="fontGrid">
+                @php
+                    $studioFonts = [
+                        ['Arial', "Arial, Helvetica, sans-serif"],
+                        ['Verdana', "Verdana, Geneva, sans-serif"],
+                        ['Tahoma', "Tahoma, Geneva, sans-serif"],
+                        ['Times New Roman', "'Times New Roman', Times, serif"],
+                        ['Georgia', "Georgia, serif"],
+                        ['Courier New', "'Courier New', Courier, monospace"],
+                        ['Comic Sans MS', "'Comic Sans MS', cursive, sans-serif"],
+                        ['Trebuchet MS', "'Trebuchet MS', Helvetica, sans-serif"],
+                        ['Impact', "Impact, Charcoal, sans-serif"],
+                        ['Arial Black', "'Arial Black', Gadget, sans-serif"],
+                        ['Lucida Sans', "'Lucida Sans', 'Lucida Sans Unicode', sans-serif"],
+                        ['Calibri', "Calibri, 'Gill Sans', sans-serif"],
+                        ['Garamond', "Garamond, 'Times New Roman', serif"],
+                        ['Palatino Linotype', "'Palatino Linotype', 'Book Antiqua', Palatino, serif"],
+                        ['Book Antiqua', "'Book Antiqua', Palatino, serif"],
+                        ['Playfair Display', "'Playfair Display', Georgia, serif"],
+                        ['Merriweather', "'Merriweather', Georgia, serif"],
+                        ['Lora', "'Lora', Georgia, serif"],
+                        ['Montserrat', "'Montserrat', sans-serif"],
+                        ['Poppins', "'Poppins', sans-serif"],
+                        ['Roboto', "'Roboto', sans-serif"],
+                        ['Open Sans', "'Open Sans', sans-serif"],
+                        ['Lato', "'Lato', sans-serif"],
+                        ['Raleway', "'Raleway', sans-serif"],
+                        ['Nunito', "'Nunito', sans-serif"],
+                        ['Roboto Slab', "'Roboto Slab', Georgia, serif"],
+                        ['Dancing Script', "'Dancing Script', cursive"],
+                        ['Great Vibes', "'Great Vibes', cursive"],
+                        ['Pacifico', "'Pacifico', cursive"],
+                        ['Allura', "'Allura', cursive"],
+                    ];
+                @endphp
+                @foreach($studioFonts as [$fName, $fCss])
+                    <button type="button" class="nx-font-opt" data-font-name="{{ $fName }}" data-font-css="{{ $fCss }}" style="font-family:{{ $fCss }}" role="menuitem">
+                        {{ $fName }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+    </div>
+</div>
 
 {{-- Main Writing Canvas --}}
 <main class="nx-writer-canvas">
@@ -979,7 +1232,7 @@
             </div>
 
             <div style="background:rgba(230,0,0,0.05);border:1px solid rgba(230,0,0,0.22);border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:12.5px;color:#7F1D1D">
-                <b>Publication Notice:</b> Publishing this chapter makes it immediately available to your readers on Nahau Africa with exact timestamp tracking.
+                <b>Publication Notice:</b> Submitting this chapter sends it to the Editor-in-Chief for review and approval before going live on Nahau Africa.
             </div>
 
             <div style="display:flex;justify-content:flex-end;gap:10px">
@@ -993,6 +1246,7 @@
     </div>
 </div>
 
+<script src="{{ asset('adminassets/plugins/sweetalert2/sweetalert2.all.min.js') }}"></script>
 <script>
 (function() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
@@ -1039,6 +1293,258 @@
     let isSaving = false;
     let activeParagraph = null;
     let draggedBlock = null;
+    let savedRange = null;
+
+    // SweetAlert2 Delete Chapter Confirmation (no native browser confirm)
+    const btnDeletePart = document.getElementById('btnDeletePart');
+    const formDeletePart = document.getElementById('formDeletePart');
+    if (btnDeletePart && formDeletePart) {
+        btnDeletePart.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            moreOptionsMenu.style.display = 'none';
+            if (window.Swal) {
+                Swal.fire({
+                    title: 'Delete this chapter?',
+                    text: 'This chapter and its content will be permanently removed. This action cannot be undone.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#E60000',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Yes, delete chapter',
+                    cancelButtonText: 'Cancel',
+                    reverseButtons: true
+                }).then(function(result) {
+                    if (result.isConfirmed) {
+                        formDeletePart.submit();
+                    }
+                });
+            } else {
+                formDeletePart.submit();
+            }
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Formatting Toolbar (30 Font Families + Bold + Italic)
+    // -------------------------------------------------------------------------
+    const btnFontPicker = document.getElementById('btnFontPicker');
+    const fontPopover = document.getElementById('fontPopover');
+    const fmtFontLabel = document.getElementById('fmtFontLabel');
+    const btnResetFont = document.getElementById('btnResetFont');
+    const btnFmtBold = document.getElementById('btnFmtBold');
+    const btnFmtItalic = document.getElementById('btnFmtItalic');
+    const fontOptBtns = Array.prototype.slice.call(document.querySelectorAll('.nx-font-opt'));
+
+    function closeFontPopover() {
+        if (fontPopover) fontPopover.classList.remove('is-open');
+        if (btnFontPicker) btnFontPicker.setAttribute('aria-expanded', 'false');
+    }
+
+    function isInsideStoryBlocks(node) {
+        return !!(node && storyBlocks && storyBlocks.contains(node));
+    }
+
+    function captureSelection() {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+            const r = sel.getRangeAt(0);
+            if (isInsideStoryBlocks(r.commonAncestorContainer)) {
+                savedRange = r.cloneRange();
+                let n = r.startContainer;
+                while (n && n !== storyBlocks) {
+                    if (n.nodeType === 1 && n.classList.contains('nx-p-block')) {
+                        activeParagraph = n;
+                        break;
+                    }
+                    n = n.parentNode;
+                }
+            }
+        }
+    }
+
+    function restoreSelection() {
+        if (!savedRange) return false;
+        if (!isInsideStoryBlocks(savedRange.commonAncestorContainer)) return false;
+        try {
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(savedRange);
+            return true;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function updateFormatState() {
+        try {
+            const isB = document.queryCommandState('bold');
+            const isI = document.queryCommandState('italic');
+            if (btnFmtBold) {
+                btnFmtBold.classList.toggle('is-active', !!isB);
+                btnFmtBold.setAttribute('aria-pressed', isB ? 'true' : 'false');
+            }
+            if (btnFmtItalic) {
+                btnFmtItalic.classList.toggle('is-active', !!isI);
+                btnFmtItalic.setAttribute('aria-pressed', isI ? 'true' : 'false');
+            }
+        } catch (err) {}
+
+        // Detect active font family on current selection or active paragraph
+        let detectedFont = '';
+        const sel = window.getSelection();
+        let node = (sel && sel.rangeCount > 0 && isInsideStoryBlocks(sel.anchorNode))
+            ? sel.anchorNode
+            : activeParagraph;
+        while (node && node !== storyBlocks) {
+            if (node.nodeType === 1 && node.style && node.style.fontFamily) {
+                detectedFont = node.style.fontFamily.replace(/['"]/g, '').split(',')[0].trim();
+                break;
+            }
+            node = node.parentNode;
+        }
+        if (fmtFontLabel) {
+            fmtFontLabel.textContent = detectedFont || 'Font Family';
+            fmtFontLabel.style.fontFamily = detectedFont ? ("'" + detectedFont + "', inherit") : '';
+        }
+        fontOptBtns.forEach(function(b) {
+            const nm = b.getAttribute('data-font-name') || '';
+            b.classList.toggle('is-selected', detectedFont !== '' && nm.toLowerCase() === detectedFont.toLowerCase());
+        });
+    }
+
+    document.addEventListener('selectionchange', function() {
+        captureSelection();
+        updateFormatState();
+    });
+
+    if (btnFmtBold) {
+        btnFmtBold.addEventListener('mousedown', function(e) { e.preventDefault(); });
+        btnFmtBold.addEventListener('click', function() {
+            closeFontPopover();
+            if (!restoreSelection() && activeParagraph) activeParagraph.focus();
+            document.execCommand('bold', false, null);
+            captureSelection();
+            updateFormatState();
+            syncAndCount();
+            scheduleAutoSave();
+        });
+    }
+
+    if (btnFmtItalic) {
+        btnFmtItalic.addEventListener('mousedown', function(e) { e.preventDefault(); });
+        btnFmtItalic.addEventListener('click', function() {
+            closeFontPopover();
+            if (!restoreSelection() && activeParagraph) activeParagraph.focus();
+            document.execCommand('italic', false, null);
+            captureSelection();
+            updateFormatState();
+            syncAndCount();
+            scheduleAutoSave();
+        });
+    }
+
+    if (btnFontPicker && fontPopover) {
+        btnFontPicker.addEventListener('mousedown', function(e) {
+            e.preventDefault();
+            captureSelection();
+        });
+        btnFontPicker.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const opening = !fontPopover.classList.contains('is-open');
+            chaptersMenu.classList.remove('open');
+            moreOptionsMenu.style.display = 'none';
+            closePlusMenu();
+            if (opening) {
+                fontPopover.classList.add('is-open');
+                btnFontPicker.setAttribute('aria-expanded', 'true');
+            } else {
+                closeFontPopover();
+            }
+        });
+        fontPopover.addEventListener('click', function(e) { e.stopPropagation(); });
+    }
+
+    function applyFontFamily(fontName, fontCss) {
+        closeFontPopover();
+        const hadRange = restoreSelection();
+        const sel = window.getSelection();
+        const hasSelectionText = hadRange && sel && sel.rangeCount > 0 && !sel.isCollapsed &&
+            isInsideStoryBlocks(sel.getRangeAt(0).commonAncestorContainer);
+
+        if (hasSelectionText) {
+            const range = sel.getRangeAt(0);
+            const frag = range.extractContents();
+            // Strip nested font-family spans inside the selected fragment for clean markup
+            frag.querySelectorAll('span').forEach(function(sp) {
+                if (sp.style && sp.style.fontFamily) {
+                    sp.style.fontFamily = '';
+                    if (!sp.getAttribute('style') || sp.getAttribute('style').trim() === '') {
+                        sp.removeAttribute('style');
+                    }
+                }
+            });
+            if (fontCss) {
+                const span = document.createElement('span');
+                span.style.fontFamily = fontCss;
+                span.appendChild(frag);
+                range.insertNode(span);
+                const newRange = document.createRange();
+                newRange.selectNodeContents(span);
+                sel.removeAllRanges();
+                sel.addRange(newRange);
+            } else {
+                const wrapper = document.createElement('span');
+                wrapper.appendChild(frag);
+                const nodes = Array.from(wrapper.childNodes);
+                let lastInserted = null;
+                nodes.forEach(function(nd) {
+                    range.insertNode(nd);
+                    range.setStartAfter(nd);
+                    range.collapse(true);
+                    lastInserted = nd;
+                });
+                if (lastInserted) {
+                    const r2 = document.createRange();
+                    r2.setStartAfter(lastInserted);
+                    r2.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(r2);
+                }
+            }
+        } else {
+            // No text highlighted: apply font cleanly to the active paragraph
+            const targetP = activeParagraph || storyBlocks.querySelector('.nx-p-block');
+            if (targetP) {
+                targetP.style.fontFamily = fontCss || '';
+                if (!fontCss) {
+                    targetP.querySelectorAll('span').forEach(function(sp) {
+                        if (sp.style && sp.style.fontFamily) sp.style.fontFamily = '';
+                    });
+                }
+                targetP.focus();
+            }
+        }
+
+        captureSelection();
+        updateFormatState();
+        syncAndCount();
+        scheduleAutoSave();
+    }
+
+    fontOptBtns.forEach(function(btn) {
+        btn.addEventListener('mousedown', function(e) { e.preventDefault(); });
+        btn.addEventListener('click', function() {
+            applyFontFamily(btn.getAttribute('data-font-name') || '', btn.getAttribute('data-font-css') || '');
+        });
+    });
+
+    if (btnResetFont) {
+        btnResetFont.addEventListener('mousedown', function(e) { e.preventDefault(); });
+        btnResetFont.addEventListener('click', function() {
+            applyFontFamily('', '');
+        });
+    }
 
     // -------------------------------------------------------------------------
     // Dropdown Toggles
@@ -1059,6 +1565,15 @@
         chaptersMenu.classList.remove('open');
         moreOptionsMenu.style.display = 'none';
         if (!plusAnchor.contains(e.target)) {
+            closePlusMenu();
+        }
+        if (fontPopover && !fontPopover.contains(e.target) && (!btnFontPicker || !btnFontPicker.contains(e.target))) {
+            closeFontPopover();
+        }
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeFontPopover();
             closePlusMenu();
         }
     });
@@ -1143,21 +1658,84 @@
         } catch (err) {}
     }
 
-    function createParagraphBlock(text) {
+    function safeFontCss(val) {
+        const cleaned = String(val || '').replace(/[^a-zA-Z0-9\s,'"-]/g, '').trim();
+        return cleaned.length <= 120 ? cleaned : '';
+    }
+
+    /** Cleanly serialize inline formatting inside a paragraph (keeps ONLY Bold, Italic, Font Family, and BR). */
+    function sanitizeInlineNode(node) {
+        if (node.nodeType === 3) {
+            return escapeHtml(node.nodeValue || '');
+        }
+        if (node.nodeType !== 1) {
+            return '';
+        }
+        const tag = node.tagName.toLowerCase();
+        if (tag === 'br') {
+            return '<br>';
+        }
+        let inner = '';
+        Array.from(node.childNodes).forEach(function(ch) {
+            inner += sanitizeInlineNode(ch);
+        });
+        if (inner === '') return '';
+
+        const st = node.style || {};
+        const ff = safeFontCss(st.fontFamily || '');
+        const fw = String(st.fontWeight || '').toLowerCase();
+        const fs = String(st.fontStyle || '').toLowerCase();
+        const isBold = (tag === 'strong' || tag === 'b' || fw === 'bold' || (parseInt(fw, 10) >= 600));
+        const isItalic = (tag === 'em' || tag === 'i' || fs === 'italic');
+
+        let out = inner;
+        if (isItalic) out = '<em>' + out + '</em>';
+        if (isBold) out = '<strong>' + out + '</strong>';
+        if (ff) out = '<span style="font-family:' + escapeHtml(ff) + '">' + out + '</span>';
+        return out;
+    }
+
+    function serializeParagraphInner(pEl) {
+        let html = '';
+        Array.from(pEl.childNodes).forEach(function(ch) {
+            html += sanitizeInlineNode(ch);
+        });
+        return html.replace(/(<br>\s*)+$/i, '').trim();
+    }
+
+    function createParagraphBlock(content, isHtml, fontCss) {
         const p = document.createElement('p');
         p.className = 'nx-p-block';
         p.contentEditable = 'true';
         p.setAttribute('spellcheck', 'true');
-        if (text) p.textContent = text;
+        if (fontCss && safeFontCss(fontCss)) {
+            p.style.fontFamily = safeFontCss(fontCss);
+        }
+        if (content) {
+            if (isHtml) {
+                const tmp = document.createElement('div');
+                tmp.innerHTML = content;
+                p.innerHTML = serializeParagraphInner(tmp);
+            } else {
+                p.textContent = content;
+            }
+        }
 
         p.addEventListener('focus', function() {
             activeParagraph = p;
             refreshPlaceholders();
             positionPlusAt(p);
+            updateFormatState();
         });
         p.addEventListener('click', function() {
             activeParagraph = p;
             positionPlusAt(p);
+            captureSelection();
+            updateFormatState();
+        });
+        p.addEventListener('keyup', function() {
+            captureSelection();
+            updateFormatState();
         });
         p.addEventListener('input', function() {
             refreshPlaceholders();
@@ -1166,25 +1744,34 @@
             scheduleAutoSave();
         });
         p.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                const k = e.key.toLowerCase();
+                if (k === 'b' || k === 'i') {
+                    setTimeout(function() {
+                        captureSelection();
+                        updateFormatState();
+                        syncAndCount();
+                        scheduleAutoSave();
+                    }, 0);
+                    return;
+                }
+            }
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 const sel = window.getSelection();
-                let before = p.textContent || '';
-                let after = '';
+                let afterHtml = '';
                 if (sel && sel.rangeCount > 0) {
                     const range = sel.getRangeAt(0);
-                    const preRange = range.cloneRange();
-                    preRange.selectNodeContents(p);
-                    preRange.setEnd(range.startContainer, range.startOffset);
-                    before = preRange.toString();
-
                     const postRange = range.cloneRange();
                     postRange.selectNodeContents(p);
                     postRange.setStart(range.endContainer, range.endOffset);
-                    after = postRange.toString();
+                    const afterFrag = postRange.extractContents();
+                    const holder = document.createElement('div');
+                    holder.appendChild(afterFrag);
+                    afterHtml = serializeParagraphInner(holder);
                 }
-                p.textContent = before;
-                const nextP = createParagraphBlock(after);
+                const inheritedFont = p.style && p.style.fontFamily ? p.style.fontFamily : '';
+                const nextP = createParagraphBlock(afterHtml, true, inheritedFont);
                 p.after(nextP);
                 nextP.focus();
                 try {
@@ -1201,24 +1788,29 @@
                 scheduleAutoSave();
             } else if (e.key === 'Backspace') {
                 const sel = window.getSelection();
-                const atStart = sel && sel.isCollapsed && sel.anchorOffset === 0 &&
-                    (sel.anchorNode === p || sel.anchorNode === p.firstChild);
+                let atStart = false;
+                if (sel && sel.isCollapsed && sel.rangeCount > 0) {
+                    const r = sel.getRangeAt(0);
+                    const pre = r.cloneRange();
+                    pre.selectNodeContents(p);
+                    pre.setEnd(r.startContainer, r.startOffset);
+                    atStart = pre.toString().length === 0;
+                }
                 const textNow = (p.textContent || '').replace(/\u00a0/g, '');
                 if (atStart && p.previousElementSibling) {
                     const prev = p.previousElementSibling;
                     if (prev.classList.contains('nx-p-block')) {
                         e.preventDefault();
-                        const prevLen = (prev.textContent || '').length;
-                        prev.textContent = (prev.textContent || '') + textNow;
+                        const marker = document.createTextNode('');
+                        prev.appendChild(marker);
+                        while (p.firstChild) {
+                            prev.appendChild(p.firstChild);
+                        }
                         p.remove();
                         prev.focus();
                         try {
                             const r = document.createRange();
-                            if (prev.firstChild) {
-                                r.setStart(prev.firstChild, Math.min(prevLen, prev.firstChild.length));
-                            } else {
-                                r.setStart(prev, 0);
-                            }
+                            r.setStart(marker, 0);
                             r.collapse(true);
                             const s = window.getSelection();
                             s.removeAllRanges();
@@ -1484,10 +2076,12 @@
                     } else if (tag === 'img' && node.getAttribute('src')) {
                         storyBlocks.appendChild(createImageBlock(node.getAttribute('src'), node.getAttribute('alt') || ''));
                     } else {
-                        const imgs = node.querySelectorAll('img');
+                        const imgs = Array.from(node.querySelectorAll('img'));
+                        imgs.forEach(function(im) { im.remove(); });
                         const txt = (node.textContent || '').trim();
+                        const pFont = node.style && node.style.fontFamily ? safeFontCss(node.style.fontFamily) : '';
                         if (txt) {
-                            storyBlocks.appendChild(createParagraphBlock(txt));
+                            storyBlocks.appendChild(createParagraphBlock(node.innerHTML, true, pFont));
                         }
                         imgs.forEach(function(im) {
                             if (im.getAttribute('src')) {
@@ -1520,7 +2114,10 @@
             if (el.classList.contains('nx-p-block')) {
                 const text = (el.textContent || '').replace(/\u00a0/g, ' ').trim();
                 if (text !== '') {
-                    parts.push('<p>' + escapeHtml(text).replace(/\n/g, '<br>') + '</p>');
+                    const innerHtml = serializeParagraphInner(el);
+                    const pFont = el.style && el.style.fontFamily ? safeFontCss(el.style.fontFamily) : '';
+                    const styleAttr = pFont ? (' style="font-family:' + escapeHtml(pFont) + '"') : '';
+                    parts.push('<p' + styleAttr + '>' + innerHtml + '</p>');
                 }
             } else if (el.classList.contains('nx-img-block')) {
                 const src = el.dataset.src || '';

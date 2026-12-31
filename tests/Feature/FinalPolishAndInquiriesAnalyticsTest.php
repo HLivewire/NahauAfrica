@@ -390,4 +390,113 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
         $res->assertJsonStructure(['reply', 'links']);
         $this->assertStringContainsString('Gmail', (string) $res->json('reply'));
     }
+
+    public function test_eic_bell_shows_pending_story_and_editor_has_30_fonts_bold_italic_and_sweetalert_delete(): void
+    {
+        $cat = Newscategory::where('slug', 'fiction')->first();
+        $sub = $cat ? Newssubcategory::where('category_id', $cat->id)->first() : null;
+        if (! $cat || ! $sub) {
+            $this->markTestSkipped('Fiction category not seeded.');
+        }
+
+        $eic = $this->makeStaff('editor', 'bellEic');
+        $email = 'writer.' . Str::lower(Str::random(6)) . '@nahau.test';
+        $reader = new Maanuser;
+        $reader->forceFill([
+            'first_name' => 'Salma',
+            'last_name' => 'Mussa',
+            'email' => $email,
+            'password' => Hash::make('WriterPass#2026'),
+            'email_verified_at' => now(),
+        ])->save();
+
+        $author = NahauAuthor::create([
+            'name' => 'Salma Mussa',
+            'slug' => 'salma-mussa-' . Str::lower(Str::random(5)),
+            'email' => $email,
+            'role' => 'Author',
+        ]);
+
+        $series = NahauSeries::create([
+            'title' => 'Sunset Over Zanzibar QA',
+            'slug' => 'sunset-zanzibar-' . Str::lower(Str::random(5)),
+            'author_id' => $author->id,
+            'story_type' => 'fiction',
+        ]);
+
+        $specId = (int) (DB::table('newsspecialities')->value('id') ?: 1);
+        $part = new News;
+        $part->forceFill([
+            'subcategory_id' => $sub->id,
+            'speciality_id' => $specId,
+            'reporter_id' => 1,
+            'user_id' => 1,
+            'title' => 'Chapter One: Harbour Breeze',
+            'summary' => 'Opening',
+            'description' => '<p>Opening scene.</p>',
+            'status' => 0,
+            'date' => now()->toDateString(),
+            'viewers' => 0,
+        ])->save();
+
+        NahauStoryMeta::updateOrCreate(
+            ['news_id' => $part->id],
+            [
+                'slug' => 'sunset-ch1-' . $part->id,
+                'author_id' => $author->id,
+                'series_id' => $series->id,
+                'chapter_no' => 1,
+                'language' => 'en',
+                'visible' => 1,
+            ]
+        );
+
+        try {
+            // 1. Writer studio renders SweetAlert2 delete (no native confirm) + 30 fonts + Bold/Italic bar
+            $writeView = $this->actingAs($reader, 'maanuser')->get(route('account.story.partWrite', [$series->id, $part->id]));
+            $writeView->assertOk()
+                ->assertDontSee('return confirm(', false)
+                ->assertSee('sweetalert2.all.min.js', false)
+                ->assertSee('id="btnFmtBold"', false)
+                ->assertSee('id="btnFmtItalic"', false)
+                ->assertSee('id="btnFontPicker"', false)
+                ->assertSee('Playfair Display')
+                ->assertSee('Dancing Script')
+                ->assertSee('Great Vibes')
+                ->assertSee('Pacifico')
+                ->assertSee('Allura');
+
+            // 2. Saving formatted Bold + Italic + Font Family preserves styling in DB
+            $styledHtml = '<p><span style="font-family:\'Dancing Script\', cursive"><strong>Hello</strong> <em>Zanzibar</em></span></p>';
+            $this->actingAs($reader, 'maanuser')->postJson(route('account.story.partSave', $part->id), [
+                'title' => 'Chapter One: Harbour Breeze',
+                'description' => $styledHtml,
+            ])->assertOk();
+
+            $savedDesc = (string) $part->fresh()->description;
+            $this->assertStringContainsString('Dancing Script', $savedDesc);
+            $this->assertStringContainsString('<strong>Hello</strong>', $savedDesc);
+            $this->assertStringContainsString('<em>Zanzibar</em>', $savedDesc);
+
+            // 3. Contributor submits/publishes -> Editor-in-Chief bell immediately shows pending-approval notification!
+            $this->actingAs($reader, 'maanuser')->post(route('account.story.partPublish', $part->id), [
+                'title' => 'Chapter One: Harbour Breeze',
+                'description' => $styledHtml,
+                'progression' => 'ongoing',
+            ])->assertRedirect();
+
+            $this->actingAs($eic)->get(route('editor.dashboard'))
+                ->assertOk()
+                ->assertSee('Story Awaiting Approval')
+                ->assertSee('Sunset Over Zanzibar QA')
+                ->assertSee('<span class="dot"></span>', false);
+        } finally {
+            NahauStoryMeta::where('news_id', $part->id)->delete();
+            $part->delete();
+            $series->delete();
+            $author->delete();
+            $reader->delete();
+            $eic->delete();
+        }
+    }
 }

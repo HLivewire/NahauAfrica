@@ -70,6 +70,69 @@
             ];
         }
     } else {
+        // Editor-in-Chief & Administrator: surface pending stories awaiting approval right at the top of the bell!
+        if (Panel::isEditorInChief($u) || Panel::isAdmin($u)) {
+            $pendingApprovalRows = \App\Models\News::query()
+                ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
+                ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
+                ->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+                ->leftJoin('nahau_series as ser', 'ser.id', '=', 'm.series_id')
+                ->leftJoin('nahau_authors as a', 'a.id', '=', 'm.author_id')
+                ->whereIn('newscategories.slug', ['fiction', 'relationships', 'african-heroes'])
+                ->where('news.status', 0)
+                ->where(function ($w) {
+                    $w->where('m.editorial_status', 'pending_approval')
+                        ->orWhereNotNull('m.published_at');
+                })
+                ->where(function ($w) {
+                    $w->whereNull('m.series_id')
+                        ->orWhereRaw('news.id = (SELECT m2.news_id FROM nahau_story_meta m2 WHERE m2.series_id = m.series_id ORDER BY COALESCE(m2.chapter_no, 9999), m2.news_id ASC LIMIT 1)');
+                })
+                ->select([
+                    'news.id', 'news.title', 'news.updated_at',
+                    'newscategories.name as section_name',
+                    'ser.title as series_title',
+                    'a.name as author_name',
+                ])
+                ->orderByDesc('news.updated_at')
+                ->limit(6)
+                ->get();
+
+            $approveUrl = $isEic ? route('editor.dashboard') : route('admin.stories', ['status' => 0]);
+            foreach ($pendingApprovalRows as $pr) {
+                $stTitle = $pr->series_title ?: $pr->title;
+                $byTxt = $pr->author_name ? (' by ' . $pr->author_name) : '';
+                $notes[] = [
+                    'Story Awaiting Approval · ' . ($pr->section_name ?: 'Story'),
+                    '"' . \Illuminate\Support\Str::limit($stTitle, 44) . '"' . $byTxt . ' — review & approve',
+                    $pr->updated_at ? \Illuminate\Support\Carbon::parse($pr->updated_at)->diffForHumans() : 'Just now',
+                    $approveUrl,
+                    'fa-file-signature',
+                    'rgba(217,119,6,.15)',
+                    '#d97706',
+                ];
+            }
+
+            if ($isEic && \Illuminate\Support\Facades\Schema::hasTable('nahau_editorial_alerts')) {
+                $eicAlerts = \App\Models\NahauEditorialAlert::where('audience', \App\Models\NahauEditorialAlert::AUDIENCE_EIC)
+                    ->whereNull('read_at')
+                    ->orderByDesc('id')
+                    ->limit(4)
+                    ->get();
+                foreach ($eicAlerts as $al) {
+                    $notes[] = [
+                        'Hidden by Admin',
+                        '"' . \Illuminate\Support\Str::limit($al->story_title, 40) . '" — ' . \Illuminate\Support\Str::limit($al->reason, 50),
+                        $al->created_at?->diffForHumans() ?: 'Just now',
+                        route('editor.dashboard'),
+                        'fa-eye-slash',
+                        'rgba(220,38,38,.12)',
+                        '#dc2626',
+                    ];
+                }
+            }
+        }
+
         foreach ($new as [$res, $rows, $fmt, $faIco, $faBg, $faCol]) { if (!Panel::canRes($res)) continue; foreach ($rows as $r) { [$a, $b] = $fmt($r); $notes[] = [$a, $b, $r->created_at?->diffForHumans(), route($nahauIndexRoute, $res), $faIco, $faBg, $faCol]; } }
     }
     if (Panel::canRes('carousel')) {
