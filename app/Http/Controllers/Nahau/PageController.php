@@ -99,23 +99,32 @@ class PageController extends Controller
         $latestBase = Stories::inCatalog()->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS);
         $latestTotal = (clone $latestBase)->count();
         $latest = (clone $latestBase)->limit(self::LATEST_PAGE_SIZE)->get();
+        Stories::hydrateCardStats($latest);
         $hasMoreLatest = $latestTotal > $latest->count();
         $latestPageSize = self::LATEST_PAGE_SIZE;
 
         // "New Story Chapters" homepage spotlights (up to 3 slides, manually curated by Section Editor — NEVER auto-added)
         $newChaptersSlides = [];
-        $nscSavedList = \App\Nahau\SiteContent::newStoryChaptersList();
+        $nscSavedList = array_slice(\App\Nahau\SiteContent::newStoryChaptersList(), 0, 3);
+        $allNscChapterIds = [];
+        foreach ($nscSavedList as $nscSaved) {
+            foreach ((array) ($nscSaved['chapter_ids'] ?? []) as $cid) {
+                $cid = (int) $cid;
+                if ($cid > 0) {
+                    $allNscChapterIds[$cid] = true;
+                }
+            }
+        }
+        $nscRowsById = ! empty($allNscChapterIds)
+            ? Stories::query(true)->whereIn('news.id', array_keys($allNscChapterIds))->get()->keyBy('id')
+            : collect();
+
         foreach ($nscSavedList as $nscSaved) {
             if (empty($nscSaved['chapter_ids'])) {
                 continue;
             }
-            $pickedRows = Stories::query(true)
-                ->whereIn('news.id', $nscSaved['chapter_ids'])
-                ->get()
-                ->keyBy('id');
-
             $orderedChapters = collect($nscSaved['chapter_ids'])
-                ->map(fn ($cid) => $pickedRows->get((int) $cid))
+                ->map(fn ($cid) => $nscRowsById->get((int) $cid))
                 ->filter()
                 ->values();
 
@@ -145,10 +154,25 @@ class PageController extends Controller
         $series = null;
         $chapters = collect();
 
-        $voices = NahauAuthor::where('show_on_home', 1)->orderBy('home_order')->limit(12)->get()->map(function ($a) {
-            $a->story_count = Stories::query()->where('m.author_id', $a->id)->count();
-            return $a;
-        });
+        // Meet the voices: count DISTINCT published visible stories (1 per series + standalone stories, NEVER raw chapters) in 1 batch query
+        $voices = NahauAuthor::where('show_on_home', 1)->orderBy('home_order')->limit(12)->get();
+        if ($voices->isNotEmpty()) {
+            $voiceIds = $voices->pluck('id')->all();
+            $voiceStoryCounts = \Illuminate\Support\Facades\DB::table('news')
+                ->join('newssubcategories', 'news.subcategory_id', '=', 'newssubcategories.id')
+                ->join('newscategories', 'newssubcategories.category_id', '=', 'newscategories.id')
+                ->join('nahau_story_meta as m', 'm.news_id', '=', 'news.id')
+                ->where('news.status', 1)
+                ->whereRaw('COALESCE(m.visible, 1) = 1')
+                ->whereIn('newscategories.slug', array_keys(config('nahau.sections')))
+                ->whereIn('m.author_id', $voiceIds)
+                ->groupBy('m.author_id')
+                ->selectRaw("m.author_id, COUNT(DISTINCT COALESCE(CONCAT('s:', m.series_id), CONCAT('n:', news.id))) as cnt")
+                ->pluck('cnt', 'author_id');
+            $voices->each(function ($a) use ($voiceStoryCounts) {
+                $a->story_count = (int) ($voiceStoryCounts[$a->id] ?? 0);
+            });
+        }
 
         // Home carousel: up to 4 active slides (heroes or stories), each for a set number of days (App\Models\NahauSlide).
         $slides = \App\Models\NahauSlide::with('hero')->live()->orderBy('slot')->limit(\App\Models\NahauSlide::MAX_ACTIVE)->get()
@@ -185,6 +209,7 @@ class PageController extends Controller
         $base = Stories::inCatalog()->whereIn('newscategories.slug', self::SHOWCASE_SECTIONS);
         $total = (clone $base)->count();
         $stories = (clone $base)->offset($offset)->limit($limit)->get();
+        Stories::hydrateCardStats($stories);
 
         $html = view('nahau.partials.latest_cards', ['stories' => $stories])->render();
         $nextOffset = $offset + $stories->count();

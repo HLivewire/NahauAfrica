@@ -47,7 +47,7 @@ class TrackSiteTelemetry
             }
 
             if (self::$tableExists === null) {
-                self::$tableExists = Schema::hasTable('nahau_request_metrics');
+                self::$tableExists = \App\Nahau\SchemaCache::hasTable('nahau_request_metrics');
             }
             if (! self::$tableExists) {
                 return;

@@ -269,18 +269,32 @@ function photogalleries(){
 }
 function settings(){
     // Empty model fallback keeps pages working on a database without settings rows.
-    static $memo = null; // one query per request, not one per call
-    return $memo ??= (Settings::first() ?? new Settings());
+    static $memo = null; // one query per request, cached 5 min across requests
+    if ($memo !== null) {
+        return $memo;
+    }
+    if (app()->runningUnitTests()) {
+        return $memo = (Settings::first() ?? new Settings());
+    }
+    return $memo = \Illuminate\Support\Facades\Cache::remember('nh_chrome_settings', 300, static fn () => Settings::first() ?? new Settings());
 }
 function seooptimization(){
-    return Seooptimization::first() ?? new Seooptimization();
+    static $memo = null;
+    return $memo ??= (Seooptimization::first() ?? new Seooptimization());
 }
 function advertisement() {
-    return \App\Models\Advertisement::latest()->first() ?? new \App\Models\Advertisement();
+    static $memo = null;
+    return $memo ??= (\App\Models\Advertisement::latest()->first() ?? new \App\Models\Advertisement());
 }
 function googleanalytics() {
     static $memo = null;
-    return $memo ??= \App\Models\Googleanalytic::latest()->get();
+    if ($memo !== null) {
+        return $memo;
+    }
+    if (app()->runningUnitTests()) {
+        return $memo = \App\Models\Googleanalytic::latest()->get();
+    }
+    return $memo = \Illuminate\Support\Facades\Cache::remember('nh_chrome_ga', 300, static fn () => \App\Models\Googleanalytic::latest()->get());
 }
 function home() {
     $home = Newscategory::where('type','home')->value('name');
@@ -291,26 +305,57 @@ function contactus() {
     return $contactus ;
 }
 function socials(){
-    $socials = Socialshare::take(5)->get();
-    return $socials;
+    static $memo = null;
+    if ($memo !== null) {
+        return $memo;
+    }
+    if (app()->runningUnitTests()) {
+        return $memo = Socialshare::take(5)->get();
+    }
+    return $memo = \Illuminate\Support\Facades\Cache::remember('nh_chrome_socials', 300, static fn () => Socialshare::take(5)->get());
 }
 function headers(){
     static $memo = false;
-    return $memo === false ? ($memo = \App\Models\Header::where('status',1)->where('is_active',1)->first()) : $memo;
+    if ($memo !== false) {
+        return $memo;
+    }
+    if (app()->runningUnitTests()) {
+        return $memo = \App\Models\Header::where('status',1)->where('is_active',1)->first();
+    }
+    return $memo = \Illuminate\Support\Facades\Cache::remember('nh_chrome_header', 300, static fn () => \App\Models\Header::where('status',1)->where('is_active',1)->first());
 }
 function menu(){
-    $menu = \App\Models\Menu::where('status',1)->where('is_active',1)->first();
-    return $menu;
+    static $memo = false;
+    if ($memo !== false) {
+        return $memo;
+    }
+    return $memo = \App\Models\Menu::where('status',1)->where('is_active',1)->first();
 }
 function footer(){
     static $memo = false;
-    return $memo === false ? ($memo = \App\Models\Footer::where('status',1)->where('is_active',1)->first()) : $memo;
+    if ($memo !== false) {
+        return $memo;
+    }
+    if (app()->runningUnitTests()) {
+        return $memo = \App\Models\Footer::where('status',1)->where('is_active',1)->first();
+    }
+    return $memo = \Illuminate\Support\Facades\Cache::remember('nh_chrome_footer', 300, static fn () => \App\Models\Footer::where('status',1)->where('is_active',1)->first());
 }
 function companies(){
-    return \App\Models\Company::where('status',1)->first() ?? new \App\Models\Company();
+    static $memo = null;
+    return $memo ??= (\App\Models\Company::where('status',1)->first() ?? new \App\Models\Company());
 }
 function themeActivation(){
-    // Falls back to the first home theme when no theme is marked active.
-    $activeTheme = Schema::hasTable('themes') ? Theme::where('is_active',1)->first() : null;
-    return $activeTheme ?? (new Theme())->forceFill(['page_slug' => 'home_1']);
+    static $memo = null;
+    if ($memo !== null) {
+        return $memo;
+    }
+    $resolve = static function () {
+        $activeTheme = \App\Nahau\SchemaCache::hasTable('themes') ? Theme::where('is_active',1)->first() : null;
+        return $activeTheme ?? (new Theme())->forceFill(['page_slug' => 'home_1']);
+    };
+    if (app()->runningUnitTests()) {
+        return $memo = $resolve();
+    }
+    return $memo = \Illuminate\Support\Facades\Cache::remember('nh_chrome_theme', 300, $resolve);
 }

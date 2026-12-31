@@ -10,13 +10,17 @@
         $rInitials = strtoupper(mb_substr($ru->first_name ?: $ru->email, 0, 1) . mb_substr($ru->last_name ?? '', 0, 1)) ?: 'M';
         $rFullName = trim(($ru->first_name ?? '') . ' ' . ($ru->last_name ?? '')) ?: $ru->email;
         $isStaff = $ru instanceof \App\Models\User;
-        $hideProfileLink = $isStaff && in_array(\App\Nahau\Panel::letter($ru), ['A', 'E', 'S'], true);
+        $hideProfileLink = ($isStaff && in_array(\App\Nahau\Panel::letter($ru), ['A', 'E', 'S', 'T'], true))
+            || \App\Nahau\Reads::isIgnoredStaffViewer();
 
-        // Find or link public profile (/profile/{slug})
-        $author = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $ru->email)])->first();
-        $profileUrl = $author
-            ? nroute('author', ['slug' => $author->slug])
-            : ($isStaff ? route('admin.panel.profile') : route('account.profile'));
+        // Find or link public profile (/profile/{slug}) only when Profile link is shown
+        $profileUrl = null;
+        if (! $hideProfileLink) {
+            $author = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $ru->email)])->first();
+            $profileUrl = $author
+                ? nroute('author', ['slug' => $author->slug])
+                : ($isStaff ? route('admin.panel.profile') : route('account.profile'));
+        }
         $dashboardUrl = $isStaff ? \App\Nahau\Panel::homeRoute($ru) : route('account.dashboard');
     }
 @endphp

@@ -24,7 +24,10 @@ class EngageController extends Controller
     public function audioEvent(Request $r, int $news)
     {
         abort_unless(News::whereKey($news)->exists(), 404);
-        if (! Schema::hasTable('nahau_audio_events') || ClientTelemetry::isBot($r->userAgent())) {
+        if (\App\Nahau\Reads::isIgnoredStaffViewer()) {
+            return response()->json(['ok' => true]);
+        }
+        if (! \App\Nahau\SchemaCache::hasTable('nahau_audio_events') || ClientTelemetry::isBot($r->userAgent())) {
             return response()->json(['ok' => true]);
         }
 

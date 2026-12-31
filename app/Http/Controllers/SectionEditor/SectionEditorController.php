@@ -211,6 +211,7 @@ class SectionEditorController extends Controller
             'visible' => $r->boolean('visible', true),
         ]);
 
+        \App\Nahau\SiteContent::clearCache();
         Audit::log('created', $page, 'Section editor created policy page: ' . $page->title_en);
 
         return redirect()->route('sectioneditor.pages.index')->with('success', 'Policy page created.');
@@ -241,6 +242,7 @@ class SectionEditorController extends Controller
             'body_sw' => nclean((string) ($d['body_sw'] ?? '')),
         ]);
 
+        \App\Nahau\SiteContent::clearCache();
         Audit::log('updated', $page, 'Section editor updated policy page: ' . $page->title_en);
 
         return redirect()->route('sectioneditor.pages.index')->with('success', 'Policy page saved.');
@@ -255,6 +257,7 @@ class SectionEditorController extends Controller
 
         $title = $page->title_en;
         $page->delete();
+        \App\Nahau\SiteContent::clearCache();
         Audit::log('deleted', null, 'Section editor deleted policy page: ' . $title);
 
         return redirect()->route('sectioneditor.pages.index')->with('success', 'Policy page deleted.');

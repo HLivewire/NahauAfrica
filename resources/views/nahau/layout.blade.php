@@ -53,7 +53,8 @@
             keepalive: true
         }).catch(function () {});
     }
-    ping();
+    // Defer initial presence ping slightly so it never contends with initial page render/DB pool
+    setTimeout(ping, 3000);
     setInterval(ping, 60000);
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') ping();

@@ -72,7 +72,12 @@ if (! function_exists('nimage')) {
         if (is_object($news) && !empty($news->series_cover)) {
             return media_url($news->series_cover);
         }
-        if (is_object($news) && !empty($news->series_id)) {
+        // Only query nahau_series if series_cover wasn't already selected via JOIN
+        $seriesCoverAlreadyLoaded = is_object($news) && (
+            ($news instanceof \Illuminate\Database\Eloquent\Model && array_key_exists('series_cover', $news->getAttributes()))
+            || property_exists($news, 'series_cover')
+        );
+        if (is_object($news) && !empty($news->series_id) && ! $seriesCoverAlreadyLoaded) {
             try {
                 $seriesCover = \Illuminate\Support\Facades\DB::table('nahau_series')->where('id', $news->series_id)->value('cover');
                 if ($seriesCover) {

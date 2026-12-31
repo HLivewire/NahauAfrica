@@ -44,9 +44,10 @@ class SearchController extends Controller
             $authors = NahauAuthor::where('name', 'like', $like)->limit(10)->get();
         }
 
+        Stories::hydrateCardStats($stories);
         $count = $stories->count() + $heroes->count() + $opps->count() + $authors->count();
 
-        if (mb_strlen($term) >= 2 && Schema::hasTable('nahau_search_logs') && ! ClientTelemetry::isBot($request->userAgent())) {
+        if (mb_strlen($term) >= 2 && \App\Nahau\SchemaCache::hasTable('nahau_search_logs') && ! ClientTelemetry::isBot($request->userAgent())) {
             try {
                 $topStoryId = $stories->first()?->id ?? ($heroes->first()[1]->id ?? null);
                 DB::table('nahau_search_logs')->insert([

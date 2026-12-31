@@ -22,9 +22,7 @@
             </div>
         </div>
         @php
-            $hiddenPages = \Illuminate\Support\Facades\Schema::hasColumn('nahau_pages', 'visible')
-                ? \App\Models\NahauPage::where('visible', 0)->pluck('slug')->all()
-                : [];
+            $hiddenPages = \App\Nahau\SiteContent::hiddenPolicySlugs();
         @endphp
         <div class="bottom">
             <span class="nx-footer-copy">© {{ date('Y') }} Nahau Africa</span>

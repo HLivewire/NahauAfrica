@@ -2,9 +2,11 @@
     use App\Nahau\Stories;
     $hero = $hero ?? ($key === 'african-heroes' ? \App\Models\NahauHero::where('news_id', $story->id)->first() : null);
 
-    // Resolve Series & Chapters
-    $series = $story->series_id ? \App\Models\NahauSeries::find($story->series_id) : null;
-    $chapters = $series ? Stories::query(empty($preview))->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect();
+    // Resolve Series & Chapters (reuse preloaded $nav from StoryController when available)
+    $series = ($nav['series'] ?? null) ?: ($story->series_id ? \App\Models\NahauSeries::find($story->series_id) : null);
+    $chapters = isset($nav['chapters']) && empty($preview)
+        ? $nav['chapters']
+        : ($series ? Stories::query(empty($preview))->where('m.series_id', $series->id)->reorder('m.chapter_no')->get() : collect());
     $firstChapter = $chapters->first() ?: $story;
     $isLoggedIn = auth('maanuser')->check() || auth('web')->check();
 
@@ -48,11 +50,11 @@
     $chapterIds = $chapters->isNotEmpty() ? $chapters->pluck('id')->toArray() : [$story->id];
     $es = \App\Nahau\Engage::bookStats($chapterIds);
 
-    // Reviews & ratings for this story
+    // Reviews & ratings for this story (reuse already-computed $es stats instead of 2 duplicate queries)
     $reviewTargetId = $firstChapter->id;
     $myReview = ($isLoggedIn && auth('maanuser')->id()) ? \App\Models\NahauReview::where('news_id', $reviewTargetId)->where('maanuser_id', auth('maanuser')->id())->first() : null;
-    $avgRating = \App\Models\NahauReview::whereIn('news_id', $chapterIds)->where('hidden', 0)->avg('stars') ?: 0;
-    $reviewsCount = \App\Models\NahauReview::whereIn('news_id', $chapterIds)->where('hidden', 0)->count();
+    $avgRating = (float) ($es['avg'] ?? 0);
+    $reviewsCount = (int) ($es['count'] ?? 0);
 
     // 4. Story Category & Genres from author story details
     if ($key === 'african-heroes' && $hero) {

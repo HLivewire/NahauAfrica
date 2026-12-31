@@ -19,6 +19,30 @@ class SiteContent
     public static function clearCache(): void
     {
         self::$cache = null;
+        try {
+            \Illuminate\Support\Facades\Cache::forget('nh_site_sections_all');
+            \Illuminate\Support\Facades\Cache::forget('nh_hidden_policy_slugs');
+        } catch (\Throwable $e) {
+            // fail-safe
+        }
+    }
+
+    /** Cached list of hidden policy page slugs for fast footer rendering. */
+    public static function hiddenPolicySlugs(): array
+    {
+        $resolver = static function (): array {
+            if (! SchemaCache::hasColumn('nahau_pages', 'visible')) {
+                return [];
+            }
+
+            return NahauPage::where('visible', 0)->pluck('slug')->all();
+        };
+
+        if (app()->runningUnitTests()) {
+            return $resolver();
+        }
+
+        return \Illuminate\Support\Facades\Cache::remember('nh_hidden_policy_slugs', 60, $resolver);
     }
 
     private static function loadAll(): array
@@ -26,14 +50,20 @@ class SiteContent
         if (self::$cache !== null) {
             return self::$cache;
         }
-        if (! Schema::hasTable('nahau_site_sections')) {
+        if (! SchemaCache::hasTable('nahau_site_sections')) {
             return self::$cache = [];
         }
 
-        return self::$cache = NahauSiteSection::all()
+        $loader = static fn (): array => NahauSiteSection::all()
             ->keyBy('key')
             ->map(fn ($row) => is_array($row->data) ? $row->data : [])
             ->all();
+
+        if (app()->runningUnitTests()) {
+            return self::$cache = $loader();
+        }
+
+        return self::$cache = \Illuminate\Support\Facades\Cache::remember('nh_site_sections_all', 300, $loader);
     }
 
     public static function get(string $key, array $default = []): array
@@ -45,7 +75,7 @@ class SiteContent
 
     public static function record(string $key): ?NahauSiteSection
     {
-        if (! Schema::hasTable('nahau_site_sections')) {
+        if (! SchemaCache::hasTable('nahau_site_sections')) {
             return null;
         }
 

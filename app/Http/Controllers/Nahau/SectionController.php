@@ -54,6 +54,7 @@ class SectionController extends Controller
             ->orderByDesc('news.date')->orderByDesc('news.id');
 
         $stories = $query->paginate(12)->withQueryString();
+        Stories::hydrateCardStats($stories->items());
 
         if ($request->ajax() || $request->header('X-Nahau-Fragment')) {
             return view('nahau.partials.results', compact('section', 'cfg', 'stories', 'format', 'q'));
@@ -68,6 +69,7 @@ class SectionController extends Controller
         $list = NahauOpportunity::open()->when($type, fn ($q) => $q->where('type', $type))
             ->orderByRaw('COALESCE(published_at, created_at) DESC')->orderByDesc('id')->get();   // newest first
         $jobStories = Stories::inCatalog('jobs-careers')->limit(12)->get();
+        Stories::hydrateCardStats($jobStories);
 
         $view = $request->ajax() ? 'nahau.partials.opportunity_list' : 'nahau.opportunities';
 

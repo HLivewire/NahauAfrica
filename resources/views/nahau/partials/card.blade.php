@@ -1,5 +1,9 @@
 @php use App\Nahau\Stories; @endphp
 @php
+    if (! isset($s->_card_stats)) {
+        Stories::hydrateCardStats([$s]);
+    }
+    $cs = $s->_card_stats ?? [];
     $sec = $s->section;
     $cardTitle = $s->series_title ?: $s->title;
     $cardDek = Stories::dek($s);
@@ -8,95 +12,24 @@
     $authorSlug = $s->author_slug ?: \Illuminate\Support\Str::slug($authorName);
     $bookCover = $s->series_cover ? media_url($s->series_cover) : nimage($s);
     $bookUrl = Stories::url($s);
-    $partsCount = null;
-    if (!empty($s->series_id)) {
-        $partsCount = \App\Models\NahauStoryMeta::where('series_id', $s->series_id)->count();
-    }
+    $partsCount = $cs['parts_count'] ?? null;
     $formatText = $s->series_genre ?: Stories::format($s);
     $label = strtoupper(nsection($sec,'name').($formatText ? ' · '.$formatText : ''));
 @endphp
 
 @if($sec === 'fiction' || $sec === 'relationships' || $sec === 'african-heroes')
     @php
-        $chapterIds = $s->series_id ? \App\Models\NahauStoryMeta::where('series_id', $s->series_id)->pluck('news_id')->toArray() : [$s->id];
-        $stats = \App\Nahau\Engage::bookStats($chapterIds);
-        $ratingCount = (int) ($stats['count'] ?? 0);
-        $avgStars = $ratingCount > 0 ? (int) round($stats['avg'] ?? 0) : 0;
-        $viewersCount = \App\Nahau\Reads::storyViewersCount((int) $s->id, $s->series_id ? (int) $s->series_id : null);
-
-        // Fetch up to 3 real authenticated users who actually VIEWED this story (from nahau_reads, no fake fallbacks)
-        $hasViewerUserCol = \Illuminate\Support\Facades\Schema::hasColumn('nahau_reads', 'viewer_user_id');
-        $viewerRows = \Illuminate\Support\Facades\DB::table('nahau_reads')
-            ->whereIn('news_id', $chapterIds)
-            ->where(function ($q) use ($hasViewerUserCol) {
-                $q->whereNotNull('maanuser_id');
-                if ($hasViewerUserCol) {
-                    $q->orWhereNotNull('viewer_user_id');
-                }
-            })
-            ->orderByDesc('id')
-            ->limit(60)
-            ->get(['maanuser_id', ...($hasViewerUserCol ? ['viewer_user_id'] : [])]);
-
-        $readerIdsOrdered = [];
-        $staffIdsOrdered = [];
-        foreach ($viewerRows as $vr) {
-            if (!empty($vr->maanuser_id) && !in_array((int) $vr->maanuser_id, $readerIdsOrdered, true)) {
-                $readerIdsOrdered[] = (int) $vr->maanuser_id;
-            }
-            if ($hasViewerUserCol && !empty($vr->viewer_user_id) && !in_array((int) $vr->viewer_user_id, $staffIdsOrdered, true)) {
-                $staffIdsOrdered[] = (int) $vr->viewer_user_id;
-            }
-        }
-
-        $readersById = !empty($readerIdsOrdered)
-            ? \App\Models\Maanuser::whereIn('id', array_slice($readerIdsOrdered, 0, 6))->get()->keyBy('id')
-            : collect();
-        $staffById = !empty($staffIdsOrdered)
-            ? \App\Models\User::whereIn('id', array_slice($staffIdsOrdered, 0, 6))->get()->keyBy('id')
-            : collect();
-
-        $viewers = collect();
-        $seenViewerEmails = [];
-        foreach ($viewerRows as $vr) {
-            if ($viewers->count() >= 3) {
-                break;
-            }
-            if (!empty($vr->maanuser_id) && $readersById->has((int) $vr->maanuser_id)) {
-                $u = $readersById->get((int) $vr->maanuser_id);
-                $emailKey = strtolower(trim((string) ($u->email ?? 'm:' . $u->id)));
-                if (isset($seenViewerEmails[$emailKey])) {
-                    continue;
-                }
-                $seenViewerEmails[$emailKey] = true;
-                $vName = trim((string) ($u->first_name ?: $u->email ?: 'Reader'));
-                $viewers->push([
-                    'name' => $vName,
-                    'photo' => !empty($u->photo) ? media_url($u->photo) : null,
-                    'initial' => strtoupper(mb_substr($vName, 0, 1)) ?: 'R',
-                ]);
-            } elseif ($hasViewerUserCol && !empty($vr->viewer_user_id) && $staffById->has((int) $vr->viewer_user_id)) {
-                $u = $staffById->get((int) $vr->viewer_user_id);
-                $emailKey = strtolower(trim((string) ($u->email ?? 'u:' . $u->id)));
-                if (isset($seenViewerEmails[$emailKey])) {
-                    continue;
-                }
-                $seenViewerEmails[$emailKey] = true;
-                $vName = trim((string) ($u->first_name ?: $u->name ?: $u->email ?: 'Reader'));
-                $viewers->push([
-                    'name' => $vName,
-                    'photo' => !empty($u->image) ? media_url($u->image) : null,
-                    'initial' => strtoupper(mb_substr($vName, 0, 1)) ?: 'R',
-                ]);
-            }
-        }
+        $ratingCount = (int) ($cs['rating_count'] ?? 0);
+        $avgStars = (int) ($cs['avg_stars'] ?? 0);
+        $viewersCount = (int) ($cs['viewers_count'] ?? 0);
+        $viewers = $cs['viewers'] ?? collect();
         $effectiveViewersTotal = max($viewersCount, $viewers->count());
         $otherViewersCount = max(0, $effectiveViewersTotal - 1);
 
         $heroPortrait = null;
         if ($sec === 'african-heroes') {
-            $heroRow = \App\Models\NahauHero::where('news_id', $s->id)->first();
-            $heroPortrait = ($heroRow && $heroRow->portrait) ? media_url($heroRow->portrait) : $bookCover;
+            $rawHeroPortrait = $cs['hero_portrait'] ?? null;
+            $heroPortrait = $rawHeroPortrait ? media_url($rawHeroPortrait) : $bookCover;
             $heroFormat = $formatText ? __($formatText) : __('Biography');
             $heroBadgeText = nsection('african-heroes', 'name') . ' · ' . $heroFormat;
         }

@@ -17,6 +17,7 @@ use App\Nahau\AdminAnalytics;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -563,6 +564,176 @@ class FinalPolishAndInquiriesAnalyticsTest extends TestCase
             $author->delete();
             $reader->delete();
             $eic->delete();
+        }
+    }
+
+    public function test_voices_counts_distinct_stories_reader_hides_staff_profile_and_ignores_staff_views(): void
+    {
+        $cat = DB::table('newscategories')->where('slug', 'fiction')->first();
+        $sub = $cat ? DB::table('newssubcategories')->where('category_id', $cat->id)->first() : null;
+        if (! $cat || ! $sub) {
+            $this->markTestSkipped('Fiction category/subcategory missing in DB.');
+        }
+
+        $tag = Str::lower(Str::random(6));
+        $author = NahauAuthor::create([
+            'name' => 'Voices QA Author ' . $tag,
+            'slug' => 'voices-qa-' . $tag,
+            'email' => 'voices-' . $tag . '@nahau.test',
+            'role' => 'Writer',
+            'city' => 'Tanzania',
+            'show_on_home' => 1,
+            'home_order' => 0,
+        ]);
+
+        $series = NahauSeries::create([
+            'title' => 'Four Chapter Novel ' . $tag,
+            'slug' => 'four-chapter-novel-' . $tag,
+            'author_id' => $author->id,
+            'story_type' => 'fiction',
+        ]);
+
+        $specId = (int) (DB::table('newsspecialities')->value('id') ?: 1);
+        $chapters = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $n = new News;
+            $n->forceFill([
+                'subcategory_id' => $sub->id,
+                'speciality_id' => $specId,
+                'reporter_id' => 1,
+                'user_id' => 1,
+                'title' => "Chapter {$i}: Voices Test {$tag}",
+                'summary' => "Summary {$i}",
+                'description' => "<p>Body of chapter {$i}.</p>",
+                'status' => 1,
+                'date' => now()->toDateString(),
+                'viewers' => 0,
+            ])->save();
+
+            NahauStoryMeta::updateOrCreate(['news_id' => $n->id], [
+                'slug' => "voices-ch{$i}-{$tag}-{$n->id}",
+                'author_id' => $author->id,
+                'series_id' => $series->id,
+                'chapter_no' => $i,
+                'language' => 'en',
+                'visible' => 1,
+            ]);
+            $chapters[] = $n;
+        }
+
+        $ch1 = $chapters[0];
+        $ch1Slug = "voices-ch1-{$tag}-{$ch1->id}";
+
+        $admin = $this->makeStaff('super-admin', 'adminqa');
+        $eic = $this->makeStaff('editor', 'eicqa');
+        $se = $this->makeStaff('section-editor', 'seqa');
+        $translator = $this->makeStaff('translator', 'transqa');
+
+        $normalReader = Maanuser::create([
+            'first_name' => 'Amina',
+            'last_name' => 'Reader',
+            'email' => 'amina-' . $tag . '@nahau.test',
+            'password' => Hash::make('ReaderPass123!'),
+        ]);
+
+        try {
+            \App\Nahau\Reads::clearStaticCache();
+
+            // 1. Meet the voices must show "1 story" (NOT "4 stories") for a 1-story, 4-chapter author
+            $homeRes = $this->get('/');
+            $homeRes->assertOk();
+            $voices = $homeRes->viewData('voices');
+            $matchedVoice = $voices->firstWhere('id', $author->id);
+            $this->assertNotNull($matchedVoice);
+            $this->assertSame(1, (int) $matchedVoice->story_count, 'Meet the voices must count distinct stories, not chapters.');
+
+            // 2. Reading environment hides Profile link for ALL 4 staff roles AND completely ignores their book views!
+            foreach (['admin' => $admin, 'eic' => $eic, 'section_editor' => $se, 'translator' => $translator] as $label => $staff) {
+                \App\Nahau\Reads::clearStaticCache();
+
+                $readRes = $this->actingAs($staff, 'web')->get(route('n.en.read', ['slug' => $ch1Slug]));
+                $readRes->assertOk()
+                    ->assertDontSee('<span>Profile</span>', false)
+                    ->assertSee('<span>Dashboard</span>', false);
+
+                // Homepage dropdown must also hide Profile for all 4 staff roles (including Translator)
+                $this->actingAs($staff, 'web')->get('/')
+                    ->assertOk()
+                    ->assertDontSee('<span class="nh-rd-link-text">Profile</span>', false);
+
+                // Sending reading beat & audio event as staff must also be ignored
+                $this->actingAs($staff, 'web')->postJson(route('engage.beat', $ch1->id), ['p' => 55])->assertOk();
+                $this->actingAs($staff, 'web')->postJson(route('engage.audio', $ch1->id), [
+                    'event' => 'play',
+                    'lang' => 'en',
+                    'listened' => 12,
+                    'duration' => 60,
+                ])->assertOk();
+
+                $this->assertSame(
+                    0,
+                    (int) $ch1->fresh()->viewers,
+                    "Staff role [{$label}] must NOT increment news.viewers."
+                );
+                $this->assertSame(
+                    0,
+                    DB::table('nahau_reads')->whereIn('news_id', collect($chapters)->pluck('id'))->count(),
+                    "Staff role [{$label}] must NOT insert into nahau_reads."
+                );
+                $this->assertSame(
+                    0,
+                    DB::table('nahau_reading')->where('news_id', $ch1->id)->count(),
+                    "Staff role [{$label}] must NOT insert into nahau_reading."
+                );
+            }
+
+            // 3. Normal reader DOES see Profile in reading environment AND IS tracked as 1 unique viewer
+            \App\Nahau\Reads::clearStaticCache();
+            $this->app['auth']->guard('web')->logout();
+            $readerRes = $this->actingAs($normalReader, 'maanuser')->get(route('n.en.read', ['slug' => $ch1Slug]));
+            $readerRes->assertOk()
+                ->assertSee('<span>Profile</span>', false);
+
+            $this->assertSame(1, (int) $ch1->fresh()->viewers);
+            $this->assertSame(1, \App\Nahau\Reads::storyViewersCount($ch1->id, $series->id));
+
+            // 4. Even if historical staff view rows exist in nahau_reads, storyViewersCount & card stats exclude them
+            if (Schema::hasColumn('nahau_reads', 'viewer_user_id')) {
+                DB::table('nahau_reads')->insert([
+                    'news_id' => $ch1->id,
+                    'visitor' => 'legacy-staff-visitor-' . $tag,
+                    'viewer_user_id' => $admin->id,
+                    'day' => now()->toDateString(),
+                    'created_at' => now(),
+                ]);
+                News::where('id', $ch1->id)->increment('viewers');
+                \App\Nahau\Reads::clearStaticCache();
+
+                $this->assertSame(1, \App\Nahau\Reads::storyViewersCount($ch1->id, $series->id));
+                $cardRow = \App\Nahau\Stories::inCatalog()->where('news.id', $ch1->id)->first();
+                \App\Nahau\Stories::hydrateCardStats([$cardRow]);
+                $this->assertSame(1, (int) $cardRow->_card_stats['viewers_count']);
+                $viewerNames = $cardRow->_card_stats['viewers']->pluck('name')->all();
+                $this->assertContains('Amina', $viewerNames);
+                $this->assertNotContains($admin->first_name, $viewerNames);
+            }
+        } finally {
+            $ids = collect($chapters)->pluck('id')->all();
+            DB::table('nahau_reads')->whereIn('news_id', $ids)->delete();
+            DB::table('nahau_reading')->whereIn('news_id', $ids)->delete();
+            if (Schema::hasTable('nahau_audio_events')) {
+                DB::table('nahau_audio_events')->whereIn('news_id', $ids)->delete();
+            }
+            NahauStoryMeta::whereIn('news_id', $ids)->delete();
+            News::whereIn('id', $ids)->delete();
+            $series->delete();
+            $author->delete();
+            $normalReader->delete();
+            $admin->delete();
+            $eic->delete();
+            $se->delete();
+            $translator->delete();
+            \App\Nahau\Reads::clearStaticCache();
         }
     }
 }

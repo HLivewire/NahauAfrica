@@ -23,7 +23,7 @@ class ActivePresence
     public static function record(Request $request, ?string $path = null): ?string
     {
         try {
-            if (! Schema::hasTable('nahau_active_presence') || ClientTelemetry::isBot($request->userAgent())) {
+            if (! SchemaCache::hasTable('nahau_active_presence') || ClientTelemetry::isBot($request->userAgent())) {
                 return null;
             }
 
@@ -81,7 +81,7 @@ class ActivePresence
     public static function counts(int $windowMinutes = self::WINDOW_MINUTES): array
     {
         $out = ['total' => 0, 'readers' => 0, 'guests' => 0, 'staff' => 0];
-        if (! Schema::hasTable('nahau_active_presence')) {
+        if (! SchemaCache::hasTable('nahau_active_presence')) {
             return $out;
         }
 

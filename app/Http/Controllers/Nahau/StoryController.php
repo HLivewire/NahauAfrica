@@ -113,8 +113,15 @@ class StoryController extends Controller
         if ($series) {
             $chapters = Stories::query()->where('m.series_id', $series->id)->reorder('m.chapter_no')->get();
             $i = $chapters->search(fn ($c) => $c->id === $story->id);
-            $nav = ['series' => $series, 'total' => $chapters->count(), 'prev' => $i > 0 ? $chapters[$i - 1] : null, 'next' => $chapters[$i + 1] ?? null];
+            $nav = [
+                'series' => $series,
+                'chapters' => $chapters,
+                'total' => $chapters->count(),
+                'prev' => $i > 0 ? $chapters[$i - 1] : null,
+                'next' => $chapters[$i + 1] ?? null,
+            ];
         }
+        Stories::hydrateCardStats($related);
 
         $corrections = collect(preg_split('/\R/', (string) $story->corrections))->filter()->map(fn ($l) => array_map('trim', explode('|', $l, 2)));
         $view = $hero ? 'nahau.hero' : 'nahau.story';
@@ -151,9 +158,12 @@ class StoryController extends Controller
 
         $next = null;
         $prev = null;
-        if ($story->series_id) {
-            $next = Stories::query(! $isAdminPreview)->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no + 1)->first();
-            $prev = Stories::query(! $isAdminPreview)->where('m.series_id', $story->series_id)->where('m.chapter_no', (int) $story->chapter_no - 1)->first();
+        if ($series && $chapters->count() > 1) {
+            $curIdx = $chapters->search(fn ($c) => (int) $c->id === (int) $story->id);
+            if ($curIdx !== false) {
+                $prev = $curIdx > 0 ? $chapters->get($curIdx - 1) : null;
+                $next = $chapters->get($curIdx + 1);
+            }
         }
 
         $commentsPayload = CommentController::payloadForChapter(
@@ -201,13 +211,15 @@ class StoryController extends Controller
             }
         }
 
+        Stories::hydrateCardStats($recommended);
+
         $me = auth('maanuser')->user();
         $isFollowing = $me && $author ? \App\Models\NahauFollow::where('author_id', $author->id)->where('maanuser_id', $me->id)->exists() : false;
         $isVoted = $me ? \App\Models\NahauFavorite::where('news_id', $story->id)->where('maanuser_id', $me->id)->exists() : false;
         $votesCount = \App\Models\NahauFavorite::where('news_id', $story->id)->count();
         $inLibrary = $me ? \App\Models\NahauReadingList::where('news_id', $story->id)->where('maanuser_id', $me->id)->exists() : false;
 
-        $chapterIds = $series ? Stories::query()->where('m.series_id', $series->id)->pluck('id')->toArray() : [$story->id];
+        $chapterIds = $chapters->isNotEmpty() ? $chapters->pluck('id')->all() : [$story->id];
         $stats = \App\Nahau\Engage::bookStats($chapterIds);
         $starsCount = $stats['count'] ?: $votesCount;
         $resumeProgress = \App\Nahau\Engage::resumeProgress($story->id, $me?->id);
@@ -247,7 +259,7 @@ class StoryController extends Controller
                 'admin_hidden_reason' => null,
             ],
         ];
-        if (\Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_translations')) {
+        if (\App\Nahau\SchemaCache::hasTable('nahau_chapter_translations')) {
             $trQuery = \App\Models\NahauChapterTranslation::where('news_id', $story->id);
             if (! $isAdminPreview) {
                 $trQuery->where('status', 'published')->where('admin_hidden', false);
@@ -275,7 +287,7 @@ class StoryController extends Controller
         $activeLang = ($requestedLang !== '' && isset($availableLanguages[$requestedLang])) ? $requestedLang : $origLang;
 
         $publishedAudiosByLang = [];
-        if (\Illuminate\Support\Facades\Schema::hasTable('nahau_chapter_audios')) {
+        if (\App\Nahau\SchemaCache::hasTable('nahau_chapter_audios')) {
             $auQuery = \App\Models\NahauChapterAudio::where('news_id', $story->id);
             if (! $isAdminPreview) {
                 $auQuery->where('status', 'published')->where('admin_hidden', false);
@@ -363,6 +375,7 @@ class StoryController extends Controller
 
         // Only published & verified (visible) stories across Fiction, Relationships, and African Heroes
         $stories = Stories::inCatalog()->where('m.author_id', $author->id)->get();
+        Stories::hydrateCardStats($stories);
 
         return view('nahau.author', compact(
             'author',

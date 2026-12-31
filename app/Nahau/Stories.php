@@ -161,4 +161,241 @@ class Stories
 
         return $meta;
     }
+
+    /**
+     * Batch-preload card stats (parts count, ratings, unified unique viewers excluding staff,
+     * recent viewer avatars, and African Heroes portrait) in a handful of flat queries instead
+     * of firing 12–18 N+1 queries per story card.
+     */
+    public static function hydrateCardStats(iterable $stories): void
+    {
+        $list = [];
+        foreach ($stories as $s) {
+            if (is_object($s) && isset($s->id)) {
+                $list[] = $s;
+            }
+        }
+        if (empty($list)) {
+            return;
+        }
+
+        $seriesIds = [];
+        $heroNewsIds = [];
+        foreach ($list as $s) {
+            if (! empty($s->series_id)) {
+                $seriesIds[(int) $s->series_id] = true;
+            }
+            if (($s->section ?? '') === 'african-heroes') {
+                $heroNewsIds[(int) $s->id] = true;
+            }
+        }
+        $seriesIds = array_keys($seriesIds);
+        $heroNewsIds = array_keys($heroNewsIds);
+
+        // 1. Batch series -> chapter news IDs
+        $chaptersBySeries = [];
+        if (! empty($seriesIds) && SchemaCache::hasTable('nahau_story_meta')) {
+            $metaRows = DB::table('nahau_story_meta')
+                ->whereIn('series_id', $seriesIds)
+                ->get(['series_id', 'news_id']);
+            foreach ($metaRows as $mr) {
+                $sid = (int) $mr->series_id;
+                $nid = (int) $mr->news_id;
+                if ($nid > 0) {
+                    $chaptersBySeries[$sid][] = $nid;
+                }
+            }
+        }
+
+        $storyChapters = [];
+        $allNewsIds = [];
+        foreach ($list as $idx => $s) {
+            $sid = ! empty($s->series_id) ? (int) $s->series_id : null;
+            $cids = ($sid && ! empty($chaptersBySeries[$sid])) ? $chaptersBySeries[$sid] : [(int) $s->id];
+            if (! in_array((int) $s->id, $cids, true)) {
+                $cids[] = (int) $s->id;
+            }
+            $cids = array_values(array_unique(array_map('intval', $cids)));
+            $storyChapters[$idx] = $cids;
+            foreach ($cids as $cid) {
+                $allNewsIds[$cid] = true;
+            }
+        }
+        $allNewsIds = array_keys($allNewsIds);
+
+        // 2. Batch news.viewers sum inputs
+        $viewersByNewsId = ! empty($allNewsIds)
+            ? DB::table('news')->whereIn('id', $allNewsIds)->pluck('viewers', 'id')->all()
+            : [];
+
+        // 3. Batch review ratings
+        $reviewsByNewsId = [];
+        if (! empty($allNewsIds) && SchemaCache::hasTable('nahau_reviews')) {
+            $revRows = DB::table('nahau_reviews')
+                ->whereIn('news_id', $allNewsIds)
+                ->where('hidden', false)
+                ->groupBy('news_id')
+                ->selectRaw('news_id, COUNT(*) as cnt, COALESCE(SUM(stars), 0) as sum_stars')
+                ->get();
+            foreach ($revRows as $rr) {
+                $reviewsByNewsId[(int) $rr->news_id] = [
+                    'cnt' => (int) $rr->cnt,
+                    'sum' => (float) $rr->sum_stars,
+                ];
+            }
+        }
+
+        // 4. Batch nahau_reads (unified unique viewers + recent non-staff viewer avatars)
+        $readsByNewsId = [];
+        $hasViewerUserCol = SchemaCache::hasColumn('nahau_reads', 'viewer_user_id');
+        $ignored = Reads::ignoredStaffLookup();
+        $ignoredUserSet = array_flip($ignored['user_ids']);
+        $ignoredMaanSet = array_flip($ignored['maanuser_ids']);
+
+        if (! empty($allNewsIds) && SchemaCache::hasTable('nahau_reads')) {
+            $cols = ['id', 'news_id', 'maanuser_id', 'visitor'];
+            if ($hasViewerUserCol) {
+                $cols[] = 'viewer_user_id';
+            }
+            $readRows = DB::table('nahau_reads')
+                ->whereIn('news_id', $allNewsIds)
+                ->orderByDesc('id')
+                ->get($cols);
+            foreach ($readRows as $rr) {
+                $readsByNewsId[(int) $rr->news_id][] = $rr;
+            }
+        }
+
+        // Collect viewer user IDs needed across all cards (capped per card)
+        $neededMaanIds = [];
+        $neededStaffIds = [];
+        $perCardCandidateRows = [];
+        $perCardViewersCount = [];
+
+        foreach ($list as $idx => $s) {
+            $cids = $storyChapters[$idx];
+            $sumNewsViewers = 0;
+            $rawReads = 0;
+            $ignoredRows = 0;
+            $validRawReads = 0;
+            $distinctKeys = [];
+            $candidateRows = [];
+
+            foreach ($cids as $cid) {
+                $sumNewsViewers += (int) ($viewersByNewsId[$cid] ?? 0);
+                foreach ($readsByNewsId[$cid] ?? [] as $rr) {
+                    $rawReads++;
+                    $mId = ! empty($rr->maanuser_id) ? (int) $rr->maanuser_id : null;
+                    $uId = ($hasViewerUserCol && ! empty($rr->viewer_user_id)) ? (int) $rr->viewer_user_id : null;
+
+                    if (($uId !== null && isset($ignoredUserSet[$uId])) || ($mId !== null && isset($ignoredMaanSet[$mId]))) {
+                        $ignoredRows++;
+                        continue;
+                    }
+
+                    $validRawReads++;
+                    if ($mId !== null) {
+                        $distinctKeys['m:' . $mId] = true;
+                        if (count($candidateRows) < 24) {
+                            $candidateRows[] = $rr;
+                            $neededMaanIds[$mId] = true;
+                        }
+                    } elseif ($uId !== null) {
+                        $distinctKeys['u:' . $uId] = true;
+                        if (count($candidateRows) < 24) {
+                            $candidateRows[] = $rr;
+                            $neededStaffIds[$uId] = true;
+                        }
+                    } else {
+                        $distinctKeys['v:' . (string) ($rr->visitor ?? '')] = true;
+                    }
+                }
+            }
+
+            if ($rawReads === 0) {
+                $perCardViewersCount[$idx] = $sumNewsViewers;
+            } else {
+                $distinctCount = count($distinctKeys);
+                $duplicates = max(0, $validRawReads - $distinctCount);
+                $perCardViewersCount[$idx] = max($distinctCount, max(0, $sumNewsViewers - $duplicates - $ignoredRows));
+            }
+
+            // Sort candidate rows newest-first across chapters of the series
+            if (count($candidateRows) > 1) {
+                usort($candidateRows, static fn ($a, $b) => ((int) $b->id) <=> ((int) $a->id));
+            }
+            $perCardCandidateRows[$idx] = $candidateRows;
+        }
+
+        // 5. Batch load Maanusers & non-ignored Users for viewer avatars
+        $readersById = ! empty($neededMaanIds)
+            ? \App\Models\Maanuser::whereIn('id', array_keys($neededMaanIds))->get(['id', 'first_name', 'email', 'photo'])->keyBy('id')
+            : collect();
+        $staffById = ! empty($neededStaffIds)
+            ? \App\Models\User::whereIn('id', array_keys($neededStaffIds))->get(['id', 'first_name', 'name', 'email', 'image'])->keyBy('id')
+            : collect();
+
+        // 6. Batch load African Heroes portraits
+        $heroPortraitsByNewsId = ! empty($heroNewsIds) && SchemaCache::hasTable('nahau_heroes')
+            ? DB::table('nahau_heroes')->whereIn('news_id', $heroNewsIds)->pluck('portrait', 'news_id')->all()
+            : [];
+
+        // Attach precomputed stats onto every story object
+        foreach ($list as $idx => $s) {
+            $cids = $storyChapters[$idx];
+            $ratingCount = 0;
+            $ratingSum = 0.0;
+            foreach ($cids as $cid) {
+                if (isset($reviewsByNewsId[$cid])) {
+                    $ratingCount += $reviewsByNewsId[$cid]['cnt'];
+                    $ratingSum += $reviewsByNewsId[$cid]['sum'];
+                }
+            }
+            $avgStars = $ratingCount > 0 ? (int) round($ratingSum / $ratingCount) : 0;
+
+            $viewers = collect();
+            $seenEmails = [];
+            foreach ($perCardCandidateRows[$idx] as $vr) {
+                if ($viewers->count() >= 3) {
+                    break;
+                }
+                if (! empty($vr->maanuser_id) && $readersById->has((int) $vr->maanuser_id)) {
+                    $u = $readersById->get((int) $vr->maanuser_id);
+                    $emailKey = strtolower(trim((string) ($u->email ?? 'm:' . $u->id)));
+                    if (isset($seenEmails[$emailKey])) {
+                        continue;
+                    }
+                    $seenEmails[$emailKey] = true;
+                    $vName = trim((string) ($u->first_name ?: $u->email ?: 'Reader'));
+                    $viewers->push([
+                        'name' => $vName,
+                        'photo' => ! empty($u->photo) ? media_url($u->photo) : null,
+                        'initial' => strtoupper(mb_substr($vName, 0, 1)) ?: 'R',
+                    ]);
+                } elseif ($hasViewerUserCol && ! empty($vr->viewer_user_id) && $staffById->has((int) $vr->viewer_user_id)) {
+                    $u = $staffById->get((int) $vr->viewer_user_id);
+                    $emailKey = strtolower(trim((string) ($u->email ?? 'u:' . $u->id)));
+                    if (isset($seenEmails[$emailKey])) {
+                        continue;
+                    }
+                    $seenEmails[$emailKey] = true;
+                    $vName = trim((string) ($u->first_name ?: $u->name ?: $u->email ?: 'Reader'));
+                    $viewers->push([
+                        'name' => $vName,
+                        'photo' => ! empty($u->image) ? media_url($u->image) : null,
+                        'initial' => strtoupper(mb_substr($vName, 0, 1)) ?: 'R',
+                    ]);
+                }
+            }
+
+            $s->_card_stats = [
+                'parts_count' => ! empty($s->series_id) ? count($cids) : null,
+                'rating_count' => $ratingCount,
+                'avg_stars' => $avgStars,
+                'viewers_count' => (int) ($perCardViewersCount[$idx] ?? 0),
+                'viewers' => $viewers,
+                'hero_portrait' => $heroPortraitsByNewsId[(int) $s->id] ?? null,
+            ];
+        }
+    }
 }

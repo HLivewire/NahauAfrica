@@ -18,7 +18,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('frontend/img/pwa/apple-touch-icon-180.png') }}?v=7">
     <link rel="icon" href="{{ asset('uploads/images/logo/broadcast_favicon.png') }}?v=7">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Allura&family=Dancing+Script:wght@400;700&family=Great+Vibes&family=Jost:wght@400;500;600;700&family=Lato:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&family=Montserrat:ital,wght@0,400;0,700;1,400;1,700&family=Nunito:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Pacifico&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:ital,wght@0,400;0,700;1,400;1,700&family=Raleway:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Slab:wght@400;700&family=Roboto:ital,wght@0,400;0,700;1,400;1,700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Allura&family=Dancing+Script:wght@400;700&family=Great+Vibes&family=Lato:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:ital,wght@0,400;0,700;1,400;1,700&family=Nunito:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Pacifico&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:ital,wght@0,400;0,700;1,400;1,700&family=Raleway:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Slab:wght@400;700&family=Roboto:ital,wght@0,400;0,700;1,400;1,700&display=swap" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="{{ asset('frontend/fontawesome/all.css') }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/nahau-reader.css') . '?v=' . @filemtime(public_path('frontend/css/nahau-reader.css')) }}">
 </head>
@@ -123,8 +124,13 @@
         @if($authUser)
             @php
                 $isStaff = $authUser instanceof \App\Models\User;
-                $authorRec = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $authUser->email)])->first();
-                $profileUrl = $authorRec ? nroute('author', ['slug' => $authorRec->slug]) : ($isStaff ? route('admin.panel.profile') : route('account.profile'));
+                $hideProfileLink = ($isStaff && in_array(\App\Nahau\Panel::letter($authUser), ['A', 'E', 'S', 'T'], true))
+                    || \App\Nahau\Reads::isIgnoredStaffViewer();
+                $profileUrl = null;
+                if (! $hideProfileLink) {
+                    $authorRec = \App\Models\NahauAuthor::whereRaw('LOWER(email) = ?', [strtolower((string) $authUser->email)])->first();
+                    $profileUrl = $authorRec ? nroute('author', ['slug' => $authorRec->slug]) : ($isStaff ? route('admin.panel.profile') : route('account.profile'));
+                }
                 $dashboardUrl = $isStaff ? \App\Nahau\Panel::homeRoute($authUser) : route('account.dashboard');
             @endphp
             <div class="rd-profile-wrap" id="rd-profile-wrap">
@@ -151,10 +157,12 @@
                     </div>
                     <div class="rd-pd-divider"></div>
                     <div class="rd-pd-links">
-                        <a href="{{ $profileUrl }}" class="rd-pd-item" role="menuitem">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <span>{{ __('Profile') }}</span>
-                        </a>
+                        @unless($hideProfileLink)
+                            <a href="{{ $profileUrl }}" class="rd-pd-item" role="menuitem">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                <span>{{ __('Profile') }}</span>
+                            </a>
+                        @endunless
                         <a href="{{ $dashboardUrl }}" class="rd-pd-item" role="menuitem">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                             <span>{{ __('Dashboard') }}</span>

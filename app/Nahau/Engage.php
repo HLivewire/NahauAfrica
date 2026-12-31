@@ -21,15 +21,18 @@ class Engage
 
     public static function beat(int $newsId, int $progress): void
     {
-        if (! Schema::hasTable('nahau_reading') || preg_match('/bot|crawl|spider|slurp|preview|monitor/i', (string) request()->userAgent())) {
+        if (Reads::isIgnoredStaffViewer()) {
+            return;
+        }
+        if (! SchemaCache::hasTable('nahau_reading') || preg_match('/bot|crawl|spider|slurp|preview|monitor/i', (string) request()->userAgent())) {
             return;
         }
         $progress = max(0, min(100, $progress));
         $v = self::visitor();
         $userId = auth('maanuser')->id();
-        $hasUserCol = Schema::hasColumn('nahau_reading', 'maanuser_id');
-        $hasLastCol = Schema::hasColumn('nahau_reading', 'last_progress');
-        $hasDismissCol = Schema::hasColumn('nahau_reading', 'dismissed_at');
+        $hasUserCol = SchemaCache::hasColumn('nahau_reading', 'maanuser_id');
+        $hasLastCol = SchemaCache::hasColumn('nahau_reading', 'last_progress');
+        $hasDismissCol = SchemaCache::hasColumn('nahau_reading', 'dismissed_at');
 
         $row = null;
         if ($userId && $hasUserCol) {
@@ -81,12 +84,12 @@ class Engage
     /** Return saved scroll percentage (0..100) for resuming where the reader stopped. */
     public static function resumeProgress(int $newsId, ?int $userId = null): int
     {
-        if (! Schema::hasTable('nahau_reading')) {
+        if (! SchemaCache::hasTable('nahau_reading')) {
             return 0;
         }
         $userId = $userId ?? auth('maanuser')->id();
-        $hasUserCol = Schema::hasColumn('nahau_reading', 'maanuser_id');
-        $hasLastCol = Schema::hasColumn('nahau_reading', 'last_progress');
+        $hasUserCol = SchemaCache::hasColumn('nahau_reading', 'maanuser_id');
+        $hasLastCol = SchemaCache::hasColumn('nahau_reading', 'last_progress');
 
         $row = null;
         if ($userId && $hasUserCol) {
@@ -132,7 +135,7 @@ class Engage
             return $out;
         }
 
-        if (Schema::hasTable('nahau_reading')) {
+        if (SchemaCache::hasTable('nahau_reading')) {
             $lastChapterId = end($newsIds);
 
             // Visitors who completed the last chapter
@@ -153,10 +156,14 @@ class Engage
             $out['stopped'] = max(0, $startedVisitors->diff($completedVisitors)->count());
         }
 
-        if (Schema::hasTable('nahau_reviews')) {
-            $rv = NahauReview::whereIn('news_id', $newsIds)->where('hidden', false);
-            $out['count'] = (clone $rv)->count();
-            $out['avg'] = $out['count'] ? round((float) (clone $rv)->avg('stars'), 1) : 0.0;
+        if (SchemaCache::hasTable('nahau_reviews')) {
+            $agg = DB::table('nahau_reviews')
+                ->whereIn('news_id', $newsIds)
+                ->where('hidden', false)
+                ->selectRaw('COUNT(*) as cnt, COALESCE(AVG(stars), 0) as avg_stars')
+                ->first();
+            $out['count'] = (int) ($agg->cnt ?? 0);
+            $out['avg'] = $out['count'] > 0 ? round((float) ($agg->avg_stars ?? 0), 1) : 0.0;
         }
 
         return $out;
@@ -164,7 +171,7 @@ class Engage
 
     public static function reviews(int $newsId)
     {
-        return Schema::hasTable('nahau_reviews')
+        return SchemaCache::hasTable('nahau_reviews')
             ? NahauReview::with('user')->where('news_id', $newsId)->where('hidden', false)->latest()->limit(30)->get()
             : collect();
     }
